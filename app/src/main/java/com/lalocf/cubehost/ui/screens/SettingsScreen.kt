@@ -1,0 +1,420 @@
+package com.lalocf.cubehost.ui.screens
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings as AndroidSettings
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Coffee
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.ScreenLockPortrait
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.lalocf.cubehost.BuildConfig
+import com.lalocf.cubehost.core.Settings
+import com.lalocf.cubehost.core.UiBus
+import com.lalocf.cubehost.core.VersionCmp
+import com.lalocf.cubehost.runtime.JavaRuntime
+import com.lalocf.cubehost.server.ServerManager
+import com.lalocf.cubehost.ui.components.GlassCard
+import com.lalocf.cubehost.ui.components.ProgressBar
+import com.lalocf.cubehost.ui.components.ScreenHeader
+import com.lalocf.cubehost.ui.components.SectionTitle
+import com.lalocf.cubehost.ui.components.SettingSlider
+import com.lalocf.cubehost.ui.components.SettingSwitch
+import com.lalocf.cubehost.ui.components.SoftButton
+import com.lalocf.cubehost.ui.theme.Accents
+import com.lalocf.cubehost.ui.theme.Palette
+import com.lalocf.cubehost.updates.InstalledState
+import com.lalocf.cubehost.updates.PaperSource
+import com.lalocf.cubehost.updates.TaskState
+import com.lalocf.cubehost.updates.UpdateRepository
+import kotlinx.coroutines.launch
+
+@Composable
+fun SettingsScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val s by Settings.state.collectAsState()
+    val runtime by JavaRuntime.info.collectAsState()
+    val paper by InstalledState.paper.collectAsState()
+    val totalRam = remember { deviceRamMb(ctx) }
+    var ram by remember { mutableFloatStateOf(s.ramMb.toFloat()) }
+    var extra by remember { mutableStateOf(s.extraJvmArgs) }
+    var versionPicker by remember { mutableStateOf(false) }
+    var javaDialog by remember { mutableStateOf(false) }
+    var javaProgress by remember { mutableStateOf<String?>(null) }
+    var javaFraction by remember { mutableFloatStateOf(-1f) }
+    var testOutput by remember { mutableStateOf<String?>(null) }
+    val maxRam = (totalRam * 0.7f).toInt().coerceIn(1024, 12288)
+
+    fun installJava(pkg: String) {
+        if (ServerManager.isActive) {
+            UiBus.toast("Detén el servidor primero"); return
+        }
+        javaProgress = "Preparando…"
+        scope.launch {
+            try {
+                JavaRuntime.install(pkg) { p ->
+                    javaProgress = if (p.detail.isNotEmpty()) "${p.stage}: ${p.detail}" else p.stage
+                    javaFraction = p.fraction
+                }
+                Settings.update { it.copy(javaPackage = pkg) }
+                UiBus.toast("Java instalado")
+            } catch (e: Exception) {
+                UiBus.toast("Error: ${e.message}")
+            }
+            javaProgress = null
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader("Ajustes", onBack = onBack)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp),
+        ) {
+            SectionTitle("Servidor")
+            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                SettingSlider(
+                    "Memoria RAM", "${ram.toInt()} MB", ram, 1024f..maxRam.toFloat(),
+                    steps = ((maxRam - 1024) / 256 - 1).coerceAtLeast(0),
+                    onChange = { ram = it }, onDone = { Settings.update { it.copy(ramMb = ram.toInt()) } },
+                    subtitle = "Total del teléfono: ${totalRam} MB. Se aplica al reiniciar.",
+                )
+                SettingSwitch("Reinicio automático", "Si el servidor se cae, vuelve a encenderlo", s.autoRestart, { v -> Settings.update { it.copy(autoRestart = v) } }, Icons.Rounded.RestartAlt)
+                SettingSwitch("Pantalla encendida", "No apagar la pantalla mientras corre el servidor", s.keepScreenOn, { v -> Settings.update { it.copy(keepScreenOn = v) } }, Icons.Rounded.ScreenLockPortrait)
+                SettingSwitch("Parámetros optimizados", "Recolector de basura G1 ajustado para Minecraft", s.optimizedFlags, { v -> Settings.update { it.copy(optimizedFlags = v) } }, Icons.Rounded.Speed)
+                SettingSwitch("Ajustar Geyser automáticamente", "Puerto, Floodgate y sugerencias de comandos", s.autoPatchGeyser, { v -> Settings.update { it.copy(autoPatchGeyser = v) } }, Icons.Rounded.Build)
+                SettingSlider(
+                    "Puerto de Bedrock", "${s.bedrockPort}", s.bedrockPort.toFloat(), 19132f..19142f, steps = 9,
+                    onChange = { v -> Settings.update { it.copy(bedrockPort = v.toInt()) } },
+                )
+                SettingSlider(
+                    "Tamaño de letra de la consola", "${s.consoleFontSize}", s.consoleFontSize.toFloat(), 9f..18f, steps = 8,
+                    onChange = { v -> Settings.update { it.copy(consoleFontSize = v.toInt()) } },
+                )
+                OutlinedTextField(
+                    extra, { extra = it }, Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    label = { Text("Argumentos extra de Java (avanzado)") }, singleLine = true, shape = RoundedCornerShape(14.dp),
+                    trailingIcon = {
+                        if (extra != s.extraJvmArgs) TextButton(onClick = { Settings.update { it.copy(extraJvmArgs = extra.trim()) } }) { Text("Guardar") }
+                    },
+                )
+            }
+
+            SectionTitle("Versión de Minecraft")
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Layers, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Paper ${paper?.versionLabel ?: "no instalado"}", style = MaterialTheme.typography.titleSmall)
+                        Text("Cambiar de versión convierte los mundos. Haz un respaldo antes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    SoftButton("Cambiar", null, { versionPicker = true })
+                }
+                SettingSwitch("Permitir builds experimentales", "Útil cuando sale una versión nueva y aún no hay build estable", s.allowExperimental, { v -> Settings.update { it.copy(allowExperimental = v) } }, Icons.Rounded.Science)
+            }
+
+            SectionTitle("Java")
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Coffee, null, tint = Palette.Java)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(runtime?.let { "${it.pkg} ${it.version}" } ?: "No instalado", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            runtime?.versionOutput?.lineSequence()?.firstOrNull() ?: "Necesario para encender el servidor",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                javaProgress?.let {
+                    Spacer(Modifier.height(10.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(6.dp))
+                    ProgressBar(javaFraction)
+                }
+                Spacer(Modifier.height(10.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SoftButton(if (runtime == null) "Instalar" else "Cambiar / reinstalar", Icons.Rounded.Download, { javaDialog = true }, enabled = javaProgress == null)
+                    SoftButton("Probar", Icons.Rounded.Terminal, {
+                        scope.launch {
+                            testOutput = try {
+                                JavaRuntime.selfTest()
+                            } catch (e: Exception) {
+                                "Error: ${e.message}"
+                            }
+                        }
+                    }, enabled = runtime != null && javaProgress == null, tint = Palette.Info)
+                }
+            }
+
+            SectionTitle("Actualizaciones")
+            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                SettingSwitch("Buscar automáticamente", "Cada 6 horas, aunque la app esté cerrada", s.autoCheckUpdates, { v -> Settings.update { it.copy(autoCheckUpdates = v) } }, Icons.Rounded.SystemUpdate)
+                SettingSwitch("Descargar solas", "Paper, Geyser, Floodgate y plugins se descargan y aplican al reiniciar", s.autoDownloadUpdates, { v -> Settings.update { it.copy(autoDownloadUpdates = v) } }, Icons.Rounded.Download, enabled = s.autoCheckUpdates)
+                SettingSwitch("Respaldo antes de cambiar de versión", "Copia los mundos antes de convertirlos", s.backupBeforeUpgrade, { v -> Settings.update { it.copy(backupBeforeUpgrade = v) } }, Icons.Rounded.Archive)
+            }
+
+            SectionTitle("Apariencia")
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.ColorLens, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Color de acento: ${Accents.getOrElse(s.accent) { Accents[0] }.name}", style = MaterialTheme.typography.titleSmall)
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Accents.forEachIndexed { i, a ->
+                        val sel = i == s.accent
+                        val scale by animateFloatAsState(if (sel) 1.15f else 1f, spring(dampingRatio = 0.5f), label = "acc")
+                        val ring by animateColorAsState(if (sel) Color.White else Color.Transparent, label = "ring")
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .graphicsLayer { scaleX = scale; scaleY = scale }
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(a.primary, a.secondary)))
+                                .border(2.dp, ring, CircleShape)
+                                .clickable { Settings.update { it.copy(accent = i) } },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (sel) Icon(Icons.Rounded.Check, null, tint = Palette.OnAccent, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
+            }
+
+            SectionTitle("Sistema")
+            GlassCard(Modifier.fillMaxWidth()) {
+                val pm = ctx.getSystemService(PowerManager::class.java)
+                val ignoring = pm.isIgnoringBatteryOptimizations(ctx.packageName)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.BatteryAlert, null, tint = if (ignoring) Palette.Ok else Palette.Warn)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Optimización de batería", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (ignoring) "Desactivada: el servidor puede correr en segundo plano." else "Activa: Android podría cerrar el servidor.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (!ignoring) SoftButton("Quitar", null, {
+                        @SuppressLint("BatteryLife")
+                        val i = Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))
+                        try {
+                            ctx.startActivity(i)
+                        } catch (e: Exception) {
+                            ctx.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        }
+                    }, tint = Palette.Warn)
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.PhoneAndroid, null, tint = Palette.Info)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Permisos de la app", style = MaterialTheme.typography.titleSmall)
+                        Text("Notificaciones y ajustes de energía", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    SoftButton("Abrir", Icons.Rounded.OpenInNew, {
+                        ctx.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+                    }, tint = Palette.Info)
+                }
+            }
+
+            SectionTitle("Acerca de")
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text("CubeHost ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Hecho por @lalo_cf", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LinkButton("Telegram", "https://t.me/lalo_cf_mods")
+                    LinkButton("Web", "https://lalocf-ports.xubi.org")
+                    LinkButton("Código", "https://github.com/LaloCF2/MC-Server")
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Usa Paper (PaperMC), Geyser y Floodgate (GeyserMC), plugins de Modrinth y OpenJDK compilado por Termux. " +
+                        "No es un producto oficial de Minecraft ni está afiliado con Mojang o Microsoft.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+
+    if (versionPicker) VersionPickerDialog(current = paper?.mcVersion, onDismiss = { versionPicker = false })
+
+    if (javaDialog) {
+        AlertDialog(
+            onDismissRequest = { javaDialog = false },
+            containerColor = Palette.CardHi,
+            title = { Text("Versión de Java") },
+            text = {
+                Column {
+                    Text("Minecraft 26.x usa Java 25. Versiones 1.20.5–1.21 usan Java 21. Versiones viejas, Java 17.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(10.dp))
+                    JavaRuntime.PACKAGES.forEach { p ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { javaDialog = false; installJava(p) }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.Coffee, null, tint = Palette.Java)
+                            Spacer(Modifier.width(10.dp))
+                            Text(p.replace("openjdk-", "Java "), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                            if (runtime?.pkg == p) Text("instalado", style = MaterialTheme.typography.labelSmall, color = Palette.Ok)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { javaDialog = false }) { Text("Cerrar") } },
+        )
+    }
+
+    testOutput?.let { out ->
+        AlertDialog(
+            onDismissRequest = { testOutput = null },
+            containerColor = Palette.CardHi,
+            title = { Text("Prueba de Java") },
+            text = { Text(out, fontFamily = com.lalocf.cubehost.ui.theme.Mono, style = MaterialTheme.typography.bodySmall) },
+            confirmButton = { TextButton(onClick = { testOutput = null }) { Text("Cerrar") } },
+        )
+    }
+}
+
+@Composable
+private fun LinkButton(label: String, url: String) {
+    val ctx = LocalContext.current
+    SoftButton(label, Icons.Rounded.OpenInNew, { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) })
+}
+
+@Composable
+private fun VersionPickerDialog(current: String?, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val tasks by UpdateRepository.tasks.collectAsState()
+    var versions by remember { mutableStateOf<List<String>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var showSnapshots by remember { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        try {
+            versions = PaperSource.versions()
+        } catch (e: Exception) {
+            error = e.message
+        }
+    }
+    val task = tasks["paper"]
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Palette.CardHi,
+        title = { Text("Versión de Minecraft") },
+        text = {
+            Column {
+                when {
+                    error != null -> Text("Error: $error", color = Palette.Bad)
+                    versions == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text("Cargando…")
+                    }
+                    else -> {
+                        SettingSwitch("Mostrar pre-lanzamientos", null, showSnapshots, { showSnapshots = it })
+                        val list = versions!!.filter { showSnapshots || VersionCmp.isRelease(it) }
+                        LazyColumn(Modifier.heightIn(max = 340.dp)) {
+                            items(list) { v ->
+                                val sel = v == (chosen ?: current)
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                        .background(if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent)
+                                        .clickable { chosen = v }.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(v, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                    if (v == current) Text("actual", style = MaterialTheme.typography.labelSmall, color = Palette.Ok)
+                                }
+                            }
+                        }
+                    }
+                }
+                when (task) {
+                    is TaskState.Downloading -> {
+                        Spacer(Modifier.height(10.dp)); ProgressBar(task.progress)
+                    }
+                    is TaskState.Failed -> Text(task.message, color = Palette.Bad, style = MaterialTheme.typography.bodySmall)
+                    TaskState.PendingRestart -> Text("Listo: se aplicará al reiniciar el servidor.", color = Palette.Warn, style = MaterialTheme.typography.bodySmall)
+                    TaskState.Done -> Text("Versión instalada.", color = Palette.Ok, style = MaterialTheme.typography.bodySmall)
+                    else -> {}
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = chosen != null && chosen != current && task !is TaskState.Downloading,
+                onClick = { chosen?.let { v -> scope.launch { UpdateRepository.switchMinecraft(v) } } },
+            ) { Text("Instalar", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
+    )
+}
+

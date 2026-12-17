@@ -1,0 +1,90 @@
+package com.lalocf.cubehost.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.lalocf.cubehost.ui.Nav
+import com.lalocf.cubehost.ui.Route
+import com.lalocf.cubehost.ui.components.GlassCard
+import com.lalocf.cubehost.ui.components.IconBadge
+import com.lalocf.cubehost.ui.components.ScreenHeader
+import com.lalocf.cubehost.ui.components.enterAnim
+import com.lalocf.cubehost.ui.theme.Palette
+
+private data class Tool(val title: String, val subtitle: String, val icon: ImageVector, val color: Color, val route: Route)
+
+@Composable
+fun ToolsScreen(nav: Nav) {
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    val tools = listOf(
+        Tool("Propiedades", "Modo de juego, dificultad, distancia…", Icons.Rounded.Tune, primary, Route.Properties),
+        Tool("Mundos", "Respaldos, importar y exportar", Icons.Rounded.Public, Palette.Ok, Route.Worlds),
+        Tool("Archivos", "Explorar y editar configuraciones", Icons.Rounded.Folder, Palette.Warn, Route.Files),
+        Tool("Conexión", "IP, puertos y prueba de red", Icons.Rounded.Router, Palette.Bedrock, Route.Network),
+        Tool("Ajustes", "RAM, Java, versión y apariencia", Icons.Rounded.Settings, secondary, Route.Settings),
+        Tool("Ayuda", "Soluciones a problemas comunes", Icons.AutoMirrored.Rounded.HelpOutline, Palette.Info, Route.Help),
+    )
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader("Herramientas", subtitle = "Todo para administrar tu servidor")
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            tools.chunked(2).forEachIndexed { row, pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEachIndexed { col, t ->
+                        GlassCard(
+                            Modifier.weight(1f).height(150.dp).enterAnim(row * 2 + col),
+                            onClick = { nav.push(t.route) },
+                            padding = PaddingValues(16.dp),
+                        ) {
+                            IconBadge(t.icon, t.color, 46.dp)
+                            Spacer(Modifier.weight(1f))
+                            Text(t.title, style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                t.subtitle, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "CubeHost · hecho por @lalo_cf",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+        }
+    }
+}
