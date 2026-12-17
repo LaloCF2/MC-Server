@@ -369,6 +369,7 @@ private fun UpdatesTab() {
                             UpdateKind.PAPER -> Icons.Rounded.Layers
                             UpdateKind.RUNTIME -> Icons.Rounded.Coffee
                             UpdateKind.PLUGIN -> Icons.Rounded.Extension
+                            UpdateKind.NATIVE -> Icons.Rounded.SystemUpdate
                         },
                         when {
                             e.error != null -> Palette.Bad
