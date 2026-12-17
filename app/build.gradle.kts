@@ -18,8 +18,11 @@ android {
         // Es lo mismo que hace Termux. Por eso la app se instala como APK, no desde Play Store.
         //noinspection ExpiredTargetSdkVersion
         targetSdk = 28
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     signingConfigs {
@@ -62,6 +65,10 @@ android {
     }
 
     packaging {
+        // Extraer las .so al instalar para que el Java del servidor (otro proceso) pueda cargarlas
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES")
         }

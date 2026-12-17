@@ -39,6 +39,23 @@ jobs:
             echo "Usando keystore/cubehost.jks del repositorio"
           fi
 
+      - name: Incluir librería WebRTC para Bedrock (release "natives")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dl
+          if gh release download natives --repo "$GITHUB_REPOSITORY" -p 'libdatachannel-java-*.so' -D dl; then
+            for abi in arm64-v8a armeabi-v7a x86_64; do
+              if [ -f "dl/libdatachannel-java-$abi.so" ]; then
+                mkdir -p "app/src/main/jniLibs/$abi"
+                cp "dl/libdatachannel-java-$abi.so" "app/src/main/jniLibs/$abi/libdatachannel-java.so"
+              fi
+            done
+            ls -laR app/src/main/jniLibs
+          else
+            echo "::warning::Aún no existe el release natives; la app la descargará después"
+          fi
+
       - name: Compilar
         run: |
           chmod +x gradlew

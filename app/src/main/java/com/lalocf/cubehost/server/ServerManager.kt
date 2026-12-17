@@ -199,6 +199,11 @@ object ServerManager {
         }
 
         val args = jvmArgs() + listOf("-jar", AppPaths.paperJar.name, "--nogui")
+        com.lalocf.cubehost.runtime.WebRtcNatives.best.let { f ->
+            if (f != null) system("WebRTC para Bedrock: ${f.absolutePath} (${f.length() / 1024} KB)")
+            else if (GeyserConfig.geyserInstalled) system("WebRTC para Bedrock: NO disponible, Bedrock 26.60+ no podrá entrar", LogLevel.WARN)
+        }
+        args.filter { it.startsWith("-Dlibdatachannel") || it.startsWith("-Djava.library.path") }.forEach { system("  $it") }
         val env = JavaRuntime.environment(javaHome)
         fun build(mode: String) = ProcessBuilder(JavaRuntime.command(javaHome, mode, args))
             .directory(AppPaths.serverDir)

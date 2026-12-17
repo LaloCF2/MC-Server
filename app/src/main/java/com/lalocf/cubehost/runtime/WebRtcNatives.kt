@@ -30,8 +30,21 @@ object WebRtcNatives {
     val busy = MutableStateFlow(false)
 
     private val infoFile get() = File(AppPaths.nativesDir, "info.json")
+    /** Copia descargada (puede ser más nueva que la que viene en el APK). */
     val file get() = File(AppPaths.nativesDir, "libdatachannel-java.so")
-    val installed get() = file.exists() && file.length() > 10_000
+    private val downloaded get() = file.exists() && file.length() > 10_000
+
+    /** Copia que viene dentro del APK (la extrae Android al instalar). */
+    val bundled: File?
+        get() = try {
+            File(com.lalocf.cubehost.App.ctx.applicationInfo.nativeLibraryDir, "libdatachannel-java.so").takeIf { it.exists() && it.length() > 10_000 }
+        } catch (e: Exception) {
+            null
+        }
+
+    /** La librería que se va a usar: la descargada si existe, si no la del APK. */
+    val best: File? get() = if (downloaded) file else bundled
+    val installed get() = best != null
 
     fun abi(): String = when (Build.SUPPORTED_ABIS.firstOrNull()) {
         "arm64-v8a" -> "arm64-v8a"
@@ -45,15 +58,25 @@ object WebRtcNatives {
             if (installed && infoFile.exists()) {
                 val o = JSONObject(infoFile.readText())
                 NativeInfo(o.optString("version"), o.optString("source"), o.optLong("installedAt"))
-            } else if (installed) NativeInfo("manual", "archivo", file.lastModified()) else null
+            } else if (downloaded) NativeInfo("manual", "archivo", file.lastModified())
+            else if (bundled != null) NativeInfo("incluida", "APK", 0L) else null
         } catch (e: Exception) {
             null
         }
     }
 
     /** Argumentos para que Geyser use nuestra librería en vez de buscar la de Linux. */
-    fun jvmArgs(): List<String> =
-        if (installed) listOf("-Dlibdatachannel.native.datachannel-java.path=${file.absolutePath}") else emptyList()
+    fun jvmArgs(): List<String> {
+        val f = best ?: return emptyList()
+        val dirs = listOf(f.parentFile?.absolutePath, File(com.lalocf.cubehost.App.ctx.applicationInfo.nativeLibraryDir).absolutePath)
+            .filterNotNull().distinct()
+        return listOf(
+            // Geyser intenta primero System.loadLibrary("datachannel-java") con esta ruta…
+            "-Djava.library.path=" + dirs.joinToString(":"),
+            // …y si falla, esta ruta exacta antes de buscar la versión de Linux.
+            "-Dlibdatachannel.native.datachannel-java.path=${f.absolutePath}",
+        )
+    }
 
     /** Versión publicada en el release "natives" del repo. */
     suspend fun remoteVersion(): String? = try {
@@ -69,7 +92,7 @@ object WebRtcNatives {
         try {
             val remote = remoteVersion()
             val current = state.value
-            if (!force && installed && current != null && (remote == null || remote == current.version)) {
+            if (!force && downloaded && current != null && (remote == null || remote == current.version)) {
                 return@withContext "La librería WebRTC ya está lista (${current.version})"
             }
             val url = "https://github.com/$REPO/releases/download/$TAG/libdatachannel-java-${abi()}.so"
@@ -77,7 +100,7 @@ object WebRtcNatives {
             try {
                 Http.download(url, tmp) { d, t -> if (t > 0) onProgress(d.toFloat() / t) }
             } catch (e: IOException) {
-                if (installed) return@withContext "No se pudo actualizar la librería WebRTC, se usa la que ya tienes"
+                if (installed) return@withContext "No se pudo descargar la librería WebRTC (${e.message}); se usa la que ya tienes"
                 throw IOException(
                     "Todavía no está lista la librería WebRTC para Bedrock. " +
                         "Se compila sola en GitHub (Actions → \"Natives WebRTC para Bedrock\"); intenta de nuevo cuando termine. (${e.message})"
