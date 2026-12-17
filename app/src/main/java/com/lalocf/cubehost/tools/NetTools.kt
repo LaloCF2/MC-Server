@@ -52,6 +52,55 @@ object NetTools {
         emptyList()
     }
 
+    fun isVpn(a: LocalAddress) = a.kind.startsWith("VPN")
+    fun isHotspot(a: LocalAddress) = a.kind.startsWith("Zona")
+
+    /**
+     * Actualiza un nombre gratuito de DuckDNS (ej. lalocf.duckdns.org) para que apunte a este teléfono.
+     * [useLan] = true usa la IP del Wi-Fi (amigos en la misma red); false usa la IP pública (fuera de casa).
+     */
+    suspend fun updateDuckDns(domain: String, token: String, useLan: Boolean): Pair<Boolean, String> {
+        val sub = domain.trim().lowercase().removeSuffix(".duckdns.org").removePrefix("http://").removePrefix("https://")
+        if (sub.isBlank() || token.isBlank()) return false to "Falta el nombre o el token"
+        val lan = bestLanIp()
+        if (useLan && lan == null) return false to "No hay Wi-Fi para tomar la IP"
+        val ip = if (useLan) lan ?: "" else ""
+        return try {
+            val r = Http.text("https://www.duckdns.org/update?domains=$sub&token=${token.trim()}&ip=$ip&verbose=true").trim()
+            if (r.startsWith("OK")) {
+                val shown = r.lines().getOrNull(1)?.takeIf { it.isNotBlank() } ?: ip.ifBlank { "IP pública" }
+                true to "$sub.duckdns.org → $shown"
+            } else false to "DuckDNS rechazó la actualización (revisa el nombre y el token)"
+        } catch (e: Exception) {
+            false to "No se pudo contactar DuckDNS: ${e.message}"
+        }
+    }
+
+    /** Resuelve un nombre (para comprobar que el nombre personalizado apunta al teléfono). */
+    suspend fun resolve(host: String): String? = withContext(Dispatchers.IO) {
+        try {
+            InetAddress.getByName(host).hostAddress
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Bedrock 26.60+ entra por NetherNet: primero habla con la "señalización" de Geyser por TCP en el
+     * puerto Bedrock. Si esa conexión abre, el servidor está escuchando.
+     */
+    suspend fun checkSignaling(host: String, port: Int, timeout: Int = 3000): PingResult = withContext(Dispatchers.IO) {
+        try {
+            Socket().use { s ->
+                val t0 = System.currentTimeMillis()
+                s.connect(InetSocketAddress(host, port), timeout)
+                PingResult(true, System.currentTimeMillis() - t0, "Señalización NetherNet activa")
+            }
+        } catch (e: Exception) {
+            PingResult(false, error = "La señalización no responde por TCP ${port} (${e.message ?: e.javaClass.simpleName})")
+        }
+    }
+
     fun bestLanIp(): String? = localAddresses().firstOrNull { it.kind == "Wi-Fi" || it.kind.startsWith("Zona") }?.ip
         ?: localAddresses().firstOrNull()?.ip
 

@@ -277,7 +277,7 @@ fun EditorScreen(path: String, onBack: () -> Unit) {
                 .padding(bottom = 12.dp)
                 .navigationBarsPadding()
                 .clip(RoundedCornerShape(18.dp))
-                .background(androidx.compose.ui.graphics.Color(0xE6070A0E))
+                .background(Palette.Terminal)
         ) {
             Row(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
                 Text(

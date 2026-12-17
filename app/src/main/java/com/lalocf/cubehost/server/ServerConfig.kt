@@ -151,6 +151,52 @@ object YamlPatch {
         return changed
     }
 
+    /** Como [set], pero si la clave no existe la agrega dentro de su sección (o crea las secciones). */
+    fun ensure(file: File, path: String, value: String): Boolean {
+        if (!file.exists()) return false
+        if (get(file, path) != null) return set(file, path, value)
+        val parts = path.split('.')
+        val lines = file.readLines().toMutableList()
+        // Buscar la sección padre más profunda que exista
+        var depth = parts.size - 1
+        var insertAt = -1
+        var indent = 0
+        while (depth > 0) {
+            val found = findSection(lines, parts.take(depth))
+            if (found != null) {
+                insertAt = found.first; indent = found.second; break
+            }
+            depth--
+        }
+        val newLines = mutableListOf<String>()
+        val childIndent = if (insertAt >= 0) indent + 2 else 0
+        for (i in depth until parts.size) {
+            val pad = " ".repeat(childIndent + (i - depth) * 2)
+            newLines += if (i == parts.size - 1) "$pad${parts[i]}: $value" else "$pad${parts[i]}:"
+        }
+        if (insertAt >= 0) lines.addAll(insertAt + 1, newLines) else lines.addAll(newLines)
+        file.writeText(lines.joinToString("\n") + "\n")
+        return true
+    }
+
+    /** Devuelve (línea, sangría) de la sección indicada. */
+    private fun findSection(lines: List<String>, path: List<String>): Pair<Int, Int>? {
+        val target = path.joinToString(".")
+        val stack = ArrayList<Pair<Int, String>>()
+        for ((i, l) in lines.withIndex()) {
+            if (l.isBlank() || l.trimStart().startsWith("#") || l.trimStart().startsWith("-")) continue
+            val m = keyLine.find(l) ?: continue
+            val ind = m.groupValues[1].length
+            val key = m.groupValues[2]
+            val rest = m.groupValues[4]
+            while (stack.isNotEmpty() && stack.last().first >= ind) stack.removeAt(stack.size - 1)
+            val full = (stack.map { it.second } + key).joinToString(".")
+            if (full == target && (rest.isBlank() || rest.trimStart().startsWith("#"))) return i to ind
+            if (rest.isBlank() || rest.trimStart().startsWith("#")) stack += ind to key
+        }
+        return null
+    }
+
     fun get(file: File, path: String): String? {
         if (!file.exists()) return null
         val stack = ArrayList<Pair<Int, String>>()
@@ -173,12 +219,15 @@ object YamlPatch {
 object GeyserConfig {
     val file get() = File(AppPaths.pluginsDir, "Geyser-Spigot/config.yml")
     val floodgateInstalled get() = File(AppPaths.pluginsDir, "floodgate-spigot.jar").exists()
+    val geyserInstalled get() = File(AppPaths.pluginsDir, "Geyser-Spigot.jar").exists()
 
-    fun patch(bedrockPort: Int): List<String> {
+    fun patch(bedrockPort: Int, online: Boolean): List<String> {
         val f = file
         if (!f.exists()) return emptyList()
         val changes = mutableListOf<String>()
         if (YamlPatch.set(f, "bedrock.port", bedrockPort.toString())) changes += "puerto Bedrock $bedrockPort"
+        // Escuchar en todas las redes (Wi-Fi, zona Wi-Fi, VPN)
+        if (YamlPatch.set(f, "bedrock.address", "0.0.0.0")) changes += "escucha en todas las redes"
         if (floodgateInstalled) {
             val a = YamlPatch.set(f, "remote.auth-type", "floodgate")
             val b = YamlPatch.set(f, "java.auth-type", "floodgate")
@@ -188,6 +237,11 @@ object GeyserConfig {
         if (YamlPatch.set(f, "command-suggestions", "false") || YamlPatch.set(f, "gameplay.command-suggestions", "false")) {
             changes += "command-suggestions off"
         }
+        // Modo en línea: el servicio de señalización de Geyser ayuda a entrar desde fuera de casa,
+        // incluso sin abrir puertos en el router ("assisted joins").
+        val mode = if (online) "hybrid" else "builtin"
+        if (YamlPatch.ensure(f, "bedrock.signaling.mode", mode)) changes += "señalización $mode"
+        if (YamlPatch.ensure(f, "advanced.nxs.assisted-joins", online.toString())) changes += "entradas asistidas ${if (online) "sí" else "no"}"
         return changes
     }
 }

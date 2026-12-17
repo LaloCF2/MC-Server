@@ -60,6 +60,11 @@ object ServerManager {
     val maxPlayers = MutableStateFlow(10)
     val versionLine = MutableStateFlow<String?>(null)
     val restarting = MutableStateFlow(false)
+    /** Por qué Bedrock no puede entrar (si Geyser lo dijo en la consola). */
+    val bedrockProblem = MutableStateFlow<String?>(null)
+    /** Dirección pública que da el servicio de señalización de Geyser en modo en línea. */
+    val onlineAddress = MutableStateFlow<String?>(null)
+    val onlineRegistered = MutableStateFlow(false)
     val events = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 8)
 
     @Volatile private var process: Process? = null
@@ -78,6 +83,7 @@ object ServerManager {
     private val loginRx = Regex("""]: ([^\s\[]+)\[/([0-9a-fA-F.:]+)] logged in""")
     private val tpsRx = Regex("""TPS from last 1m, 5m, 15m: [^\d]*([\d.]+)""")
     private val versionRx = Regex("""Starting minecraft server version (\S+)""")
+    private val joinAtRx = Regex("""Players can join at (\S+?)(?: \(|\s*$)""")
 
     init {
         scope.launch {
@@ -143,7 +149,11 @@ object ServerManager {
             "-Djavax.net.ssl.trustStoreType=JKS",
             "-Dpaper.disableChannelLimit=true",
             "-Dcom.mojang.eula.agree=true",
+            // Evita el aviso "en_ is not a supported Floodgate language"
+            "-Duser.language=en",
+            "-Duser.country=US",
         )
+        args += com.lalocf.cubehost.runtime.WebRtcNatives.jvmArgs()
         if (s.optimizedFlags) {
             args += listOf(
                 "-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200",
@@ -161,7 +171,7 @@ object ServerManager {
         return args
     }
 
-    private fun launchProcess(ctx: Context) {
+    private suspend fun launchProcess(ctx: Context) {
         val rt = JavaRuntime.info.value ?: throw IOException("Java no está instalado")
         val javaHome = File(rt.javaHome)
         AppPaths.tmpDir.mkdirs()
@@ -176,7 +186,16 @@ object ServerManager {
         val props = PropertiesFile()
         maxPlayers.value = props["max-players"]?.toIntOrNull() ?: 10
         if (Settings.current.autoPatchGeyser) {
-            GeyserConfig.patch(Settings.current.bedrockPort).forEach { system("Geyser ajustado: $it") }
+            GeyserConfig.patch(Settings.current.bedrockPort, Settings.current.bedrockOnline).forEach { system("Geyser ajustado: $it") }
+        }
+        // Bedrock 26.60+ necesita la librería WebRTC para Android
+        if (GeyserConfig.geyserInstalled && !com.lalocf.cubehost.runtime.WebRtcNatives.installed) {
+            system("Descargando la librería WebRTC para que Bedrock pueda entrar…")
+            try {
+                system(com.lalocf.cubehost.runtime.WebRtcNatives.ensure())
+            } catch (e: Exception) {
+                system("Aviso: ${e.message}", LogLevel.WARN)
+            }
         }
 
         val args = jvmArgs() + listOf("-jar", AppPaths.paperJar.name, "--nogui")
@@ -201,6 +220,9 @@ object ServerManager {
         bedrockReady.value = false
         tps.value = null
         samples.value = emptyList()
+        bedrockProblem.value = null
+        onlineAddress.value = null
+        onlineRegistered.value = false
 
         withMain { ctx.startForegroundServiceCompat() }
 
@@ -246,7 +268,15 @@ object ServerManager {
             state.value = ServerState.RUNNING
             javaReady.value = true
         }
-        if (line.contains("Started Geyser on")) bedrockReady.value = true
+        if (line.contains("Started Geyser on") || line.contains("Built-in signaling started")) bedrockReady.value = true
+        if (line.contains("NetherNet will not start") || line.contains("Built-in signaling could not start")) {
+            bedrockProblem.value = line.substringAfter("]: ").substringAfter("] ").take(400)
+        }
+        if (line.contains("Registered with the external signaling service")) {
+            onlineRegistered.value = true
+            bedrockReady.value = true
+            joinAtRx.find(line)?.let { onlineAddress.value = it.groupValues[1].trimEnd('.', ',') }
+        }
         versionRx.find(line)?.let { versionLine.value = it.groupValues[1] }
 
         loginRx.find(line)?.let { m ->
@@ -383,7 +413,31 @@ object ServerManager {
         val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
         var lastCpu = -1L
         var lastTime = 0L
+        var lastDuck = 0L
+        var lastBackup = System.currentTimeMillis()
         while (process === p) {
+            val nowMs = System.currentTimeMillis()
+            // Nombre personalizado (DuckDNS): mantener la IP al día
+            val st = Settings.current
+            if (st.duckDomain.isNotBlank() && st.duckToken.isNotBlank() && nowMs - lastDuck > 10 * 60_000) {
+                lastDuck = nowMs
+                val r = com.lalocf.cubehost.tools.NetTools.updateDuckDns(st.duckDomain, st.duckToken, st.duckUseLan)
+                if (!r.first) system("Nombre personalizado: ${r.second}", LogLevel.WARN)
+            }
+            // Respaldos automáticos
+            if (st.autoBackupHours > 0 && state.value == ServerState.RUNNING && nowMs - lastBackup > st.autoBackupHours * 3600_000L) {
+                lastBackup = nowMs
+                try {
+                    val worlds = com.lalocf.cubehost.tools.Backups.worlds().map { it.name }
+                    if (worlds.isNotEmpty()) {
+                        com.lalocf.cubehost.tools.Backups.create(worlds, "automatico")
+                        com.lalocf.cubehost.tools.Backups.prune(keep = 10)
+                        system("Respaldo automático creado")
+                    }
+                } catch (e: Exception) {
+                    system("Respaldo automático falló: ${e.message}", LogLevel.WARN)
+                }
+            }
             try {
                 val stat = File("/proc/$pid/stat").readText()
                 val fields = stat.substringAfterLast(')').trim().split(' ')

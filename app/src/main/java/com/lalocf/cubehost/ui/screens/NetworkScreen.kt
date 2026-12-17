@@ -1,34 +1,49 @@
 package com.lalocf.cubehost.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.NetworkCheck
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -39,11 +54,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.lalocf.cubehost.core.AppScope
 import com.lalocf.cubehost.core.Settings
+import com.lalocf.cubehost.core.UiBus
 import com.lalocf.cubehost.server.PropertiesFile
 import com.lalocf.cubehost.server.ServerManager
 import com.lalocf.cubehost.server.ServerState
@@ -52,13 +73,23 @@ import com.lalocf.cubehost.tools.PingResult
 import com.lalocf.cubehost.ui.components.GlassCard
 import com.lalocf.cubehost.ui.components.GradientButton
 import com.lalocf.cubehost.ui.components.IconBadge
+import com.lalocf.cubehost.ui.components.Pill
 import com.lalocf.cubehost.ui.components.ScreenHeader
 import com.lalocf.cubehost.ui.components.SectionTitle
+import com.lalocf.cubehost.ui.components.SettingSwitch
 import com.lalocf.cubehost.ui.components.SoftButton
 import com.lalocf.cubehost.ui.components.enterAnim
 import com.lalocf.cubehost.ui.theme.Palette
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+
+private data class Vpn(val name: String, val desc: String, val search: String)
+
+private val VPNS = listOf(
+    Vpn("Tailscale", "La más fácil. Gratis hasta 100 dispositivos. Android, iPhone, Windows y Mac.", "Tailscale"),
+    Vpn("ZeroTier", "Creas una red con un código y tus amigos se unen con ese código.", "ZeroTier One"),
+    Vpn("NetBird", "Alternativa de código abierto, parecida a Tailscale.", "NetBird"),
+)
 
 @Composable
 fun NetworkScreen(onBack: () -> Unit) {
@@ -66,137 +97,354 @@ fun NetworkScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val settings by Settings.state.collectAsState()
     val state by ServerManager.state.collectAsState()
-    var ips by remember { mutableStateOf(NetTools.localAddresses()) }
+    val onlineAddress by ServerManager.onlineAddress.collectAsState()
+    val onlineRegistered by ServerManager.onlineRegistered.collectAsState()
+    val bedrockProblem by ServerManager.bedrockProblem.collectAsState()
+    val resume by UiBus.resumeTick.collectAsState()
+    var ips by remember(resume) { mutableStateOf(NetTools.localAddresses()) }
     var publicIp by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
-    var javaRes by remember { mutableStateOf<PingResult?>(null) }
-    var bedrockRes by remember { mutableStateOf<PingResult?>(null) }
+    var results by remember { mutableStateOf<List<Pair<String, PingResult>>>(emptyList()) }
     val javaPort = remember { PropertiesFile()["server-port"]?.toIntOrNull() ?: 25565 }
-    val lan = ips.firstOrNull()?.ip ?: "127.0.0.1"
+    val lan = NetTools.bestLanIp() ?: ips.firstOrNull()?.ip ?: "127.0.0.1"
+    val running = state == ServerState.RUNNING
 
     fun test() {
-        testing = true; javaRes = null; bedrockRes = null
+        testing = true; results = emptyList()
         scope.launch {
+            val out = mutableListOf<Pair<String, PingResult>>()
             val j = async { NetTools.pingJava(lan, javaPort) }
-            val b = async { NetTools.pingBedrock(lan, settings.bedrockPort) }
-            javaRes = j.await(); bedrockRes = b.await()
+            val s = async { NetTools.checkSignaling(lan, settings.bedrockPort) }
+            out += "Java (TCP $javaPort)" to j.await()
+            out += "Bedrock NetherNet (TCP ${settings.bedrockPort})" to s.await()
+            val legacy = NetTools.pingBedrock(lan, settings.bedrockPort, 1500)
+            if (legacy.ok) out += "Bedrock antiguo RakNet (UDP)" to legacy
+            if (settings.duckDomain.isNotBlank()) {
+                val name = settings.duckDomain.removeSuffix(".duckdns.org") + ".duckdns.org"
+                val ip = NetTools.resolve(name)
+                out += "Nombre $name" to if (ip != null) PingResult(true, 0, "apunta a $ip") else PingResult(false, error = "no se pudo resolver")
+            }
+            results = out
             testing = false
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Conexión", subtitle = "Cómo entran tus amigos", onBack = onBack) {
+    Column(Modifier.fillMaxSize().imePadding()) {
+        ScreenHeader("Formas de jugar", subtitle = "Varias maneras de que tus amigos entren", onBack = onBack) {
             IconButton(onClick = { ips = NetTools.localAddresses() }) { Icon(Icons.Rounded.Refresh, "Actualizar") }
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SectionTitle("Direcciones de este teléfono")
-            if (ips.isEmpty()) GlassCard(Modifier.fillMaxWidth()) {
-                Text("Sin red. Conéctate a un Wi-Fi o activa la zona Wi-Fi para que otros se conecten.", color = Palette.Warn)
-            }
-            ips.forEachIndexed { i, a ->
-                GlassCard(Modifier.fillMaxWidth().enterAnim(i)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(Icons.Rounded.Wifi, MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(a.ip, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("${a.kind} · ${a.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        IconButton(onClick = { copyText(ctx, a.ip) }) { Icon(Icons.Rounded.ContentCopy, "Copiar") }
+            // Prueba rápida
+            GlassCard(Modifier.fillMaxWidth().enterAnim(0)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Rounded.NetworkCheck, MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Prueba de conexión", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Revisa que Java y Bedrock respondan en $lan. Si aquí sale bien, el servidor está listo y lo que falla es la red.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
-            }
-
-            SectionTitle("Datos para unirse")
-            GlassCard(Modifier.fillMaxWidth()) {
-                JoinRow(Icons.Rounded.PhoneAndroid, Palette.Bedrock, "Bedrock (celular, consola, Windows)", "Servidores → Agregar servidor", "$lan", "${settings.bedrockPort}") { copyText(ctx, lan) }
-                Spacer(Modifier.height(14.dp))
-                JoinRow(Icons.Rounded.Computer, Palette.Java, "Java (PC)", "Multijugador → Agregar servidor", "$lan:$javaPort", null) { copyText(ctx, "$lan:$javaPort") }
-            }
-
-            SectionTitle("Prueba de conexión")
-            GlassCard(Modifier.fillMaxWidth()) {
-                Text(
-                    "Revisa si el servidor responde dentro de la red. Si aquí sale bien pero tus amigos no entran, el problema está en el Wi-Fi o el router.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Spacer(Modifier.height(12.dp))
-                GradientButton(
-                    "Probar ahora", Icons.Rounded.NetworkCheck, { test() }, Modifier.fillMaxWidth(),
-                    enabled = state == ServerState.RUNNING, loading = testing,
-                )
-                if (state != ServerState.RUNNING) {
+                GradientButton("Probar ahora", Icons.Rounded.NetworkCheck, { test() }, Modifier.fillMaxWidth(), enabled = running, loading = testing)
+                if (!running) {
                     Spacer(Modifier.height(6.dp))
                     Text("Inicia el servidor para probar.", style = MaterialTheme.typography.bodySmall, color = Palette.Warn)
                 }
-                AnimatedVisibility(javaRes != null || bedrockRes != null, enter = expandVertically() + fadeIn()) {
-                    Column(Modifier.padding(top = 12.dp)) {
-                        javaRes?.let { PingRow("Java (TCP $javaPort)", it) }
-                        Spacer(Modifier.height(8.dp))
-                        bedrockRes?.let { PingRow("Bedrock (UDP ${settings.bedrockPort})", it) }
+                bedrockProblem?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Geyser reportó: $it", style = MaterialTheme.typography.bodySmall, color = Palette.Bad)
+                }
+                AnimatedVisibility(results.isNotEmpty(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        results.forEach { (label, r) -> PingRow(label, r) }
                     }
                 }
+            }
+
+            SectionTitle("En tu casa")
+            Method(
+                n = 1, icon = Icons.Rounded.Wifi, color = Palette.Ok, title = "Misma red Wi-Fi",
+                subtitle = "Lo más rápido. Todos conectados al mismo módem.",
+                status = if (ips.any { it.kind == "Wi-Fi" }) "Listo" else "Sin Wi-Fi",
+                ok = ips.any { it.kind == "Wi-Fi" }, startOpen = true,
+            ) {
+                ips.filter { !NetTools.isVpn(it) }.forEach { a -> AddressRow(a.ip, a.kind) { copyText(ctx, a.ip) } }
+                Spacer(Modifier.height(8.dp))
+                Step(1, "En Minecraft Bedrock: Jugar → Servidores → Agregar servidor.")
+                Step(2, "Dirección: la IP de arriba. Puerto: ${settings.bedrockPort}.")
+                Step(3, "En Java: Multijugador → Agregar servidor → IP:$javaPort.")
+                Step(4, "Si no entra: apaga \"Wi-Fi de invitados\" o \"aislamiento AP\" del módem; esos bloquean que los dispositivos se vean.")
+            }
+            Method(
+                n = 2, icon = Icons.Rounded.WifiTethering, color = Palette.Info, title = "Zona Wi-Fi del teléfono",
+                subtitle = "Si el módem bloquea, crea tu propia red con este teléfono.",
+                status = if (ips.any { NetTools.isHotspot(it) }) "Activa" else "Apagada",
+                ok = ips.any { NetTools.isHotspot(it) },
+            ) {
+                Step(1, "Activa la Zona Wi-Fi (punto de acceso) de este teléfono.")
+                Step(2, "Tus amigos se conectan a esa red Wi-Fi.")
+                Step(3, "Usan la IP de la \"Zona Wi-Fi\" que aparece aquí:")
+                ips.filter { NetTools.isHotspot(it) }.forEach { a -> AddressRow(a.ip, a.kind) { copyText(ctx, a.ip) } }
+                Spacer(Modifier.height(6.dp))
+                SoftButton("Abrir ajustes de Zona Wi-Fi", Icons.Rounded.OpenInNew, {
+                    openSafe(ctx, Intent("android.settings.TETHER_SETTINGS"), Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))
+                })
             }
 
             SectionTitle("Fuera de tu casa")
-            GlassCard(Modifier.fillMaxWidth()) {
+            Method(
+                n = 3, icon = Icons.Rounded.Public, color = Palette.Ok, title = "Modo en línea de Geyser (Bedrock)",
+                subtitle = "Sin abrir puertos. Geyser te da una dirección para compartir.",
+                status = when {
+                    onlineAddress != null -> "Conectado"
+                    onlineRegistered -> "Registrado"
+                    settings.bedrockOnline -> "Activado"
+                    else -> "Apagado"
+                },
+                ok = onlineRegistered,
+            ) {
+                SettingSwitch(
+                    "Activar modo en línea", "Usa el servicio de señalización de GeyserMC y su ayuda para conectar sin abrir puertos",
+                    settings.bedrockOnline, { v ->
+                        Settings.update { it.copy(bedrockOnline = v) }
+                        UiBus.toast(if (ServerManager.isActive) "Reinicia el servidor para aplicar" else "Se aplicará al iniciar el servidor")
+                    },
+                )
+                onlineAddress?.let { AddressRow(it, "Dirección para tus amigos") { copyText(ctx, it) } }
+                if (settings.bedrockOnline && onlineAddress == null && running) {
+                    Text(
+                        if (onlineRegistered) "Registrado. Las direcciones las administra el servicio; revisa la consola." else "Esperando registro… revisa la consola (busca \"external signaling\").",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Step(1, "Activa el interruptor y reinicia el servidor.")
+                Step(2, "En la consola aparecerá \"Players can join at …\" y la dirección se mostrará aquí y en Inicio.")
+                Step(3, "Solo sirve para Bedrock. Los de Java usan una VPN (método 4).")
+            }
+            Method(
+                n = 4, icon = Icons.Rounded.Shield, color = MaterialTheme.colorScheme.secondary, title = "VPN gratis (Java y Bedrock)",
+                subtitle = "Todos entran a una red privada como si estuvieran en tu casa.",
+                status = if (ips.any { NetTools.isVpn(it) }) "VPN activa" else "Sin VPN",
+                ok = ips.any { NetTools.isVpn(it) },
+            ) {
+                ips.filter { NetTools.isVpn(it) }.forEach { a -> AddressRow(a.ip, "IP de la VPN · ${a.name}") { copyText(ctx, a.ip) } }
+                VPNS.forEach { v ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(v.name, style = MaterialTheme.typography.titleSmall)
+                            Text(v.desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        SoftButton("Play Store", null, {
+                            openSafe(
+                                ctx,
+                                Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=${Uri.encode(v.search)}&c=apps")),
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/search?q=${Uri.encode(v.search)}&c=apps")),
+                            )
+                        })
+                    }
+                }
+                Step(1, "Instala la misma VPN en este teléfono y en el de cada amigo (o en su PC).")
+                Step(2, "Entren todos a la misma red o cuenta de la VPN.")
+                Step(3, "Usen la IP de la VPN de este teléfono (aparece arriba al activarla). Puerto Bedrock ${settings.bedrockPort}, Java $javaPort.")
+                Step(4, "Android solo permite una VPN a la vez en cada teléfono. Las consolas no pueden usar VPN.")
+            }
+            Method(
+                n = 5, icon = Icons.Rounded.Router, color = Palette.Warn, title = "Abrir puertos del módem",
+                subtitle = "Para jugar sin apps extra. Requiere entrar a la configuración del módem.",
+                status = publicIp ?: "Avanzado", ok = false,
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Rounded.Language, Palette.Info, 36.dp)
-                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("IP pública", style = MaterialTheme.typography.titleSmall)
-                        Text(publicIp ?: "Toca para consultarla", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Tu IP pública", style = MaterialTheme.typography.titleSmall)
+                        Text(publicIp ?: "Toca Ver para consultarla", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     SoftButton("Ver", null, { scope.launch { publicIp = NetTools.publicIp() ?: "No disponible" } })
+                    publicIp?.let { ip -> IconButton(onClick = { copyText(ctx, ip) }) { Icon(Icons.Rounded.ContentCopy, "Copiar") } }
                 }
-                Spacer(Modifier.height(12.dp))
-                Tip("La forma más fácil: todos instalan Tailscale o ZeroTier (gratis) y usan la IP de la VPN que aparece arriba como \"VPN\".")
-                Tip("Con abrir puertos en el router: redirige TCP $javaPort y UDP ${settings.bedrockPort} a la IP Wi-Fi de este teléfono.")
-                Tip("Muchas compañías de internet y los datos móviles usan CG-NAT: ahí abrir puertos no funciona, usa una VPN.")
+                Step(1, "Entra al módem (normalmente 192.168.1.254 o 192.168.0.1) y busca \"Reenvío de puertos\" o \"Port forwarding\".")
+                Step(2, "Bedrock: TCP y UDP ${settings.bedrockPort} hacia $lan. (Antes bastaba UDP; ahora Bedrock también usa TCP.)")
+                Step(3, "Java: TCP $javaPort hacia $lan.")
+                Step(4, "Tus amigos usan tu IP pública (o tu nombre personalizado, abajo).")
+                Step(5, "Si tu compañía usa CG-NAT esto no funciona; usa el método 3 o 4. Los datos móviles casi siempre usan CG-NAT.")
             }
 
-            SectionTitle("Si no pueden conectarse")
+            SectionTitle("Nombre personalizado")
+            DuckDnsCard(lan)
+
+            SectionTitle("Consejos")
             GlassCard(Modifier.fillMaxWidth()) {
-                Tip("Todos deben estar en el mismo Wi-Fi. Algunos routers de invitados aíslan dispositivos (\"aislamiento AP\").")
-                Tip("En Bedrock agrega el servidor a mano con la IP y el puerto ${settings.bedrockPort}; no esperes a que aparezca solo.")
+                Tip("Si juegas en este mismo teléfono, usa la IP 127.0.0.1.")
                 Tip("Si Bedrock dice que la versión es incompatible, actualiza Geyser en Plugins → Actualizaciones.")
-                Tip("En la consola debe aparecer \"Started Geyser on\". Si no, revisa que Geyser esté instalado y activo.")
-                Tip("Si juegas en este mismo teléfono usa la IP 127.0.0.1.")
+                Tip("En la consola debe aparecer \"Built-in signaling started\". Si dice \"NetherNet will not start\", ve a Herramientas → Diagnóstico.")
+                Tip("Para Java fuera de casa también puedes usar playit.gg desde una PC; para Bedrock usa los métodos 3 o 4.")
             }
         }
     }
 }
 
 @Composable
-private fun JoinRow(icon: ImageVector, color: androidx.compose.ui.graphics.Color, title: String, hint: String, address: String, port: String?, onCopy: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(icon, color, 38.dp)
-        Spacer(Modifier.width(12.dp))
+private fun DuckDnsCard(lan: String) {
+    val ctx = LocalContext.current
+    val s by Settings.state.collectAsState()
+    var domain by remember { mutableStateOf(s.duckDomain) }
+    var token by remember { mutableStateOf(s.duckToken) }
+    var result by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val full = domain.trim().removeSuffix(".duckdns.org").ifBlank { "tunombre" } + ".duckdns.org"
+    GlassCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(Icons.Rounded.Dns, MaterialTheme.colorScheme.secondary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Usa un nombre en vez de números", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Ejemplo: lalocf.duckdns.org en lugar de $lan. Gratis con DuckDNS; la app mantiene la IP al día sola.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Step(1, "Entra a duckdns.org, inicia sesión (con Google o GitHub) y crea un nombre.")
+        Step(2, "Copia tu \"token\" de esa página y pégalo aquí.")
+        SoftButton("Abrir duckdns.org", Icons.Rounded.OpenInNew, { openSafe(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.duckdns.org"))) })
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            domain, { domain = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '-' || c == '.' } },
+            Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nombre") },
+            shape = RoundedCornerShape(14.dp), suffix = { Text(".duckdns.org") },
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            token, { token = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Token") },
+            visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp),
+        )
+        SettingSwitch(
+            "Apuntar a la IP del Wi-Fi",
+            if (s.duckUseLan) "Para amigos en la misma red (recomendado)" else "Apunta a tu IP pública: necesitas abrir puertos (método 5)",
+            s.duckUseLan, { v -> Settings.update { it.copy(duckUseLan = v) } },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            GradientButton("Guardar y actualizar", null, {
+                Settings.update { it.copy(duckDomain = domain.trim().removeSuffix(".duckdns.org"), duckToken = token.trim()) }
+                busy = true
+                AppScope.launch {
+                    result = NetTools.updateDuckDns(domain, token, Settings.current.duckUseLan)
+                    busy = false
+                }
+            }, enabled = domain.isNotBlank() && token.isNotBlank(), loading = busy)
+            if (s.duckDomain.isNotBlank()) {
+                SoftButton("Quitar", null, {
+                    Settings.update { it.copy(duckDomain = "", duckToken = "") }
+                    domain = ""; token = ""; result = null
+                }, tint = Palette.Bad)
+            }
+        }
+        result?.let { (ok, msg) ->
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Error, null, tint = if (ok) Palette.Ok else Palette.Bad, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(msg, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (s.duckDomain.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            AddressRow(full, "Tus amigos ponen este nombre como dirección") { copyText(ctx, full) }
+        }
+        Text(
+            "Minecraft Bedrock y Java aceptan nombres como dirección. Se actualiza cada 10 minutos mientras el servidor está encendido.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+fun openSafe(ctx: android.content.Context, vararg intents: Intent) {
+    for (i in intents) {
+        try {
+            ctx.startActivity(i); return
+        } catch (_: Exception) {
+        }
+    }
+    UiBus.toast("No se pudo abrir")
+}
+
+@Composable
+private fun Method(
+    n: Int,
+    icon: ImageVector,
+    color: Color,
+    title: String,
+    subtitle: String,
+    status: String,
+    ok: Boolean,
+    startOpen: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    var open by remember { mutableStateOf(startOpen) }
+    val rot by animateFloatAsState(if (open) 180f else 0f, label = "m")
+    GlassCard(Modifier.fillMaxWidth().enterAnim(n), onClick = { open = !open }, highlight = if (ok) Palette.Ok else null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                IconBadge(icon, color)
+                Box(
+                    Modifier.align(Alignment.TopEnd).size(16.dp).clip(CircleShape).background(color),
+                    contentAlignment = Alignment.Center,
+                ) { Text("$n", style = MaterialTheme.typography.labelSmall, color = Palette.OnAccent) }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Pill(status, color = if (ok) Palette.Ok else Palette.TextDim)
+            Icon(Icons.Rounded.ExpandMore, null, Modifier.rotate(rot))
+        }
+        AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column(Modifier.padding(top = 12.dp)) { content() }
+        }
+    }
+}
+
+@Composable
+fun Step(n: Int, text: String) {
+    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier.size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center,
+        ) { Text("$n", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+        Spacer(Modifier.width(10.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun AddressRow(address: String, label: String, onCopy: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (port != null) "Dirección: $address   Puerto: $port" else "Dirección: $address",
-                style = MaterialTheme.typography.labelLarge, color = color,
-            )
+            Text(address, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = onCopy) { Icon(Icons.Rounded.ContentCopy, "Copiar") }
     }
 }
 
 @Composable
-private fun PingRow(label: String, r: PingResult) {
+fun PingRow(label: String, r: PingResult) {
     Row(verticalAlignment = Alignment.Top) {
         Icon(if (r.ok) Icons.Rounded.CheckCircle else Icons.Rounded.Error, null, tint = if (r.ok) Palette.Ok else Palette.Bad, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(10.dp))
         Column {
             Text(label, style = MaterialTheme.typography.titleSmall)
             Text(
-                if (r.ok) "Responde en ${r.latencyMs} ms · ${r.version} · ${r.online}/${r.max} jugadores" else (r.error ?: "Sin respuesta"),
+                if (r.ok) listOf(if (r.latencyMs > 0) "${r.latencyMs} ms" else "", r.motd, r.version, if (r.max > 0) "${r.online}/${r.max} jugadores" else "")
+                    .filter { it.isNotBlank() }.joinToString(" · ")
+                else (r.error ?: "Sin respuesta"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -211,4 +459,3 @@ fun Tip(text: String) {
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-

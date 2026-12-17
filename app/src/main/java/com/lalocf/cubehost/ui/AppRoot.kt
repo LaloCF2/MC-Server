@@ -88,6 +88,7 @@ import com.lalocf.cubehost.ui.screens.ToolsScreen
 import com.lalocf.cubehost.ui.screens.WorldsScreen
 import com.lalocf.cubehost.ui.theme.Palette
 import com.lalocf.cubehost.updates.UpdateRepository
+import kotlinx.coroutines.launch
 
 enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Inicio", Icons.Rounded.Dashboard),
@@ -105,6 +106,30 @@ sealed interface Route {
     data object Network : Route
     data object Settings : Route
     data object Help : Route
+    data object Diagnostics : Route
+    data object GameRules : Route
+}
+
+/** Qué hacer cuando el usuario toca el botón de un aviso. */
+fun Nav.handleNotice(ctx: android.content.Context, action: com.lalocf.cubehost.tools.NoticeAction) {
+    when (action) {
+        com.lalocf.cubehost.tools.NoticeAction.BATTERY,
+        com.lalocf.cubehost.tools.NoticeAction.BACKGROUND,
+        com.lalocf.cubehost.tools.NoticeAction.APP_SETTINGS -> com.lalocf.cubehost.tools.Notices.open(ctx, action)
+        com.lalocf.cubehost.tools.NoticeAction.NATIVES -> com.lalocf.cubehost.core.AppScope.launch {
+            try {
+                UiBus.toast(com.lalocf.cubehost.runtime.WebRtcNatives.ensure(force = true))
+                if (ServerManager.isActive) UiBus.toast("Reinicia el servidor para que Bedrock pueda entrar")
+            } catch (e: Exception) {
+                UiBus.toast(e.message ?: "Error")
+            }
+        }
+        com.lalocf.cubehost.tools.NoticeAction.CONNECTION -> { goTab(Tab.TOOLS); push(Route.Network) }
+        com.lalocf.cubehost.tools.NoticeAction.PLUGINS -> { pluginsSection = 2; goTab(Tab.PLUGINS) }
+        com.lalocf.cubehost.tools.NoticeAction.RESTART -> ServerManager.restart()
+        com.lalocf.cubehost.tools.NoticeAction.DIAGNOSTICS -> { goTab(Tab.TOOLS); push(Route.Diagnostics) }
+        com.lalocf.cubehost.tools.NoticeAction.NONE -> {}
+    }
 }
 
 /** Navegación sencilla con animaciones: pestañas + pila de pantallas. */
@@ -215,6 +240,8 @@ private fun MainScaffold() {
                     Route.Network -> NetworkScreen(onBack = { nav.pop() })
                     Route.Settings -> SettingsScreen(onBack = { nav.pop() })
                     Route.Help -> HelpScreen(onBack = { nav.pop() })
+                    Route.Diagnostics -> com.lalocf.cubehost.ui.screens.DiagnosticsScreen(nav, onBack = { nav.pop() })
+                    Route.GameRules -> com.lalocf.cubehost.ui.screens.GameRulesScreen(onBack = { nav.pop() })
                 }
             }
         }
@@ -293,7 +320,7 @@ private fun BottomBar(current: Tab, badges: Map<Tab, Int>, running: Boolean, onS
             .height(64.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(Brush.verticalGradient(listOf(Palette.CardHi.copy(alpha = 0.97f), Palette.Card.copy(alpha = 0.97f))))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(26.dp))
+            .border(1.dp, Palette.Edge.copy(alpha = 0.08f), RoundedCornerShape(26.dp))
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,

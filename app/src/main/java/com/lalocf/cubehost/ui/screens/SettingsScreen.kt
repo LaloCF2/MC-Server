@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lalocf.cubehost.BuildConfig
+import com.lalocf.cubehost.core.AppScope
 import com.lalocf.cubehost.core.Settings
 import com.lalocf.cubehost.core.UiBus
 import com.lalocf.cubehost.core.VersionCmp
@@ -115,7 +116,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             UiBus.toast("Detén el servidor primero"); return
         }
         javaProgress = "Preparando…"
-        scope.launch {
+        AppScope.launch {
             try {
                 JavaRuntime.install(pkg) { p ->
                     javaProgress = if (p.detail.isNotEmpty()) "${p.stage}: ${p.detail}" else p.stage
@@ -201,7 +202,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SoftButton(if (runtime == null) "Instalar" else "Cambiar / reinstalar", Icons.Rounded.Download, { javaDialog = true }, enabled = javaProgress == null)
                     SoftButton("Probar", Icons.Rounded.Terminal, {
-                        scope.launch {
+                        AppScope.launch {
                             testOutput = try {
                                 JavaRuntime.selfTest()
                             } catch (e: Exception) {
@@ -217,10 +218,22 @@ fun SettingsScreen(onBack: () -> Unit) {
                 SettingSwitch("Buscar automáticamente", "Cada 6 horas, aunque la app esté cerrada", s.autoCheckUpdates, { v -> Settings.update { it.copy(autoCheckUpdates = v) } }, Icons.Rounded.SystemUpdate)
                 SettingSwitch("Descargar solas", "Paper, Geyser, Floodgate y plugins se descargan y aplican al reiniciar", s.autoDownloadUpdates, { v -> Settings.update { it.copy(autoDownloadUpdates = v) } }, Icons.Rounded.Download, enabled = s.autoCheckUpdates)
                 SettingSwitch("Respaldo antes de cambiar de versión", "Copia los mundos antes de convertirlos", s.backupBeforeUpgrade, { v -> Settings.update { it.copy(backupBeforeUpgrade = v) } }, Icons.Rounded.Archive)
+                SettingSlider(
+                    "Respaldo automático", if (s.autoBackupHours == 0) "Apagado" else "Cada ${s.autoBackupHours} h",
+                    s.autoBackupHours.toFloat(), 0f..24f, steps = 23,
+                    onChange = { v -> Settings.update { it.copy(autoBackupHours = v.toInt()) } },
+                    subtitle = "Mientras el servidor está encendido. Se guardan los 10 más recientes.",
+                )
             }
 
             SectionTitle("Apariencia")
             GlassCard(Modifier.fillMaxWidth()) {
+                Text("Tema", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(8.dp))
+                com.lalocf.cubehost.ui.components.SegmentedTabs(
+                    listOf("Sistema", "Oscuro", "Claro"), s.themeMode, { m -> Settings.update { it.copy(themeMode = m) } },
+                )
+                Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.ColorLens, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(12.dp))
@@ -231,7 +244,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Accents.forEachIndexed { i, a ->
                         val sel = i == s.accent
                         val scale by animateFloatAsState(if (sel) 1.15f else 1f, spring(dampingRatio = 0.5f), label = "acc")
-                        val ring by animateColorAsState(if (sel) Color.White else Color.Transparent, label = "ring")
+                        val ring by animateColorAsState(if (sel) Palette.Edge else Color.Transparent, label = "ring")
                         Box(
                             Modifier
                                 .size(40.dp)
@@ -248,48 +261,41 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
 
-            SectionTitle("Sistema")
+            SectionTitle("Batería y permisos")
+            val resume by UiBus.resumeTick.collectAsState()
+            val power = remember(resume) { com.lalocf.cubehost.tools.Notices.power(ctx) }
             GlassCard(Modifier.fillMaxWidth()) {
-                val pm = ctx.getSystemService(PowerManager::class.java)
-                val ignoring = pm.isIgnoringBatteryOptimizations(ctx.packageName)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.BatteryAlert, null, tint = if (ignoring) Palette.Ok else Palette.Warn)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Optimización de batería", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            if (ignoring) "Desactivada: el servidor puede correr en segundo plano." else "Activa: Android podría cerrar el servidor.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (!ignoring) SoftButton("Quitar", null, {
-                        @SuppressLint("BatteryLife")
-                        val i = Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))
-                        try {
-                            ctx.startActivity(i)
-                        } catch (e: Exception) {
-                            ctx.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                        }
-                    }, tint = Palette.Warn)
-                }
+                StatusRow(
+                    Icons.Rounded.BatteryAlert, "Optimización de batería",
+                    if (power.ignoringOptimizations) "Quitada: Android no pausará el servidor" else "Activa: Android podría pausar o cerrar el servidor",
+                    ok = power.ignoringOptimizations,
+                    action = if (power.ignoringOptimizations) null else "Quitar",
+                ) { com.lalocf.cubehost.tools.Notices.open(ctx, com.lalocf.cubehost.tools.NoticeAction.BATTERY) }
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.PhoneAndroid, null, tint = Palette.Info)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Permisos de la app", style = MaterialTheme.typography.titleSmall)
-                        Text("Notificaciones y ajustes de energía", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    SoftButton("Abrir", Icons.Rounded.OpenInNew, {
-                        ctx.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
-                    }, tint = Palette.Info)
-                }
+                StatusRow(
+                    Icons.Rounded.BatteryAlert, "Uso de batería en segundo plano",
+                    if (power.backgroundRestricted) "Restringido: elige \"Sin restricciones\" en Batería" else "Sin restricción",
+                    ok = !power.backgroundRestricted,
+                    action = if (power.backgroundRestricted) "Abrir" else null,
+                ) { com.lalocf.cubehost.tools.Notices.open(ctx, com.lalocf.cubehost.tools.NoticeAction.APP_SETTINGS) }
+                Spacer(Modifier.height(12.dp))
+                StatusRow(
+                    Icons.Rounded.PhoneAndroid, "Notificaciones",
+                    if (power.notificationsEnabled) "Activadas" else "Desactivadas: actívalas para ver el estado del servidor",
+                    ok = power.notificationsEnabled,
+                    action = if (power.notificationsEnabled) "Ajustes" else "Activar",
+                ) { com.lalocf.cubehost.tools.Notices.open(ctx, com.lalocf.cubehost.tools.NoticeAction.APP_SETTINGS) }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "El estado se actualiza solo cuando regresas a la app después de cambiarlo.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             SectionTitle("Acerca de")
             GlassCard(Modifier.fillMaxWidth()) {
                 Text("CubeHost ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Hecho por @lalo_cf", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("CubeHost • Hecho por LaloCF", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LinkButton("Telegram", "https://t.me/lalo_cf_mods")
@@ -411,10 +417,28 @@ private fun VersionPickerDialog(current: String?, onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(
                 enabled = chosen != null && chosen != current && task !is TaskState.Downloading,
-                onClick = { chosen?.let { v -> scope.launch { UpdateRepository.switchMinecraft(v) } } },
+                onClick = { chosen?.let { v -> AppScope.launch { UpdateRepository.switchMinecraft(v) } } },
             ) { Text("Instalar", fontWeight = FontWeight.Bold) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
     )
 }
 
+
+@Composable
+private fun StatusRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String, ok: Boolean, action: String?, onAction: () -> Unit) {
+    val c by animateColorAsState(if (ok) Palette.Ok else Palette.Warn, label = "st")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = c)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.width(8.dp))
+                com.lalocf.cubehost.ui.components.Pill(if (ok) "Bien" else "Revisar", color = c)
+            }
+            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (action != null) SoftButton(action, null, onAction, tint = c)
+    }
+}

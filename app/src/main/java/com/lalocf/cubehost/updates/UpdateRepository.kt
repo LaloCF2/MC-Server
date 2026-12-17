@@ -5,6 +5,7 @@ import com.lalocf.cubehost.core.Http
 import com.lalocf.cubehost.core.Settings
 import com.lalocf.cubehost.core.VersionCmp
 import com.lalocf.cubehost.runtime.JavaRuntime
+import com.lalocf.cubehost.runtime.WebRtcNatives
 import com.lalocf.cubehost.server.ServerManager
 import com.lalocf.cubehost.server.ServerState
 import com.lalocf.cubehost.tools.Backups
@@ -94,7 +95,7 @@ object InstalledState {
     }
 }
 
-enum class UpdateKind { PAPER, PLUGIN, RUNTIME }
+enum class UpdateKind { PAPER, PLUGIN, RUNTIME, NATIVE }
 
 data class UpdateEntry(
     val id: String,
@@ -174,6 +175,19 @@ object UpdateRepository {
                             RemoteArtifact("java", "Java", "termux", it, it, "", "", null, null)
                         }, rt != null && latest != null && latest != rt.version)
                 }
+                // Librería WebRTC para Bedrock (solo si hay Geyser)
+                if (InstalledState.plugins.value.containsKey("geyser")) {
+                    jobs += async {
+                        val cur = WebRtcNatives.state.value
+                        val remote = WebRtcNatives.remoteVersion()
+                        UpdateEntry(
+                            "webrtc", "WebRTC para Bedrock", UpdateKind.NATIVE, cur?.version,
+                            remote?.let { RemoteArtifact("webrtc", "WebRTC para Bedrock", "github", it, it, "", "", null, null) },
+                            remote != null && (cur == null || (cur.version != remote && cur.version != "manual")),
+                            if (remote == null && cur == null) "Aún no está publicada; se compila sola en GitHub Actions" else null,
+                        )
+                    }
+                }
                 jobs.awaitAll()
             }
             // ¿Hay una versión de Minecraft más nueva?
@@ -199,6 +213,13 @@ object UpdateRepository {
     suspend fun install(remote: RemoteArtifact, kind: UpdateKind): TaskState = withContext(Dispatchers.IO) {
         val id = remote.id
         try {
+            if (kind == UpdateKind.NATIVE) {
+                setTask(id, TaskState.Downloading(-1f))
+                WebRtcNatives.ensure(force = true) { f -> setTask(id, TaskState.Downloading(f)) }
+                setTask(id, if (serverBusy) TaskState.PendingRestart else TaskState.Done)
+                markUpdated(id)
+                return@withContext tasks.value[id] ?: TaskState.Done
+            }
             if (kind == UpdateKind.RUNTIME) {
                 if (serverBusy) throw IOException("Detén el servidor para actualizar Java")
                 setTask(id, TaskState.Downloading(0f))
@@ -255,6 +276,12 @@ object UpdateRepository {
             val target = File(AppPaths.pluginsDir, remote.fileName + if (wasDisabled) ".disabled" else "")
             moveInto(tmp, target)
             InstalledState.setPlugin(InstalledItem.from(remote))
+            if (remote.id == "geyser" && !WebRtcNatives.installed) {
+                try {
+                    WebRtcNatives.ensure()
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 

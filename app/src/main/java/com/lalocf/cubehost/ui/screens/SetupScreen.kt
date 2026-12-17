@@ -246,7 +246,7 @@ private fun WelcomePage(onNext: () -> Unit) {
         Spacer(Modifier.height(28.dp))
         GradientButton("Empezar", Icons.Rounded.RocketLaunch, onNext, Modifier.fillMaxWidth().enterAnim(4))
         Spacer(Modifier.height(10.dp))
-        Text("por @lalo_cf", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("CubeHost • Hecho por LaloCF", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

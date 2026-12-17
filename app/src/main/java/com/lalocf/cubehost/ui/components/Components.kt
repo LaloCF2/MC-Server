@@ -137,8 +137,8 @@ fun GlassCard(
     val shape = RoundedCornerShape(24.dp)
     val border = Brush.linearGradient(
         listOf(
-            (highlight ?: Color.White).copy(alpha = if (highlight != null) 0.55f else 0.11f),
-            Color.White.copy(alpha = 0.02f),
+            (highlight ?: Palette.Edge).copy(alpha = if (highlight != null) 0.55f else if (Palette.isDark) 0.11f else 0.10f),
+            Palette.Edge.copy(alpha = 0.02f),
         )
     )
     Column(
@@ -402,7 +402,7 @@ fun SegmentedTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit,
             .height(44.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Palette.Card)
-            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(16.dp))
+            .border(1.dp, Palette.Edge.copy(alpha = 0.06f), RoundedCornerShape(16.dp))
             .padding(4.dp)
     ) {
         val itemW = maxWidth / options.size

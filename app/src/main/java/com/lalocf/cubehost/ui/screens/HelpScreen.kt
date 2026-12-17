@@ -36,11 +36,14 @@ import com.lalocf.cubehost.ui.components.enterAnim
 
 private val FAQ = listOf(
     "Mis amigos de Bedrock no pueden entrar" to
-        "1) Revisa en la consola que diga \"Started Geyser on\".\n" +
-        "2) Deben estar en el mismo Wi-Fi que tu teléfono (o en la misma VPN).\n" +
-        "3) En Minecraft Bedrock: Jugar → Servidores → Agregar servidor, con tu IP y el puerto 19132.\n" +
-        "4) Si dice \"versión desactualizada\", actualiza Geyser en Plugins → Actualizaciones, o cambia a la versión más nueva de Minecraft.\n" +
-        "5) Usa Conexión → Probar ahora: si Bedrock responde ahí pero no en otros celulares, el router está bloqueando (aislamiento AP o red de invitados).",
+        "Desde Bedrock 26.60 el juego entra por NetherNet (WebRTC) y Geyser necesita una librería especial para Android.\n" +
+        "1) Ve a Herramientas → Diagnóstico y toca \"Arreglar todo automáticamente\".\n" +
+        "2) En la consola debe aparecer \"Built-in signaling started\". Si dice \"NetherNet will not start\", falta la librería WebRTC.\n" +
+        "3) Deben estar en el mismo Wi-Fi (o en la misma VPN) y agregar el servidor con tu IP o nombre y el puerto 19132.\n" +
+        "4) Si dice \"versión desactualizada\", actualiza Geyser o cambia a la versión más nueva de Minecraft.\n" +
+        "5) Si el router bloquea, usa la Zona Wi-Fi del teléfono o el modo en línea (Herramientas → Formas de jugar).",
+    "¿Cómo pongo un nombre como lalocf.duckdns.org?" to
+        "En Herramientas → Formas de jugar → Nombre personalizado. Creas un nombre gratis en duckdns.org, pegas el token y la app mantiene la IP al día. Tus amigos escriben ese nombre en vez de los números.",
     "Android cierra el servidor (código 137 o 9)" to
         "Android 12+ mata procesos \"fantasma\". Quita la optimización de batería a CubeHost y en Opciones de desarrollador activa " +
         "\"Desactivar restricciones de procesos secundarios\". Si no existe esa opción, desde una PC ejecuta:\n" +

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Tune
@@ -83,6 +84,7 @@ import com.lalocf.cubehost.tools.NetTools
 import com.lalocf.cubehost.ui.Nav
 import com.lalocf.cubehost.ui.Route
 import com.lalocf.cubehost.ui.Tab
+import com.lalocf.cubehost.ui.handleNotice
 import com.lalocf.cubehost.ui.components.GlassCard
 import com.lalocf.cubehost.ui.components.GradientButton
 import com.lalocf.cubehost.ui.components.GradientText
@@ -125,6 +127,10 @@ fun DashboardScreen(nav: Nav) {
     val pending by UpdateRepository.pendingIds.collectAsState()
     val newerMc by UpdateRepository.newerMinecraft.collectAsState()
     val backupBusy by Backups.busy.collectAsState()
+    val resume by UiBus.resumeTick.collectAsState()
+    val bedrockProblem by ServerManager.bedrockProblem.collectAsState()
+    val onlineAddress by ServerManager.onlineAddress.collectAsState()
+    val natives by com.lalocf.cubehost.runtime.WebRtcNatives.state.collectAsState()
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var battery by remember { mutableStateOf<Pair<Int, Float>?>(null) }
@@ -195,7 +201,15 @@ fun DashboardScreen(nav: Nav) {
                     Spacer(Modifier.height(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Pill("Java :$javaPort", color = if (javaReady) Palette.Java else Palette.TextDim)
-                        Pill("Bedrock :${settings.bedrockPort}", color = if (bedrockReady) Palette.Bedrock else Palette.TextDim)
+                        Pill(
+                            "Bedrock :${settings.bedrockPort}",
+                            color = when {
+                                bedrockProblem != null -> Palette.Bad
+                                bedrockReady -> Palette.Bedrock
+                                else -> Palette.TextDim
+                            },
+                        )
+                        if (onlineAddress != null) Pill("En línea", color = Palette.Ok)
                     }
                 }
             }
@@ -222,6 +236,29 @@ fun DashboardScreen(nav: Nav) {
                 }
                 AnimatedVisibility(state == ServerState.RUNNING, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
                     SoftButton("", Icons.Rounded.RestartAlt, { ServerManager.restart() })
+                }
+            }
+        }
+
+        // Avisos (batería, Bedrock, red, temperatura…). Se recalculan al volver a la app.
+        val notices = remember(resume, state, bedrockProblem, natives, battery?.second?.toInt(), ips.size) {
+            com.lalocf.cubehost.tools.Notices.compute(ctx)
+        }
+        SectionTitle(if (notices.isEmpty()) "Avisos" else "Avisos (${notices.size})", Modifier.enterAnim(2))
+        com.lalocf.cubehost.ui.components.NoticeList(notices, onAction = { nav.handleNotice(ctx, it) })
+
+        // Dirección en línea que dio Geyser
+        AnimatedVisibility(onlineAddress != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            GlassCard(Modifier.fillMaxWidth().padding(top = 12.dp), highlight = Palette.Ok) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Rounded.Public, Palette.Ok, 38.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Dirección en línea (Bedrock)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(onlineAddress ?: "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Tus amigos pueden entrar desde cualquier lugar con esta dirección", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = { copyText(ctx, onlineAddress ?: "") }) { Icon(Icons.Rounded.ContentCopy, "Copiar") }
                 }
             }
         }
@@ -259,7 +296,7 @@ fun DashboardScreen(nav: Nav) {
         }
 
         // Estadísticas
-        SectionTitle("Estado", Modifier.enterAnim(2))
+        SectionTitle("Estado", Modifier.enterAnim(3))
         Row(Modifier.fillMaxWidth().enterAnim(3), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile(Icons.Rounded.Groups, "Jugadores", "${players.size} / $maxPlayers", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
             StatTile(
@@ -334,6 +371,19 @@ fun DashboardScreen(nav: Nav) {
                         Text(a.kind, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = { copyText(ctx, a.ip) }) { Icon(Icons.Rounded.ContentCopy, "Copiar", Modifier.size(20.dp)) }
+                }
+            }
+            if (settings.duckDomain.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                val name = settings.duckDomain.removeSuffix(".duckdns.org") + ".duckdns.org"
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Rounded.Public, MaterialTheme.colorScheme.secondary, 34.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Nombre personalizado", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = { copyText(ctx, name) }) { Icon(Icons.Rounded.ContentCopy, "Copiar", Modifier.size(20.dp)) }
                 }
             }
             Spacer(Modifier.height(10.dp))

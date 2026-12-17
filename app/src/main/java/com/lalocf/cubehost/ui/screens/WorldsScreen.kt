@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.lalocf.cubehost.core.AppScope
 import com.lalocf.cubehost.core.Fmt
 import com.lalocf.cubehost.core.UiBus
 import com.lalocf.cubehost.server.PropertiesFile
@@ -85,7 +86,7 @@ fun WorldsScreen(onBack: () -> Unit) {
     }
 
     fun act(ok: String, block: suspend () -> Unit) {
-        scope.launch {
+        AppScope.launch {
             try {
                 block(); UiBus.toast(ok)
             } catch (e: Exception) {

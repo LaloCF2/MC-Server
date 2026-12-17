@@ -3,7 +3,7 @@
 App para Android que convierte tu teléfono en un **servidor de Minecraft Java compatible con Bedrock**.
 No necesita Termux: la app instala su propio Java, descarga Paper, Geyser y Floodgate, y los mantiene actualizados.
 
-Hecho por **@lalo_cf** · [Telegram](https://t.me/lalo_cf_mods) · [Web](https://lalocf-ports.xubi.org)
+CubeHost • Hecho por LaloCF · [Telegram](https://t.me/lalo_cf_mods) · [Web](https://lalocf-ports.xubi.org)
 
 ---
 
@@ -23,7 +23,23 @@ Hecho por **@lalo_cf** · [Telegram](https://t.me/lalo_cf_mods) · [Web](https:/
 - Si el servidor está apagado se instalan al momento; si está encendido se guardan y **se aplican al siguiente arranque**.
 - Avisa cuando sale una versión nueva de Minecraft y hace respaldo de los mundos antes de convertirlos.
 
-### Por qué Bedrock no conectaba en Termux (y qué hace la app)
+### Bedrock 26.60+ y NetherNet
+Desde Bedrock 26.60 los jugadores entran solo por **NetherNet (WebRTC)**. Geyser necesita la librería nativa
+`libdatachannel-java`, que no existe para Android, por eso salía `NetherNet will not start! Cannot identify the JVM's libc`.
+
+- El flujo **Natives WebRTC para Bedrock** (`.github/workflows/natives.yml`) la compila para Android con la misma versión que usa Geyser, todos los días, y la publica en el release `natives`.
+- La app la descarga sola y se la pasa a Geyser con `-Dlibdatachannel.native.datachannel-java.path=…`.
+- Herramientas → **Diagnóstico** revisa todo y lo arregla con un botón.
+
+### Formas de jugar
+1. Misma red Wi-Fi · 2. Zona Wi-Fi del teléfono · 3. Modo en línea de Geyser (sin abrir puertos, Bedrock) ·
+4. VPN gratis (Tailscale, ZeroTier, NetBird) · 5. Abrir puertos (TCP+UDP 19132, TCP 25565) ·
+**Nombre personalizado** con DuckDNS (ej. `lalocf.duckdns.org`), que la app actualiza sola.
+
+### Otras novedades
+Tema claro/oscuro/sistema, avisos en Inicio (batería, restricciones, red, temperatura, espacio), estado de la batería que se actualiza al volver a la app, reglas del juego, respaldos automáticos.
+
+### Qué hace la app para que Bedrock conecte
 - Mantiene un **MulticastLock** y **WifiLock** para que el Wi-Fi no descarte los paquetes UDP de Bedrock con la pantalla apagada.
 - Ajusta Geyser solo: `auth-type: floodgate`, puerto Bedrock y `command-suggestions: false`.
 - Desactiva `enforce-secure-profile` para que Bedrock pueda chatear.

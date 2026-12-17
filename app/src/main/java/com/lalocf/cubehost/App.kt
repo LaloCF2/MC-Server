@@ -18,6 +18,7 @@ class App : Application() {
         Notifications.createChannels(this)
         InstalledState.load()
         JavaRuntime.load()
+        com.lalocf.cubehost.runtime.WebRtcNatives.load()
         UpdateWorker.schedule(this)
     }
 

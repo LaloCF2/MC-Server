@@ -52,6 +52,7 @@ object Installer {
             SetupStep("paper", "Servidor Paper ${c.mcVersion ?: "(última versión)"}"),
         )
         Catalog.core.filter { it.id in c.plugins }.forEach { list += SetupStep(it.id, it.name) }
+        if ("geyser" in c.plugins) list += SetupStep("webrtc", "WebRTC para Bedrock (NetherNet)")
         list += SetupStep("config", "Configuración inicial")
         steps.value = list
     }
@@ -66,8 +67,8 @@ object Installer {
                 if (step.status == StepStatus.DONE || step.status == StepStatus.SKIPPED) continue
                 upd(step.id) { it.copy(status = StepStatus.RUNNING, detail = "", progress = -1f) }
                 try {
-                    runStep(step.id, c)
-                    upd(step.id) { it.copy(status = StepStatus.DONE, progress = 1f) }
+                    val skipped = runStep(step.id, c)
+                    upd(step.id) { it.copy(status = if (skipped) StepStatus.SKIPPED else StepStatus.DONE, progress = 1f) }
                 } catch (e: Exception) {
                     upd(step.id) { it.copy(status = StepStatus.FAILED, detail = e.message ?: "Error") }
                     return@withContext false
@@ -80,8 +81,19 @@ object Installer {
         }
     }
 
-    private suspend fun runStep(id: String, c: SetupChoices) {
+    /** Devuelve true si el paso se saltó (no es grave). */
+    private suspend fun runStep(id: String, c: SetupChoices): Boolean {
         when (id) {
+            "webrtc" -> {
+                return try {
+                    val msg = com.lalocf.cubehost.runtime.WebRtcNatives.ensure { f -> upd(id) { it.copy(progress = f) } }
+                    upd(id) { it.copy(detail = msg) }
+                    false
+                } catch (e: Exception) {
+                    upd(id) { it.copy(detail = "Se descargará después: ${e.message}") }
+                    true
+                }
+            }
             "certs" -> {
                 val n = TrustStore.build(AppPaths.trustStore)
                 upd(id) { it.copy(detail = "$n certificados de Android") }
@@ -90,7 +102,7 @@ object Installer {
                 val current = JavaRuntime.info.value
                 if (current != null && current.pkg == c.javaPackage) {
                     upd(id) { it.copy(detail = "Ya instalado (${current.version})") }
-                    return
+                    return false
                 }
                 JavaRuntime.install(c.javaPackage) { p ->
                     upd(id) { it.copy(detail = if (p.detail.isNotEmpty()) "${p.stage}: ${p.detail}" else p.stage, progress = p.fraction) }
@@ -119,11 +131,12 @@ object Installer {
                 upd(id) { it.copy(detail = "server.properties listo") }
             }
             else -> {
-                val def = Catalog.find(id) ?: return
+                val def = Catalog.find(id) ?: return false
                 upd(id) { it.copy(detail = "Descargando…") }
                 awaitTask(id) { UpdateRepository.installPlugin(def) }
             }
         }
+        return false
     }
 
     private suspend fun awaitTask(id: String, block: suspend () -> TaskState) = coroutineScope {

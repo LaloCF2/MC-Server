@@ -87,13 +87,20 @@ private val QUICK = listOf(
     "gamerule keepInventory true", "gamerule playersSleepingPercentage 0", "whitelist list", "geyser version", "plugins",
 )
 
-fun levelColor(l: LogLevel): Color = when (l) {
+fun levelColor(l: LogLevel): Color = if (Palette.isDark) when (l) {
     LogLevel.INFO -> Color(0xFFCFD8E3)
-    LogLevel.WARN -> Palette.Warn
-    LogLevel.ERROR -> Palette.Bad
+    LogLevel.WARN -> Color(0xFFFBBF24)
+    LogLevel.ERROR -> Color(0xFFF87171)
     LogLevel.CMD -> Color(0xFFA78BFA)
-    LogLevel.SYSTEM -> Palette.Ok
-    LogLevel.BEDROCK -> Palette.Bedrock
+    LogLevel.SYSTEM -> Color(0xFF34D399)
+    LogLevel.BEDROCK -> Color(0xFF22D3EE)
+} else when (l) {
+    LogLevel.INFO -> Color(0xFF1F2933)
+    LogLevel.WARN -> Color(0xFFB45309)
+    LogLevel.ERROR -> Color(0xFFDC2626)
+    LogLevel.CMD -> Color(0xFF7C3AED)
+    LogLevel.SYSTEM -> Color(0xFF047857)
+    LogLevel.BEDROCK -> Color(0xFF0E7490)
 }
 
 @Composable
@@ -175,8 +182,8 @@ fun ConsoleScreen() {
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xE6070A0E))
-                .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(20.dp))
+                .background(Palette.Terminal)
+                .border(1.dp, Palette.Edge.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
         ) {
             if (shown.isEmpty()) {
                 EmptyState(

@@ -15,7 +15,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +46,9 @@ fun ToolsScreen(nav: Nav) {
         Tool("Propiedades", "Modo de juego, dificultad, distancia…", Icons.Rounded.Tune, primary, Route.Properties),
         Tool("Mundos", "Respaldos, importar y exportar", Icons.Rounded.Public, Palette.Ok, Route.Worlds),
         Tool("Archivos", "Explorar y editar configuraciones", Icons.Rounded.Folder, Palette.Warn, Route.Files),
-        Tool("Conexión", "IP, puertos y prueba de red", Icons.Rounded.Router, Palette.Bedrock, Route.Network),
+        Tool("Formas de jugar", "Wi-Fi, en línea, VPN y nombre propio", Icons.Rounded.Router, Palette.Bedrock, Route.Network),
+        Tool("Diagnóstico", "Encuentra y arregla por qué no entran", Icons.Rounded.MedicalServices, Palette.Bad, Route.Diagnostics),
+        Tool("Reglas del juego", "Inventario, ciclo de día, mobs…", Icons.Rounded.SportsEsports, Palette.Ok, Route.GameRules),
         Tool("Ajustes", "RAM, Java, versión y apariencia", Icons.Rounded.Settings, secondary, Route.Settings),
         Tool("Ayuda", "Soluciones a problemas comunes", Icons.AutoMirrored.Rounded.HelpOutline, Palette.Info, Route.Help),
     )
@@ -81,9 +85,10 @@ fun ToolsScreen(nav: Nav) {
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                "CubeHost · hecho por @lalo_cf",
+                "CubeHost • Hecho por LaloCF",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
     }

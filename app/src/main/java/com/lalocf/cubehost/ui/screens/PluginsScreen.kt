@@ -71,6 +71,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.lalocf.cubehost.core.AppScope
 import com.lalocf.cubehost.core.AppPaths
 import com.lalocf.cubehost.core.Fmt
 import com.lalocf.cubehost.core.Settings
@@ -170,7 +171,7 @@ private fun InstalledTab() {
     LaunchedEffect(installed) { reload() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) scope.launch {
+        if (uri != null) AppScope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     var name = "plugin.jar"
@@ -284,7 +285,7 @@ private fun UpdatesTab() {
     var confirmMc by remember { mutableStateOf(false) }
     var confirmJava by remember { mutableStateOf<UpdateEntry?>(null) }
 
-    fun check() = scope.launch {
+    fun check() = AppScope.launch {
         try {
             UpdateRepository.checkAll()
         } catch (e: Exception) {
@@ -323,7 +324,7 @@ private fun UpdatesTab() {
                 AnimatedVisibility(available > 0, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                     GradientButton(
                         "Actualizar todo", Icons.Rounded.Download,
-                        { scope.launch { UpdateRepository.updateAll() } },
+                        { AppScope.launch { UpdateRepository.updateAll() } },
                         Modifier.fillMaxWidth().padding(top = 14.dp),
                     )
                 }
@@ -394,7 +395,7 @@ private fun UpdatesTab() {
                         isPending -> Icon(Icons.Rounded.Schedule, null, tint = Palette.Warn)
                         e.hasUpdate && e.remote != null -> SoftButton("Actualizar", null, {
                             if (e.kind == UpdateKind.RUNTIME) confirmJava = e
-                            else scope.launch { UpdateRepository.install(e.remote, e.kind) }
+                            else AppScope.launch { UpdateRepository.install(e.remote, e.kind) }
                         }, tint = Palette.Warn)
                         e.error == null -> Icon(Icons.Rounded.CheckCircle, "Al día", tint = Palette.Ok)
                     }
@@ -415,7 +416,7 @@ private fun UpdatesTab() {
                 (if (settings.backupBeforeUpgrade) "Se hará un respaldo automático antes. " else "Te recomendamos hacer un respaldo antes. ") +
                 "Algunos plugins podrían necesitar actualizarse también.",
             confirm = "Actualizar",
-            onConfirm = { scope.launch { UpdateRepository.switchMinecraft(n.mcVersion ?: return@launch) } },
+            onConfirm = { AppScope.launch { UpdateRepository.switchMinecraft(n.mcVersion ?: return@launch) } },
             onDismiss = { confirmMc = false },
         )
     }
@@ -423,7 +424,7 @@ private fun UpdatesTab() {
         ConfirmDialog(
             "Actualizar Java", "Se descargará e instalará Java ${e.remote?.versionLabel}. El servidor debe estar apagado.",
             confirm = "Actualizar",
-            onConfirm = { e.remote?.let { r -> scope.launch { UpdateRepository.install(r, UpdateKind.RUNTIME) } } },
+            onConfirm = { e.remote?.let { r -> AppScope.launch { UpdateRepository.install(r, UpdateKind.RUNTIME) } } },
             onDismiss = { confirmJava = null },
         )
     }
@@ -442,7 +443,7 @@ private fun ExploreTab() {
 
     fun search() {
         loading = true; error = null
-        scope.launch {
+        AppScope.launch {
             try {
                 results = ModrinthSource.search(query.trim())
             } catch (e: Exception) {
@@ -474,9 +475,9 @@ private fun ExploreTab() {
         }
         if (searched == 0) {
             item { SectionTitle("Esenciales para Bedrock") }
-            items(Catalog.core, key = { "c-" + it.id }) { def -> CatalogCard(def, installed.containsKey(def.id), tasks[def.id]) { scope.launch { UpdateRepository.installPlugin(def) } } }
+            items(Catalog.core, key = { "c-" + it.id }) { def -> CatalogCard(def, installed.containsKey(def.id), tasks[def.id]) { AppScope.launch { UpdateRepository.installPlugin(def) } } }
             item { SectionTitle("Populares y útiles en teléfono") }
-            items(Catalog.popular, key = { "p-" + it.id }) { def -> CatalogCard(def, installed.containsKey(def.id), tasks[def.id]) { scope.launch { UpdateRepository.installPlugin(def) } } }
+            items(Catalog.popular, key = { "p-" + it.id }) { def -> CatalogCard(def, installed.containsKey(def.id), tasks[def.id]) { AppScope.launch { UpdateRepository.installPlugin(def) } } }
         } else {
             if (results.isEmpty() && !loading) item { EmptyState(Icons.Rounded.Search, "Sin resultados", "Prueba con otras palabras (en inglés funciona mejor).") }
             items(results, key = { it.projectId }) { hit ->
@@ -496,7 +497,7 @@ private fun ExploreTab() {
                             Text(hit.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         }
                         Spacer(Modifier.width(8.dp))
-                        InstallButton(isInstalled, tasks[id]) { scope.launch { UpdateRepository.installModrinth(hit) } }
+                        InstallButton(isInstalled, tasks[id]) { AppScope.launch { UpdateRepository.installModrinth(hit) } }
                     }
                     TaskIndicator(tasks[id])
                 }

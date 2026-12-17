@@ -89,6 +89,11 @@ object Backups {
 
     fun delete(b: BackupInfo) = b.file.delete()
 
+    /** Deja solo los [keep] respaldos automáticos más recientes. */
+    fun prune(keep: Int) {
+        list().filter { it.label.contains("automatico") }.drop(keep).forEach { it.file.delete() }
+    }
+
     suspend fun deleteWorld(w: WorldInfo) = withContext(Dispatchers.IO) {
         if (ServerManager.isActive) throw IOException("Detén el servidor antes de borrar un mundo")
         w.dir.deleteRecursively()

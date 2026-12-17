@@ -31,6 +31,7 @@ object AppPaths {
     val downloadsDir get() = File(root, "dl")
     val tmpDir get() = File(root, "tmp")
     val trustStore get() = File(root, "cacerts.jks")
+    val nativesDir get() = File(root, "natives")
     val installedState get() = File(root, "installed.json")
 }
 
@@ -53,6 +54,12 @@ data class AppSettings(
     val autoPatchGeyser: Boolean = true,
     val consoleFontSize: Int = 12,
     val lastUpdateCheck: Long = 0L,
+    val themeMode: Int = 0, // 0 = sistema, 1 = oscuro, 2 = claro
+    val bedrockOnline: Boolean = false,
+    val duckDomain: String = "",
+    val duckToken: String = "",
+    val duckUseLan: Boolean = true,
+    val autoBackupHours: Int = 0,
 )
 
 object Settings {
@@ -83,6 +90,12 @@ object Settings {
             autoPatchGeyser = sp.getBoolean("autoPatchGeyser", d.autoPatchGeyser),
             consoleFontSize = sp.getInt("consoleFontSize", d.consoleFontSize),
             lastUpdateCheck = sp.getLong("lastUpdateCheck", d.lastUpdateCheck),
+            themeMode = sp.getInt("themeMode", d.themeMode),
+            bedrockOnline = sp.getBoolean("bedrockOnline", d.bedrockOnline),
+            duckDomain = sp.getString("duckDomain", d.duckDomain) ?: "",
+            duckToken = sp.getString("duckToken", d.duckToken) ?: "",
+            duckUseLan = sp.getBoolean("duckUseLan", d.duckUseLan),
+            autoBackupHours = sp.getInt("autoBackupHours", d.autoBackupHours),
         )
     }
 
@@ -109,12 +122,23 @@ object Settings {
             .putBoolean("autoPatchGeyser", n.autoPatchGeyser)
             .putInt("consoleFontSize", n.consoleFontSize)
             .putLong("lastUpdateCheck", n.lastUpdateCheck)
+            .putInt("themeMode", n.themeMode)
+            .putBoolean("bedrockOnline", n.bedrockOnline)
+            .putString("duckDomain", n.duckDomain)
+            .putString("duckToken", n.duckToken)
+            .putBoolean("duckUseLan", n.duckUseLan)
+            .putInt("autoBackupHours", n.autoBackupHours)
             .apply()
     }
 }
 
 /** Mensajes cortos para mostrar en la parte de abajo de la pantalla. */
+/** Corrutinas que no se cancelan al cambiar de pantalla (descargas, respaldos, actualizaciones). */
+val AppScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+
 object UiBus {
+    /** Sube cada vez que la app vuelve al frente, para volver a revisar permisos y batería. */
+    val resumeTick = MutableStateFlow(0)
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 16)
     fun toast(msg: String) {
         messages.tryEmit(msg)
