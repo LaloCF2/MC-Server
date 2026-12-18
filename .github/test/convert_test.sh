@@ -92,4 +92,12 @@ REG2=world/dimensions/minecraft/overworld/region
 python3 "$HERE/region_fp.py" "$REG2" > ../despues.json
 cd ..
 python3 "$HERE/region_fp.py" --debug "conv/$REG" "srv/$REG2" "0,0" || true
-python3 "$HERE/region_fp.py" --compare antes.json despues.json --area -7 -7 6 6
+if [ "${FORMAT_MODE:-server}" = "newest" ] && [ "$FMT" != "JAVA_${MC//./_}" ]; then
+  # Un mundo más nuevo que el servidor: se espera que Paper lo regenere (por eso la app no lo deja usar)
+  if python3 "$HERE/region_fp.py" --compare antes.json despues.json --area -7 -7 6 6; then
+    echo "Inesperado: Paper abrió un mundo más nuevo que él"; exit 1
+  fi
+  echo "Confirmado: Paper $MC regenera un mundo de $FMT. La app solo deja usar mundos de la versión del servidor o anteriores."
+else
+  python3 "$HERE/region_fp.py" --compare antes.json despues.json --area -7 -7 6 6
+fi

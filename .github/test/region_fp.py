@@ -46,8 +46,7 @@ def _blocks(bs):
             return name(p[""])
         n = str(p.get("Name", p.get("id")))
         props = p.get("Properties", p.get("properties"))
-        if props:
-            n += "[" + ",".join(f"{k}={v}" for k, v in sorted(props.items())) + "]"
+        # Las propiedades no se comparan: 26.3+ omite las que tienen el valor por defecto
         return n
     pal = [name(p) for p in bs.get("palette", [])]
     data = bs.get("data")

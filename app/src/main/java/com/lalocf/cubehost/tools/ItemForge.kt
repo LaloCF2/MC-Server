@@ -21,7 +21,7 @@ object ItemForge {
     private val mc get() = InstalledState.paper.value?.mcVersion ?: Settings.current.mcVersion
     private fun atLeast(v: String): Boolean {
         val m = mc.substringBefore('-')
-        return m.isBlank() || !m.startsWith("1.") || VersionCmp.compare(m, v) >= 0
+        return m.isBlank() || VersionCmp.compare(m, v) >= 0
     }
 
     /** 1.21.5+ cambió el formato de varios componentes (texto SNBT, encantamientos sin "levels"). */
@@ -279,7 +279,8 @@ object ItemForge {
     /** Encanta lo que tienen en la mano, sin el tope de /enchant (hasta 255). */
     fun enchantHeld(target: String, enchants: Map<String, Int>): String {
         val body = enchants.filterValues { it > 0 }.entries.joinToString(",") { (k, v) -> "\"minecraft:$k\":${v.coerceIn(1, MAX_LEVEL)}" }
-        return "item modify entity $target weapon.mainhand {function:\"minecraft:set_enchantments\",enchantments:{$body},add:false}"
+        val key = if (atLeast("26.3")) "type" else "function" // 26.3 renombró "function" a "type"
+        return "item modify entity $target weapon.mainhand {$key:\"minecraft:set_enchantments\",enchantments:{$body},add:false}"
     }
 
     fun effect(target: String, fx: Fx, hideParticles: Boolean = false): String =
