@@ -48,6 +48,8 @@ fun ToolsScreen(nav: Nav) {
     val tools = listOf(
         Tool("Comandos", "Escribe comandos o elige de la lista completa", Icons.Rounded.Terminal, primary, Route.Commands),
         Tool("Control del mundo", "Hora, clima, borde, velocidad y limpieza", Icons.Rounded.Landscape, Palette.Ok, Route.WorldControl),
+        Tool("Forja", "Encantamientos hasta 255, kits y efectos", Icons.Rounded.Construction, Palette.Warn, Route.Forge()),
+        Tool("Arena PvP", "Rondas, marcador, equipos y arena", Icons.Rounded.SportsMma, Palette.Bad, Route.Pvp),
         Tool("Convertidor", "Mundos de Java ⇄ Bedrock", Icons.Rounded.SwapHoriz, Palette.Bedrock, Route.Converter),
         Tool("Propiedades", "Modo de juego, dificultad, distancia…", Icons.Rounded.Tune, primary, Route.Properties),
         Tool("Mundos", "Respaldos, importar y exportar", Icons.Rounded.Public, Palette.Ok, Route.Worlds),

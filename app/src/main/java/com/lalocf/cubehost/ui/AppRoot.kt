@@ -113,6 +113,8 @@ sealed interface Route {
     data object Commands : Route
     data object WorldControl : Route
     data object Converter : Route
+    data class Forge(val tab: Int = 0) : Route
+    data object Pvp : Route
 }
 
 /** Qué hacer cuando el usuario toca el botón de un aviso. */
@@ -259,7 +261,10 @@ private fun MainScaffold() {
                     null -> when (s.tab) {
                         Tab.HOME -> DashboardScreen(nav)
                         Tab.CONSOLE -> ConsoleScreen()
-                        Tab.PLAYERS -> PlayersScreen()
+                        Tab.PLAYERS -> PlayersScreen(onForge = { who, t ->
+                            com.lalocf.cubehost.tools.ItemForge.presetTarget.value = who
+                            nav.goTab(Tab.TOOLS); nav.push(Route.Forge(t))
+                        }, onPvp = { nav.goTab(Tab.TOOLS); nav.push(Route.Pvp) })
                         Tab.PLUGINS -> PluginsScreen(nav)
                         Tab.TOOLS -> ToolsScreen(nav)
                     }
@@ -275,6 +280,8 @@ private fun MainScaffold() {
                     Route.Commands -> com.lalocf.cubehost.ui.screens.CommandsScreen(onBack = { nav.pop() })
                     Route.WorldControl -> com.lalocf.cubehost.ui.screens.WorldControlScreen(nav, onBack = { nav.pop() })
                     Route.Converter -> com.lalocf.cubehost.ui.screens.ConverterScreen(onBack = { nav.pop() })
+                    is Route.Forge -> com.lalocf.cubehost.ui.screens.ForgeScreen(onBack = { nav.pop() }, initialTab = r.tab)
+                    Route.Pvp -> com.lalocf.cubehost.ui.screens.PvpScreen(onBack = { nav.pop() }, onForge = { nav.push(Route.Forge(0)) })
                 }
             }
         }

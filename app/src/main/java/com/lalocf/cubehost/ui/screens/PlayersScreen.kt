@@ -69,6 +69,7 @@ import com.lalocf.cubehost.ui.components.InputDialog
 import com.lalocf.cubehost.ui.components.Pill
 import com.lalocf.cubehost.ui.components.ScreenHeader
 import com.lalocf.cubehost.ui.components.SegmentedTabs
+import com.lalocf.cubehost.ui.components.SettingSwitch
 import com.lalocf.cubehost.ui.components.SoftButton
 import com.lalocf.cubehost.ui.theme.Palette
 import kotlinx.coroutines.delay
@@ -107,7 +108,7 @@ fun PlayerAvatar(name: String, size: Int = 44) {
 }
 
 @Composable
-fun PlayersScreen() {
+fun PlayersScreen(onForge: (String, Int) -> Unit = { _, _ -> }, onPvp: () -> Unit = {}) {
     val players by ServerManager.players.collectAsState()
     val state by ServerManager.state.collectAsState()
     var tab by remember { mutableIntStateOf(0) }
@@ -118,6 +119,7 @@ fun PlayersScreen() {
     val running = state == ServerState.RUNNING
     var confirmWl by remember { mutableStateOf(false) }
     var announce by remember { mutableStateOf(false) }
+    var skinFix by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -158,11 +160,16 @@ fun PlayersScreen() {
                             Text("Para todos", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(8.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SoftButton("Arreglar skins", Icons.Rounded.Checkroom, { skinFix = true }, tint = Palette.Bedrock)
                                 SoftButton("Recargar skins", Icons.Rounded.Refresh, { com.lalocf.cubehost.core.UiBus.toast(com.lalocf.cubehost.tools.Skins.refreshAll()) }, tint = Palette.Bedrock)
                                 SoftButton("Curar a todos", Icons.Rounded.Favorite, { CmdRunner.run(listOf("effect give @a instant_health 1 10 true", "effect give @a saturation 2 20 true")) }, tint = Palette.Ok)
                                 SoftButton("Anuncio", Icons.Rounded.Campaign, { announce = true }, tint = Palette.Info)
                                 SoftButton("Supervivencia", Icons.Rounded.SportsEsports, { CmdRunner.run("gamemode survival @a") })
                                 SoftButton("Creativo", Icons.Rounded.Brush, { CmdRunner.run("gamemode creative @a") })
+                                SoftButton("Forja para todos", Icons.Rounded.Construction, { onForge("@a", 0) }, tint = Palette.Warn)
+                                SoftButton("Kit a todos", Icons.Rounded.Backpack, { onForge("@a", 1) }, tint = Palette.Ok)
+                                SoftButton("Efectos a todos", Icons.Rounded.Science, { onForge("@a", 2) }, tint = Palette.Bedrock)
+                                SoftButton("Arena PvP", Icons.Rounded.SportsMma, onPvp, tint = Palette.Bad)
                             }
                         }
                     }
@@ -297,17 +304,20 @@ fun PlayersScreen() {
         }, onDismiss = { announce = false })
     }
 
+    if (skinFix) SkinFixDialog(onDismiss = { skinFix = false })
+
     selected?.let { p ->
-        PlayerSheet(p, onClose = { selected = null })
+        PlayerSheet(p, onClose = { selected = null }, onForge = { t -> selected = null; onForge(p.name, t) })
     }
 }
 
 @Composable
-private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit) {
+private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit, onForge: (Int) -> Unit = {}) {
     var dialog by remember { mutableStateOf<com.lalocf.cubehost.tools.CmdDef?>(null) }
     var confirm by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     var skinDialog by remember { mutableStateOf(false) }
     var javaSkin by remember { mutableStateOf(false) }
+    var urlSkin by remember { mutableStateOf(false) }
     var pos by remember { mutableStateOf<String?>(null) }
     val n = p.name
     val others = ServerManager.players.collectAsState().value.filter { it.name != n }
@@ -372,6 +382,15 @@ private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit) {
                 SoftButton("Spawn del mundo aquí", Icons.Rounded.Flag, { run("execute at $n run setworldspawn ~ ~ ~") }, tint = Palette.TextDim)
             }
 
+            ActionGroup("Forja") {
+                SoftButton("Forjar arma o armadura", Icons.Rounded.Construction, { onForge(0) }, tint = Palette.Warn)
+                SoftButton("Dar un kit", Icons.Rounded.Backpack, { onForge(1) }, tint = Palette.Ok)
+                SoftButton("Efectos a medida", Icons.Rounded.Science, { onForge(2) }, tint = Palette.Bedrock)
+                SoftButton("Encantar su mano al 255", Icons.Rounded.AutoAwesome, {
+                    run(com.lalocf.cubehost.tools.ItemForge.enchantHeld(n, mapOf("sharpness" to 255, "unbreaking" to 255, "fire_aspect" to 10, "looting" to 10)))
+                }, tint = Palette.Bad)
+            }
+
             ActionGroup("Objetos y experiencia") {
                 SoftButton("Dar objeto…", Icons.Rounded.CardGiftcard, { open("Dar objeto") })
                 SoftButton("Kit de diamante", Icons.Rounded.Diamond, {
@@ -412,6 +431,7 @@ private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit) {
                 SoftButton("Recargar skin", Icons.Rounded.Refresh, { skinDialog = true }, tint = Palette.Bedrock)
                 if (com.lalocf.cubehost.tools.Skins.skinsRestorerInstalled) {
                     SoftButton("Skin de cuenta Java…", Icons.Rounded.Checkroom, { javaSkin = true })
+                    SoftButton("Skin desde imagen…", Icons.Rounded.Image, { urlSkin = true })
                 }
             }
 
@@ -463,9 +483,74 @@ private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit) {
             dismissButton = { androidx.compose.material3.TextButton(onClick = { skinDialog = false }) { Text("Cancelar") } },
         )
     }
+    if (urlSkin) {
+        InputDialog("Skin desde una imagen", "Link de la imagen .png (skin de 64x64)", confirm = "Poner skin", extra = {
+            Text(
+                "Sirve un link directo a una skin, por ejemplo de NameMC o de una página de skins. Así todos lo ven con esa skin aunque use una del Creador de personajes.",
+                style = MaterialTheme.typography.bodySmall, color = Palette.TextDim,
+            )
+        }, onConfirm = {
+            com.lalocf.cubehost.core.UiBus.toast(com.lalocf.cubehost.tools.Skins.setFromUrl(p, it))
+        }, onDismiss = { urlSkin = false })
+    }
     if (javaSkin) {
         InputDialog("Skin de una cuenta de Java", "Usuario de Java (ej. Notch)", confirm = "Poner skin", onConfirm = {
             com.lalocf.cubehost.core.UiBus.toast(com.lalocf.cubehost.tools.Skins.setFromJava(p, it))
         }, onDismiss = { javaSkin = false })
     }
+}
+
+@Composable
+private fun SkinFixDialog(onDismiss: () -> Unit) {
+    var checks by remember { mutableStateOf(com.lalocf.cubehost.tools.Skins.checks()) }
+    var working by remember { mutableStateOf(false) }
+    var withSr by remember { mutableStateOf(true) }
+    var result by remember { mutableStateOf<String?>(null) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Palette.CardHi,
+        title = { Text("Arreglar skins") },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                checks.forEach { c ->
+                    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            if (c.ok) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null,
+                            tint = if (c.ok) Palette.Ok else Palette.Warn, modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(c.label, style = MaterialTheme.typography.bodyMedium)
+                            Text(c.hint, style = MaterialTheme.typography.labelSmall, color = Palette.TextDim)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                SettingSwitch("Instalar también SkinsRestorer", "Para poner skins de Java o de una imagen", withSr, { withSr = it })
+                Spacer(Modifier.height(8.dp))
+                Text("Muy importante", style = MaterialTheme.typography.titleSmall, color = Palette.Warn)
+                Text(
+                    "Las skins hechas en el Creador de personajes de Bedrock (con ropa, peinados o accesorios) no se pueden pasar a un servidor: " +
+                        "los demás te verán como Steve o Alex aunque todo esté bien instalado. Las skins clásicas (de un paquete de skins o importadas como imagen) sí se ven. " +
+                        "Si alguien usa una del Creador, con SkinsRestorer puedes ponerle la skin de una cuenta de Java o de una imagen desde su ficha.",
+                    style = MaterialTheme.typography.bodySmall, color = Palette.TextDim,
+                )
+                result?.let {
+                    Spacer(Modifier.height(10.dp))
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Ok)
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(enabled = !working, onClick = {
+                working = true
+                com.lalocf.cubehost.core.AppScope.launch {
+                    result = com.lalocf.cubehost.tools.Skins.autoFix(withSr)
+                    checks = com.lalocf.cubehost.tools.Skins.checks()
+                    working = false
+                }
+            }) { Text(if (working) "Instalando…" else "Arreglar", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cerrar") } },
+    )
 }

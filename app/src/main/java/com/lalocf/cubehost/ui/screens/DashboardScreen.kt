@@ -385,6 +385,8 @@ fun DashboardScreen(nav: Nav) {
                 Triple("Comandos", Icons.Rounded.Terminal, MaterialTheme.colorScheme.primary) to { nav.goTab(Tab.TOOLS); nav.push(Route.Commands) },
                 Triple("Mundo", Icons.Rounded.Landscape, Palette.Ok) to { nav.goTab(Tab.TOOLS); nav.push(Route.WorldControl) },
                 Triple("Convertir", Icons.Rounded.SwapHoriz, Palette.Bedrock) to { nav.goTab(Tab.TOOLS); nav.push(Route.Converter) },
+                Triple("Forja", Icons.Rounded.Construction, Palette.Warn) to { nav.goTab(Tab.TOOLS); nav.push(Route.Forge()) },
+                Triple("PvP", Icons.Rounded.SportsMma, Palette.Bad) to { nav.goTab(Tab.TOOLS); nav.push(Route.Pvp) },
                 Triple("Conectar", Icons.Rounded.Router, Palette.Info) to { nav.goTab(Tab.TOOLS); nav.push(Route.Network) },
                 Triple("Jugadores", Icons.Rounded.Groups, Palette.Java) to { nav.goTab(Tab.PLAYERS) },
                 Triple("Reglas", Icons.Rounded.SportsEsports, Palette.Warn) to { nav.goTab(Tab.TOOLS); nav.push(Route.GameRules) },
@@ -405,6 +407,7 @@ fun DashboardScreen(nav: Nav) {
                             }
                         }
                     }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
 

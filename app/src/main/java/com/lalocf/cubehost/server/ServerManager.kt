@@ -228,6 +228,7 @@ object ServerManager {
         if (Settings.current.bedrockOnline) {
             com.lalocf.cubehost.tools.OnlineAddress.beforeStart()?.let { system(it) }
         }
+        com.lalocf.cubehost.tools.Skins.patchConfigs().takeIf { it.isNotEmpty() }?.let { system("Arreglo de skins ajustado: ${it.joinToString()}") }
         if (Settings.current.autoPatchGeyser) {
             GeyserConfig.patch(Settings.current.bedrockPort, Settings.current.bedrockOnline).forEach { system("Geyser ajustado: $it") }
         }
