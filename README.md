@@ -32,12 +32,28 @@ Desde Bedrock 26.60 los jugadores entran solo por **NetherNet (WebRTC)**. Geyser
 - Herramientas → **Diagnóstico** revisa todo y lo arregla con un botón.
 
 ### Formas de jugar
-1. Misma red Wi-Fi · 2. Zona Wi-Fi del teléfono · 3. Modo en línea de Geyser (sin abrir puertos, Bedrock) ·
-4. VPN gratis (Tailscale, ZeroTier, NetBird) · 5. Abrir puertos (TCP+UDP 19132, TCP 25565) ·
-**Nombre personalizado** con DuckDNS (ej. `lalocf.duckdns.org`), que la app actualiza sola.
+**En casa:** 1. Misma red Wi-Fi · 2. Zona Wi-Fi del teléfono · 3. En el mismo teléfono (127.0.0.1) · 4. Cable USB/Ethernet ·
+5. Nombre fijo en casa (DuckDNS) · 6. Consolas (pestaña Amigos o BedrockConnect).
+**Fuera:** 7. Modo en línea de Geyser, con botón para **cambiar la dirección** y **Aceptar** para fijarla
+(la app guarda la identidad de `plugins/Geyser-Spigot/nethernet` y la restaura en cada arranque) ·
+8. Pestaña Amigos con MCXboxBroadcast (experimental) · 9. VPN (Tailscale, ZeroTier, NetBird) · 10. Proton VPN con puerto ·
+11. Abrir puertos · 12. Túnel playit.gg (Java). Además: compartir dirección por mensaje o **código QR**.
+
+### Convertidor Java ⇄ Bedrock
+Más → **Convertidor** usa [Chunker](https://github.com/HiveGamesOSS/Chunker) (MIT) con el Java de la app. Convierte el mundo
+del servidor o un `.mcworld`/`.zip`, a la versión que elijas (por defecto la más reciente, o la del servidor para Java),
+siempre sobre una copia. El resultado se guarda como `.mcworld` / `.zip` o se pone como mundo del servidor (con respaldo antes).
+El flujo `natives.yml` publica `chunker-cli.jar` en el release `natives`.
+
+### Comandos, mundo y jugadores
+- **Comandos:** barra para escribir cualquier comando con respuesta del servidor, historial y una lista de ~130 comandos por categorías con formularios.
+- **Control del mundo:** hora, clima, dificultad, reglas rápidas, velocidad del juego (`tick`), borde, limpieza.
+- **Jugadores:** modo, efectos, teletransporte, kits, experiencia, encantar, tamaño, congelar, rayos, skins, admin, ban/kick con motivo.
+- **Skins:** botón "Recargar skin" por jugador y para todos; detecta errores del subidor de skins de Geyser y recomienda Bedrock Skin Restorer.
 
 ### Otras novedades
-Tema claro/oscuro/sistema, avisos en Inicio (batería, restricciones, red, temperatura, espacio), estado de la batería que se actualiza al volver a la app, reglas del juego, respaldos automáticos.
+Play Protect: se quitaron los permisos de arranque automático y de excepción directa de batería; la app muestra el SHA-256 de su APK
+y el formulario de Google, y el flujo de compilación lo publica en el resumen. Tema claro/oscuro/sistema, avisos en Inicio (batería, restricciones, red, temperatura, espacio), estado de la batería que se actualiza al volver a la app, reglas del juego, respaldos automáticos.
 
 ### Qué hace la app para que Bedrock conecte
 - Mantiene un **MulticastLock** y **WifiLock** para que el Wi-Fi no descarte los paquetes UDP de Bedrock con la pantalla apagada.
