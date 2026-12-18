@@ -56,6 +56,17 @@ jobs:
             echo "::warning::Aún no existe el release natives; la app la descargará después"
           fi
 
+      - name: Extensión de skins para Geyser (CubeHost Skins)
+        run: |
+          set -e
+          mkdir -p ext/classes app/src/main/assets
+          curl -fsSL -o ext/Geyser-Spigot.jar "https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot"
+          curl -fsSL -o ext/gson.jar "https://repo1.maven.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar"
+          javac --release 17 -nowarn -cp "ext/Geyser-Spigot.jar:ext/gson.jar" -d ext/classes $(find geyser-extension/src -name '*.java')
+          cp geyser-extension/extension.yml ext/classes/
+          (cd ext/classes && jar cf ../../app/src/main/assets/cubehost-skins.jar .)
+          ls -la app/src/main/assets/cubehost-skins.jar
+
       - name: Compilar
         run: |
           chmod +x gradlew
