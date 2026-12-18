@@ -273,7 +273,7 @@ private fun MainScaffold() {
             }
         }
 
-        AnimatedVisibility(
+        androidx.compose.animation.AnimatedVisibility(
             visible = nav.stack.isEmpty() && !wide,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
