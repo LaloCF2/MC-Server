@@ -30,6 +30,15 @@ jobs:
           BEDROCK_WORLD: ${{ inputs.bedrock_world || 'BEDROCK_R20_80' }}
           FORMAT_MODE: ${{ matrix.format }}
         run: bash .github/test/convert_test.sh
+      - name: Guardar regiones para revisar
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regiones-${{ matrix.format }}
+          path: |
+            ${{ runner.temp }}/conv/conv/dimensions/minecraft/overworld/region/r.0.0.mca
+            ${{ runner.temp }}/conv/srv/world/dimensions/minecraft/overworld/region/r.0.0.mca
+            ${{ runner.temp }}/conv/srv/log.txt
       - name: Registro del servidor
         if: always()
         run: cat "$RUNNER_TEMP/conv/srv/log.txt" || true
