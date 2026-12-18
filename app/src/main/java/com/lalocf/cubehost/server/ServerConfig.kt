@@ -245,3 +245,31 @@ object GeyserConfig {
         return changes
     }
 }
+
+/** Ayuda para la lista blanca (el error "You are not whitelisted on this server!"). */
+object Whitelist {
+    fun enabled(): Boolean = PropertiesFile()["white-list"] == "true"
+
+    fun disable() {
+        if (ServerManager.isActive) ServerManager.send("whitelist off")
+        val p = PropertiesFile()
+        if (p.exists) {
+            p["white-list"] = "false"; p.save()
+        }
+        ServerManager.whitelistKick.value = null
+    }
+
+    fun enable() {
+        if (ServerManager.isActive) ServerManager.send("whitelist on")
+        val p = PropertiesFile()
+        p["white-list"] = "true"; p.save()
+    }
+
+    /** Agrega al jugador. Los de Bedrock se agregan con Floodgate (por gamertag). Devuelve el mensaje para el usuario. */
+    fun allow(k: WhitelistKick): String {
+        if (!ServerManager.isActive) return "Enciende el servidor para agregar a ${k.name}"
+        ServerManager.send(if (k.bedrock) "fwhitelist add ${k.name}" else "whitelist add ${k.name}")
+        ServerManager.whitelistKick.value = null
+        return "${k.name} ya puede entrar. Que lo intente de nuevo."
+    }
+}

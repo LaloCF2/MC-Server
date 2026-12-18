@@ -59,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,9 +100,15 @@ fun stateColor(s: ServerState): Color = when (s) {
 fun AuroraBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
+    val reduced = com.lalocf.cubehost.core.Settings.state.collectAsState().value.reduceMotion
     val t = rememberInfiniteTransition(label = "aurora")
-    val a = t.animateFloat(0f, 1f, infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Reverse), label = "a")
-    val b = t.animateFloat(0f, 1f, infiniteRepeatable(tween(23000, easing = LinearEasing), RepeatMode.Reverse), label = "b")
+    val a0 = t.animateFloat(0f, 1f, infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Reverse), label = "a")
+    val b0 = t.animateFloat(0f, 1f, infiniteRepeatable(tween(23000, easing = LinearEasing), RepeatMode.Reverse), label = "b")
+    val still = remember { mutableStateOf(0.5f) }
+    val a = if (reduced) still else a0
+    val b = if (reduced) still else b0
+    // En modo claro las manchas de color son más suaves
+    val k = if (Palette.isDark) 1f else 0.55f
     Box(
         modifier
             .fillMaxSize()
@@ -111,10 +118,10 @@ fun AuroraBackground(modifier: Modifier = Modifier, content: @Composable BoxScop
                 val h = size.height
                 val c1 = Offset(w * (0.1f + 0.6f * a.value), h * (0.05f + 0.15f * b.value))
                 val r1 = w * 0.95f
-                drawCircle(Brush.radialGradient(listOf(primary.copy(alpha = 0.20f), Color.Transparent), c1, r1), r1, c1)
+                drawCircle(Brush.radialGradient(listOf(primary.copy(alpha = 0.20f * k), Color.Transparent), c1, r1), r1, c1)
                 val c2 = Offset(w * (0.95f - 0.5f * b.value), h * (0.45f + 0.25f * a.value))
                 val r2 = w * 0.85f
-                drawCircle(Brush.radialGradient(listOf(secondary.copy(alpha = 0.13f), Color.Transparent), c2, r2), r2, c2)
+                drawCircle(Brush.radialGradient(listOf(secondary.copy(alpha = 0.13f * k), Color.Transparent), c2, r2), r2, c2)
                 val c3 = Offset(w * (0.2f + 0.3f * b.value), h * (0.95f - 0.1f * a.value))
                 drawCircle(Brush.radialGradient(listOf(primary.copy(alpha = 0.08f), Color.Transparent), c3, r2), r2, c3)
             },
@@ -161,7 +168,7 @@ fun GlassCard(
 }
 
 /** Entrada animada: aparece desde abajo con un pequeño retraso según [index]. */
-fun Modifier.enterAnim(index: Int = 0): Modifier = composed {
+fun Modifier.enterAnim(index: Int = 0): Modifier = if (com.lalocf.cubehost.core.Settings.current.reduceMotion) this else composed {
     val anim = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         delay(index.coerceAtMost(10) * 55L)

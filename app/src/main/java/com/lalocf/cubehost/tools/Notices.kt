@@ -21,7 +21,7 @@ import com.lalocf.cubehost.server.ServerState
 enum class NoticeLevel { OK, INFO, WARN, BAD }
 
 /** Acción que se puede tocar desde un aviso. */
-enum class NoticeAction { BATTERY, BACKGROUND, APP_SETTINGS, NATIVES, CONNECTION, PLUGINS, RESTART, DIAGNOSTICS, NONE }
+enum class NoticeAction { BATTERY, BACKGROUND, APP_SETTINGS, NATIVES, CONNECTION, PLUGINS, RESTART, DIAGNOSTICS, WHITELIST_OFF, ALLOW_LAST, NONE }
 
 data class Notice(
     val id: String,
@@ -86,6 +86,27 @@ object Notices {
                 "notif", NoticeLevel.INFO, "Notificaciones desactivadas",
                 "Sin la notificación del servidor Android lo cierra más fácil y no verás avisos de actualizaciones.",
                 NoticeAction.APP_SETTINGS, "Activar",
+            )
+        }
+        ServerManager.whitelistKick.value?.takeIf { System.currentTimeMillis() - it.time < 15 * 60_000 }?.let { k ->
+            out += Notice(
+                "wlkick", NoticeLevel.BAD, "${k.name} no pudo entrar",
+                "La lista blanca lo sacó (\"You are not whitelisted\"). Permítele entrar o desactiva la lista blanca.",
+                NoticeAction.ALLOW_LAST, "Permitir",
+            )
+        }
+        if (com.lalocf.cubehost.server.Whitelist.enabled()) {
+            out += Notice(
+                "whitelist", NoticeLevel.WARN, "La lista blanca está activa",
+                "Solo pueden entrar los jugadores permitidos. Si tus amigos ven \"You are not whitelisted\", desactívala.",
+                NoticeAction.WHITELIST_OFF, "Desactivar",
+            )
+        }
+        if (ServerManager.state.value == ServerState.RUNNING && ServerManager.strictNat) {
+            out += Notice(
+                "nat", NoticeLevel.INFO, "Tu internet usa NAT estricta",
+                "Geyser detectó varias IP públicas. En casa funciona normal, pero para jugar desde fuera usa una VPN (Tailscale/ZeroTier).",
+                NoticeAction.CONNECTION, "Ver formas",
             )
         }
         if (JavaRuntime.info.value == null) {

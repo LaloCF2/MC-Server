@@ -21,6 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -157,6 +158,255 @@ fun DashboardScreen(nav: Nav) {
         }
     }
 
+    val wide = com.lalocf.cubehost.ui.LocalWide.current
+    val partA: @Composable ColumnScope.() -> Unit = {
+            // Tarjeta principal
+            val sc = stateColor(state)
+            GlassCard(Modifier.fillMaxWidth().enterAnim(1), highlight = if (state == ServerState.RUNNING) sc else null, padding = PaddingValues(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusOrb(state, Modifier.size(92.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        AnimatedContent(state, transitionSpec = {
+                            (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut())
+                        }, label = "stateLabel") { s ->
+                            Text(s.label, style = MaterialTheme.typography.headlineSmall, color = stateColor(s))
+                        }
+                        val sub = when (state) {
+                            ServerState.RUNNING, ServerState.STARTING -> if (startedAt > 0) "Encendido hace ${Fmt.duration(now - startedAt)}" else ""
+                            ServerState.CRASHED -> "Revisa la consola para ver el error"
+                            ServerState.STOPPED -> "Toca iniciar cuando estés listo"
+                            ServerState.STOPPING -> "Guardando el mundo…"
+                        }
+                        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Pill("Java :$javaPort", color = if (javaReady) Palette.Java else Palette.TextDim)
+                            Pill(
+                                "Bedrock :${settings.bedrockPort}",
+                                color = when {
+                                    bedrockProblem != null -> Palette.Bad
+                                    bedrockReady -> Palette.Bedrock
+                                    else -> Palette.TextDim
+                                },
+                            )
+                            if (onlineAddress != null) Pill("En línea", color = Palette.Ok)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                val active = state == ServerState.RUNNING || state == ServerState.STARTING
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AnimatedContent(
+                        active, Modifier.weight(1f),
+                        transitionSpec = { (fadeIn(tween(250)) + scaleIn(initialScale = 0.9f)) togetherWith (fadeOut(tween(150)) + scaleOut(targetScale = 0.9f)) },
+                        label = "mainBtn",
+                    ) { a ->
+                        if (a) {
+                            GradientButton(
+                                "Detener", Icons.Rounded.Stop, { ServerManager.stop() }, Modifier.fillMaxWidth(),
+                                colors = listOf(Palette.Bad, Color(0xFFFB923C)),
+                            )
+                        } else {
+                            GradientButton(
+                                if (state == ServerState.STOPPING) "Deteniendo…" else "Iniciar servidor", Icons.Rounded.PlayArrow,
+                                { ServerManager.start(ctx) }, Modifier.fillMaxWidth(),
+                                loading = state == ServerState.STOPPING,
+                            )
+                        }
+                    }
+                    AnimatedVisibility(state == ServerState.RUNNING, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                        SoftButton("", Icons.Rounded.RestartAlt, { ServerManager.restart() })
+                    }
+                }
+            }
+
+            // Avisos (batería, Bedrock, red, temperatura…). Se recalculan al volver a la app.
+            val notices = remember(resume, state, bedrockProblem, natives, battery?.second?.toInt(), ips.size) {
+                com.lalocf.cubehost.tools.Notices.compute(ctx)
+            }
+            SectionTitle(if (notices.isEmpty()) "Avisos" else "Avisos (${notices.size})", Modifier.enterAnim(2))
+            com.lalocf.cubehost.ui.components.NoticeList(notices, onAction = { nav.handleNotice(ctx, it) })
+
+            // Dirección en línea que dio Geyser
+            AnimatedVisibility(onlineAddress != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                GlassCard(Modifier.fillMaxWidth().padding(top = 12.dp), highlight = Palette.Ok) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Rounded.Public, Palette.Ok, 38.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Dirección en línea (Bedrock)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(onlineAddress ?: "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Tus amigos pueden entrar desde cualquier lugar con esta dirección", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { copyText(ctx, onlineAddress ?: "") }) { Icon(Icons.Rounded.ContentCopy, "Copiar") }
+                    }
+                }
+            }
+
+            // Avisos de actualizaciones
+            val ups = entries.count { it.hasUpdate }
+            AnimatedVisibility(ups > 0 || pending.isNotEmpty() || newerMc != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                GlassCard(
+                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    onClick = { nav.pluginsSection = 1; nav.goTab(Tab.PLUGINS) },
+                    highlight = Palette.Warn,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Rounded.SystemUpdate, Palette.Warn, 38.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                when {
+                                    pending.isNotEmpty() -> "${pending.size} actualización(es) lista(s)"
+                                    ups > 0 -> "$ups actualización(es) disponible(s)"
+                                    else -> "Minecraft ${newerMc?.mcVersion} ya está disponible"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                if (pending.isNotEmpty()) "Se aplican al reiniciar el servidor" else "Toca para ver y actualizar",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (pending.isNotEmpty() && state == ServerState.RUNNING) {
+                            SoftButton("Reiniciar", Icons.Rounded.RestartAlt, { ServerManager.restart() }, tint = Palette.Warn)
+                        }
+                    }
+                }
+            }
+    }
+    val partB: @Composable ColumnScope.() -> Unit = {
+            // Estadísticas
+            SectionTitle("Estado", Modifier.enterAnim(3))
+            Row(Modifier.fillMaxWidth().enterAnim(3), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile(Icons.Rounded.Groups, "Jugadores", "${players.size} / $maxPlayers", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                StatTile(
+                    Icons.Rounded.Speed, "TPS", tps?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "—",
+                    when {
+                        tps == null -> Palette.TextDim
+                        tps!! >= 18f -> Palette.Ok
+                        tps!! >= 14f -> Palette.Warn
+                        else -> Palette.Bad
+                    },
+                    Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            val last = samples.lastOrNull()
+            Row(Modifier.fillMaxWidth().enterAnim(4), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile(
+                    Icons.Rounded.Memory, "Memoria", last?.let { "${it.rssMb.toInt()} MB" } ?: "—",
+                    Palette.Info, Modifier.weight(1f),
+                ) {
+                    Spacer(Modifier.height(8.dp))
+                    Sparkline(samples.map { it.rssMb }, Palette.Info, Modifier.fillMaxWidth().height(34.dp), maxValue = settings.ramMb * 1.3f)
+                }
+                StatTile(
+                    Icons.Rounded.Bolt, "CPU", last?.let { "${it.cpu.toInt()} %" } ?: "—",
+                    MaterialTheme.colorScheme.secondary, Modifier.weight(1f),
+                ) {
+                    Spacer(Modifier.height(8.dp))
+                    Sparkline(samples.map { it.cpu }, MaterialTheme.colorScheme.secondary, Modifier.fillMaxWidth().height(34.dp), maxValue = 100f)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            battery?.let { (lvl, temp) ->
+                val tColor = when {
+                    temp >= 44f -> Palette.Bad
+                    temp >= 39f -> Palette.Warn
+                    else -> Palette.Ok
+                }
+                GlassCard(Modifier.fillMaxWidth().enterAnim(5), padding = PaddingValues(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Rounded.BatteryChargingFull, tColor, 34.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Batería $lvl% · ${String.format(java.util.Locale.US, "%.1f", temp)} °C", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (temp >= 42f) "El teléfono está caliente: baja la distancia de visión o los jugadores." else "Temperatura normal",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Cómo conectarse
+            SectionTitle("Cómo entrar", Modifier.enterAnim(6)) {
+                Text(
+                    "Ver más", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(4.dp),
+                )
+            }
+            GlassCard(Modifier.fillMaxWidth().enterAnim(7), onClick = { nav.goTab(Tab.TOOLS); nav.push(Route.Network) }) {
+                if (ips.isEmpty()) {
+                    Text("No hay red. Conéctate a Wi-Fi o activa la zona Wi-Fi.", color = Palette.Warn, style = MaterialTheme.typography.bodySmall)
+                }
+                ips.take(3).forEachIndexed { i, a ->
+                    if (i > 0) Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Rounded.Wifi, MaterialTheme.colorScheme.primary, 34.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(a.ip, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(a.kind, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = { copyText(ctx, a.ip) }) { Icon(Icons.Rounded.ContentCopy, "Copiar", Modifier.size(20.dp)) }
+                    }
+                }
+                if (settings.duckDomain.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    val name = settings.duckDomain.removeSuffix(".duckdns.org") + ".duckdns.org"
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Rounded.Public, MaterialTheme.colorScheme.secondary, 34.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Nombre personalizado", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { copyText(ctx, name) }) { Icon(Icons.Rounded.ContentCopy, "Copiar", Modifier.size(20.dp)) }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Bedrock: agrega un servidor con esta IP y puerto ${settings.bedrockPort}. Java: IP:$javaPort.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+    }
+    val partC: @Composable ColumnScope.() -> Unit = {
+            // Acciones rápidas
+            SectionTitle("Acciones rápidas", Modifier.enterAnim(8))
+            val running = state == ServerState.RUNNING
+            FlowRow(
+                Modifier.fillMaxWidth().enterAnim(9),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SoftButton("Guardar", Icons.Rounded.Save, { ServerManager.send("save-all") }, enabled = running)
+                SoftButton("Día", Icons.Rounded.WbSunny, { ServerManager.send("time set day") }, enabled = running, tint = Palette.Warn)
+                SoftButton("Despejar", Icons.Rounded.Cloud, { ServerManager.send("weather clear") }, enabled = running, tint = Palette.Info)
+                SoftButton(
+                    if (backupBusy != null) "Respaldando…" else "Respaldo", Icons.Rounded.Archive,
+                    {
+                        scope.launch {
+                            try {
+                                val worlds = Backups.worlds().map { it.name }
+                                if (worlds.isEmpty()) UiBus.toast("Aún no hay mundos para respaldar")
+                                else {
+                                    Backups.create(worlds, "rapido"); UiBus.toast("Respaldo creado")
+                                }
+                            } catch (e: Exception) {
+                                UiBus.toast("Error: ${e.message}")
+                            }
+                        }
+                    },
+                    enabled = backupBusy == null, tint = MaterialTheme.colorScheme.secondary,
+                )
+            }
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -179,248 +429,16 @@ fun DashboardScreen(nav: Nav) {
             }
         }
 
-        // Tarjeta principal
-        val sc = stateColor(state)
-        GlassCard(Modifier.fillMaxWidth().enterAnim(1), highlight = if (state == ServerState.RUNNING) sc else null, padding = PaddingValues(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusOrb(state, Modifier.size(92.dp))
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    AnimatedContent(state, transitionSpec = {
-                        (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut())
-                    }, label = "stateLabel") { s ->
-                        Text(s.label, style = MaterialTheme.typography.headlineSmall, color = stateColor(s))
-                    }
-                    val sub = when (state) {
-                        ServerState.RUNNING, ServerState.STARTING -> if (startedAt > 0) "Encendido hace ${Fmt.duration(now - startedAt)}" else ""
-                        ServerState.CRASHED -> "Revisa la consola para ver el error"
-                        ServerState.STOPPED -> "Toca iniciar cuando estés listo"
-                        ServerState.STOPPING -> "Guardando el mundo…"
-                    }
-                    Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Pill("Java :$javaPort", color = if (javaReady) Palette.Java else Palette.TextDim)
-                        Pill(
-                            "Bedrock :${settings.bedrockPort}",
-                            color = when {
-                                bedrockProblem != null -> Palette.Bad
-                                bedrockReady -> Palette.Bedrock
-                                else -> Palette.TextDim
-                            },
-                        )
-                        if (onlineAddress != null) Pill("En línea", color = Palette.Ok)
-                    }
-                }
+        if (wide) {
+            // Tableta u horizontal: dos columnas
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1.1f)) { partA(); partC() }
+                Column(Modifier.weight(1f)) { partB() }
             }
-            Spacer(Modifier.height(18.dp))
-            val active = state == ServerState.RUNNING || state == ServerState.STARTING
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                AnimatedContent(
-                    active, Modifier.weight(1f),
-                    transitionSpec = { (fadeIn(tween(250)) + scaleIn(initialScale = 0.9f)) togetherWith (fadeOut(tween(150)) + scaleOut(targetScale = 0.9f)) },
-                    label = "mainBtn",
-                ) { a ->
-                    if (a) {
-                        GradientButton(
-                            "Detener", Icons.Rounded.Stop, { ServerManager.stop() }, Modifier.fillMaxWidth(),
-                            colors = listOf(Palette.Bad, Color(0xFFFB923C)),
-                        )
-                    } else {
-                        GradientButton(
-                            if (state == ServerState.STOPPING) "Deteniendo…" else "Iniciar servidor", Icons.Rounded.PlayArrow,
-                            { ServerManager.start(ctx) }, Modifier.fillMaxWidth(),
-                            loading = state == ServerState.STOPPING,
-                        )
-                    }
-                }
-                AnimatedVisibility(state == ServerState.RUNNING, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                    SoftButton("", Icons.Rounded.RestartAlt, { ServerManager.restart() })
-                }
-            }
-        }
-
-        // Avisos (batería, Bedrock, red, temperatura…). Se recalculan al volver a la app.
-        val notices = remember(resume, state, bedrockProblem, natives, battery?.second?.toInt(), ips.size) {
-            com.lalocf.cubehost.tools.Notices.compute(ctx)
-        }
-        SectionTitle(if (notices.isEmpty()) "Avisos" else "Avisos (${notices.size})", Modifier.enterAnim(2))
-        com.lalocf.cubehost.ui.components.NoticeList(notices, onAction = { nav.handleNotice(ctx, it) })
-
-        // Dirección en línea que dio Geyser
-        AnimatedVisibility(onlineAddress != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            GlassCard(Modifier.fillMaxWidth().padding(top = 12.dp), highlight = Palette.Ok) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Rounded.Public, Palette.Ok, 38.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Dirección en línea (Bedrock)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(onlineAddress ?: "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("Tus amigos pueden entrar desde cualquier lugar con esta dirección", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = { copyText(ctx, onlineAddress ?: "") }) { Icon(Icons.Rounded.ContentCopy, "Copiar") }
-                }
-            }
-        }
-
-        // Avisos de actualizaciones
-        val ups = entries.count { it.hasUpdate }
-        AnimatedVisibility(ups > 0 || pending.isNotEmpty() || newerMc != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            GlassCard(
-                Modifier.fillMaxWidth().padding(top = 12.dp),
-                onClick = { nav.pluginsSection = 1; nav.goTab(Tab.PLUGINS) },
-                highlight = Palette.Warn,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Rounded.SystemUpdate, Palette.Warn, 38.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            when {
-                                pending.isNotEmpty() -> "${pending.size} actualización(es) lista(s)"
-                                ups > 0 -> "$ups actualización(es) disponible(s)"
-                                else -> "Minecraft ${newerMc?.mcVersion} ya está disponible"
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            if (pending.isNotEmpty()) "Se aplican al reiniciar el servidor" else "Toca para ver y actualizar",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (pending.isNotEmpty() && state == ServerState.RUNNING) {
-                        SoftButton("Reiniciar", Icons.Rounded.RestartAlt, { ServerManager.restart() }, tint = Palette.Warn)
-                    }
-                }
-            }
-        }
-
-        // Estadísticas
-        SectionTitle("Estado", Modifier.enterAnim(3))
-        Row(Modifier.fillMaxWidth().enterAnim(3), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile(Icons.Rounded.Groups, "Jugadores", "${players.size} / $maxPlayers", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-            StatTile(
-                Icons.Rounded.Speed, "TPS", tps?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "—",
-                when {
-                    tps == null -> Palette.TextDim
-                    tps!! >= 18f -> Palette.Ok
-                    tps!! >= 14f -> Palette.Warn
-                    else -> Palette.Bad
-                },
-                Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        val last = samples.lastOrNull()
-        Row(Modifier.fillMaxWidth().enterAnim(4), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile(
-                Icons.Rounded.Memory, "Memoria", last?.let { "${it.rssMb.toInt()} MB" } ?: "—",
-                Palette.Info, Modifier.weight(1f),
-            ) {
-                Spacer(Modifier.height(8.dp))
-                Sparkline(samples.map { it.rssMb }, Palette.Info, Modifier.fillMaxWidth().height(34.dp), maxValue = settings.ramMb * 1.3f)
-            }
-            StatTile(
-                Icons.Rounded.Bolt, "CPU", last?.let { "${it.cpu.toInt()} %" } ?: "—",
-                MaterialTheme.colorScheme.secondary, Modifier.weight(1f),
-            ) {
-                Spacer(Modifier.height(8.dp))
-                Sparkline(samples.map { it.cpu }, MaterialTheme.colorScheme.secondary, Modifier.fillMaxWidth().height(34.dp), maxValue = 100f)
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        battery?.let { (lvl, temp) ->
-            val tColor = when {
-                temp >= 44f -> Palette.Bad
-                temp >= 39f -> Palette.Warn
-                else -> Palette.Ok
-            }
-            GlassCard(Modifier.fillMaxWidth().enterAnim(5), padding = PaddingValues(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Rounded.BatteryChargingFull, tColor, 34.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Batería $lvl% · ${String.format(java.util.Locale.US, "%.1f", temp)} °C", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            if (temp >= 42f) "El teléfono está caliente: baja la distancia de visión o los jugadores." else "Temperatura normal",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-
-        // Cómo conectarse
-        SectionTitle("Cómo entrar", Modifier.enterAnim(6)) {
-            Text(
-                "Ver más", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(4.dp),
-            )
-        }
-        GlassCard(Modifier.fillMaxWidth().enterAnim(7), onClick = { nav.goTab(Tab.TOOLS); nav.push(Route.Network) }) {
-            if (ips.isEmpty()) {
-                Text("No hay red. Conéctate a Wi-Fi o activa la zona Wi-Fi.", color = Palette.Warn, style = MaterialTheme.typography.bodySmall)
-            }
-            ips.take(3).forEachIndexed { i, a ->
-                if (i > 0) Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Rounded.Wifi, MaterialTheme.colorScheme.primary, 34.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(a.ip, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(a.kind, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    IconButton(onClick = { copyText(ctx, a.ip) }) { Icon(Icons.Rounded.ContentCopy, "Copiar", Modifier.size(20.dp)) }
-                }
-            }
-            if (settings.duckDomain.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
-                val name = settings.duckDomain.removeSuffix(".duckdns.org") + ".duckdns.org"
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Rounded.Public, MaterialTheme.colorScheme.secondary, 34.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("Nombre personalizado", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = { copyText(ctx, name) }) { Icon(Icons.Rounded.ContentCopy, "Copiar", Modifier.size(20.dp)) }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Bedrock: agrega un servidor con esta IP y puerto ${settings.bedrockPort}. Java: IP:$javaPort.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        // Acciones rápidas
-        SectionTitle("Acciones rápidas", Modifier.enterAnim(8))
-        val running = state == ServerState.RUNNING
-        FlowRow(
-            Modifier.fillMaxWidth().enterAnim(9),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SoftButton("Guardar", Icons.Rounded.Save, { ServerManager.send("save-all") }, enabled = running)
-            SoftButton("Día", Icons.Rounded.WbSunny, { ServerManager.send("time set day") }, enabled = running, tint = Palette.Warn)
-            SoftButton("Despejar", Icons.Rounded.Cloud, { ServerManager.send("weather clear") }, enabled = running, tint = Palette.Info)
-            SoftButton(
-                if (backupBusy != null) "Respaldando…" else "Respaldo", Icons.Rounded.Archive,
-                {
-                    scope.launch {
-                        try {
-                            val worlds = Backups.worlds().map { it.name }
-                            if (worlds.isEmpty()) UiBus.toast("Aún no hay mundos para respaldar")
-                            else {
-                                Backups.create(worlds, "rapido"); UiBus.toast("Respaldo creado")
-                            }
-                        } catch (e: Exception) {
-                            UiBus.toast("Error: ${e.message}")
-                        }
-                    }
-                },
-                enabled = backupBusy == null, tint = MaterialTheme.colorScheme.secondary,
-            )
+        } else {
+            partA()
+            partB()
+            partC()
         }
         Spacer(Modifier.navigationBarsPadding())
     }

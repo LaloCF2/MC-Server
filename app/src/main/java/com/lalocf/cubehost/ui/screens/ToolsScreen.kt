@@ -62,11 +62,12 @@ fun ToolsScreen(nav: Nav) {
                 .padding(bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            tools.chunked(2).forEachIndexed { row, pair ->
+            val cols = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 210).coerceIn(2, 4)
+            tools.chunked(cols).forEachIndexed { row, pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     pair.forEachIndexed { col, t ->
                         GlassCard(
-                            Modifier.weight(1f).height(150.dp).enterAnim(row * 2 + col),
+                            Modifier.weight(1f).height(150.dp).enterAnim(row * cols + col),
                             onClick = { nav.push(t.route) },
                             padding = PaddingValues(16.dp),
                         ) {
@@ -80,7 +81,7 @@ fun ToolsScreen(nav: Nav) {
                             )
                         }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    repeat(cols - pair.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             Spacer(Modifier.height(6.dp))

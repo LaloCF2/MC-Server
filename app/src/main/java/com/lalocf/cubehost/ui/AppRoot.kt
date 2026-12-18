@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -128,6 +130,13 @@ fun Nav.handleNotice(ctx: android.content.Context, action: com.lalocf.cubehost.t
         com.lalocf.cubehost.tools.NoticeAction.PLUGINS -> { pluginsSection = 2; goTab(Tab.PLUGINS) }
         com.lalocf.cubehost.tools.NoticeAction.RESTART -> ServerManager.restart()
         com.lalocf.cubehost.tools.NoticeAction.DIAGNOSTICS -> { goTab(Tab.TOOLS); push(Route.Diagnostics) }
+        com.lalocf.cubehost.tools.NoticeAction.WHITELIST_OFF -> {
+            com.lalocf.cubehost.server.Whitelist.disable()
+            UiBus.toast("Lista blanca desactivada: ahora puede entrar cualquiera")
+        }
+        com.lalocf.cubehost.tools.NoticeAction.ALLOW_LAST -> ServerManager.whitelistKick.value?.let {
+            UiBus.toast(com.lalocf.cubehost.server.Whitelist.allow(it))
+        }
         com.lalocf.cubehost.tools.NoticeAction.NONE -> {}
     }
 }
@@ -180,6 +189,7 @@ private fun MainScaffold() {
     val entries by UpdateRepository.entries.collectAsState()
     val pending by UpdateRepository.pendingIds.collectAsState()
     var killedDialog by remember { mutableStateOf<Int?>(null) }
+    var wlDialog by remember { mutableStateOf<com.lalocf.cubehost.server.WhitelistKick?>(null)}
 
     BackHandler(enabled = nav.stack.isNotEmpty() || nav.tab != Tab.HOME) {
         if (!nav.pop()) nav.tab = Tab.HOME
@@ -197,7 +207,17 @@ private fun MainScaffold() {
             when (e) {
                 is ServerEvent.Message -> snack.showSnackbar(e.text)
                 is ServerEvent.Killed -> killedDialog = e.code
+                is ServerEvent.WhitelistBlocked -> wlDialog = e.kick
+                is ServerEvent.PlayerJoined -> snack.showSnackbar("${e.name} entró al servidor")
+                is ServerEvent.PlayerLeft -> {}
             }
+        }
+    }
+    // Encender al abrir la app (si el usuario lo activó)
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        if (Settings.current.autoStartOnOpen && !ServerManager.isActive && ServerManager.readiness() == null) {
+            ServerManager.start(appCtx)
         }
     }
     // Revisión de actualizaciones al abrir la app (máximo cada 3 h)
@@ -216,7 +236,14 @@ private fun MainScaffold() {
     }
 
     val screen = Screen(nav.tab, nav.stack.lastOrNull(), nav.stack.size)
-    Box(Modifier.fillMaxSize()) {
+    // Tableta o teléfono en horizontal: menú lateral y pantallas en columnas
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val playersCount = ServerManager.players.collectAsState().value.size
+    val badges = mapOf(Tab.PLUGINS to (entries.count { it.hasUpdate } + pending.size), Tab.PLAYERS to playersCount)
+    androidx.compose.runtime.CompositionLocalProvider(LocalWide provides wide) {
+    Row(Modifier.fillMaxSize()) {
+    if (wide) SideRail(nav.tab, badges, state == ServerState.RUNNING) { nav.goTab(it) }
+    Box(Modifier.weight(1f).fillMaxSize()) {
         AnimatedContent(
             targetState = screen,
             transitionSpec = { transitionFor(initialState, targetState) },
@@ -247,17 +274,14 @@ private fun MainScaffold() {
         }
 
         AnimatedVisibility(
-            visible = nav.stack.isEmpty(),
+            visible = nav.stack.isEmpty() && !wide,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             BottomBar(
                 current = nav.tab,
-                badges = mapOf(
-                    Tab.PLUGINS to (entries.count { it.hasUpdate } + pending.size),
-                    Tab.PLAYERS to ServerManager.players.collectAsState().value.size,
-                ),
+                badges = badges,
                 running = state == ServerState.RUNNING,
                 onSelect = { nav.goTab(it) },
             )
@@ -268,10 +292,40 @@ private fun MainScaffold() {
             Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = if (nav.stack.isEmpty()) 90.dp else 16.dp),
+                .padding(bottom = if (nav.stack.isEmpty() && !wide) 90.dp else 16.dp),
         ) { data ->
             Snackbar(data, containerColor = Palette.CardHi, contentColor = Palette.Text, shape = RoundedCornerShape(16.dp))
         }
+    }
+
+    }
+    }
+
+    wlDialog?.let { k ->
+        AlertDialog(
+            onDismissRequest = { wlDialog = null },
+            containerColor = Palette.CardHi,
+            title = { Text("${k.name} intentó entrar") },
+            text = {
+                Text(
+                    "El servidor lo sacó porque la lista blanca está activa (\"You are not whitelisted on this server!\").\n\n" +
+                        "• Permitir: solo ${k.name} podrá entrar además de los que ya están en la lista.\n" +
+                        "• Desactivar lista blanca: puede entrar cualquiera que tenga tu IP." +
+                        if (k.bedrock) "\n\nEs jugador de Bedrock, se agrega con Floodgate." else "",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { UiBus.toast(com.lalocf.cubehost.server.Whitelist.allow(k)); wlDialog = null }) { Text("Permitir a ${k.name}") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    com.lalocf.cubehost.server.Whitelist.disable()
+                    UiBus.toast("Lista blanca desactivada")
+                    wlDialog = null
+                }) { Text("Desactivar lista blanca") }
+            },
+        )
     }
 
     killedDialog?.let { code ->
@@ -306,6 +360,69 @@ private fun androidx.compose.animation.AnimatedContentTransitionScope<Screen>.tr
             val dir = if (to.tab.ordinal > from.tab.ordinal) 1 else -1
             (slideInHorizontally(spec) { dir * it / 5 } + fadeIn(tween(280))) togetherWith
                 (slideOutHorizontally(spec) { -dir * it / 8 } + fadeOut(tween(180)))
+        }
+    }
+}
+
+/** true en tabletas y en horizontal (ancho de 600 dp o más). */
+val LocalWide = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** Menú lateral para pantallas anchas. */
+@Composable
+private fun SideRail(current: Tab, badges: Map<Tab, Int>, running: Boolean, onSelect: (Tab) -> Unit) {
+    androidx.compose.foundation.layout.Column(
+        Modifier
+            .fillMaxHeight()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
+            .width(92.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(Brush.verticalGradient(listOf(Palette.CardHi.copy(alpha = 0.97f), Palette.Card.copy(alpha = 0.97f))))
+            .border(1.dp, Palette.Edge.copy(alpha = 0.08f), RoundedCornerShape(28.dp))
+            .padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
+                .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Rounded.Dashboard, null, tint = Palette.OnAccent) }
+        Spacer(Modifier.height(10.dp))
+        Tab.entries.forEach { t ->
+            val selected = t == current
+            val primary = MaterialTheme.colorScheme.primary
+            val scale by animateFloatAsState(if (selected) 1f else 0.94f, spring(dampingRatio = 0.6f), label = "rail")
+            androidx.compose.foundation.layout.Column(
+                Modifier
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (selected) primary.copy(alpha = 0.16f) else Color.Transparent)
+                    .clickable(remember { MutableInteractionSource() }, null) { onSelect(t) }
+                    .padding(horizontal = 6.dp, vertical = 10.dp)
+                    .width(72.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box {
+                    Icon(t.icon, t.label, tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                    val n = badges[t] ?: 0
+                    if (n > 0) {
+                        Badge(
+                            Modifier.align(Alignment.TopEnd).graphicsLayer { translationX = 14f; translationY = -10f },
+                            containerColor = if (t == Tab.PLUGINS) Palette.Warn else primary, contentColor = Palette.OnAccent,
+                        ) { Text(n.toString()) }
+                    }
+                    if (t == Tab.HOME && running) {
+                        Box(Modifier.align(Alignment.BottomEnd).size(8.dp).clip(RoundedCornerShape(4.dp)).background(Palette.Ok))
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    t.label, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                    color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

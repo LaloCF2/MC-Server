@@ -60,6 +60,12 @@ data class AppSettings(
     val duckToken: String = "",
     val duckUseLan: Boolean = true,
     val autoBackupHours: Int = 0,
+    val autoStartOnOpen: Boolean = false,
+    val startOnBoot: Boolean = false,
+    val autoStopIdleMin: Int = 0,
+    val notifyPlayers: Boolean = true,
+    val reduceMotion: Boolean = false,
+    val protonPf: Boolean = false,
 )
 
 object Settings {
@@ -96,6 +102,12 @@ object Settings {
             duckToken = sp.getString("duckToken", d.duckToken) ?: "",
             duckUseLan = sp.getBoolean("duckUseLan", d.duckUseLan),
             autoBackupHours = sp.getInt("autoBackupHours", d.autoBackupHours),
+            autoStartOnOpen = sp.getBoolean("autoStartOnOpen", d.autoStartOnOpen),
+            startOnBoot = sp.getBoolean("startOnBoot", d.startOnBoot),
+            autoStopIdleMin = sp.getInt("autoStopIdleMin", d.autoStopIdleMin),
+            notifyPlayers = sp.getBoolean("notifyPlayers", d.notifyPlayers),
+            reduceMotion = sp.getBoolean("reduceMotion", d.reduceMotion),
+            protonPf = sp.getBoolean("protonPf", d.protonPf),
         )
     }
 
@@ -128,6 +140,12 @@ object Settings {
             .putString("duckToken", n.duckToken)
             .putBoolean("duckUseLan", n.duckUseLan)
             .putInt("autoBackupHours", n.autoBackupHours)
+            .putBoolean("autoStartOnOpen", n.autoStartOnOpen)
+            .putBoolean("startOnBoot", n.startOnBoot)
+            .putInt("autoStopIdleMin", n.autoStopIdleMin)
+            .putBoolean("notifyPlayers", n.notifyPlayers)
+            .putBoolean("reduceMotion", n.reduceMotion)
+            .putBoolean("protonPf", n.protonPf)
             .apply()
     }
 }

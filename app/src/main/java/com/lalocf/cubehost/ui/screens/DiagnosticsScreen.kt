@@ -165,6 +165,25 @@ private suspend fun runChecks(ctx: android.content.Context): List<Check> {
         else Check("Java no responde", NoticeLevel.BAD, jp.error ?: "", action = NoticeAction.CONNECTION)
     }
 
+    out += if (com.lalocf.cubehost.server.Whitelist.enabled()) Check(
+        "Lista blanca activa", NoticeLevel.WARN,
+        "Solo entran los permitidos; los demás ven \"You are not whitelisted\".", "Desactivar",
+    ) { com.lalocf.cubehost.server.Whitelist.disable(); "Lista blanca desactivada" }
+    else Check("Lista blanca", NoticeLevel.OK, "Desactivada: puede entrar quien tenga la dirección")
+    ServerManager.whitelistKick.value?.let { k ->
+        out += Check("${k.name} fue rechazado por la lista blanca", NoticeLevel.BAD, "Agrégalo o desactiva la lista blanca.", "Permitir") {
+            com.lalocf.cubehost.server.Whitelist.allow(k)
+        }
+    }
+    val stun = ServerManager.stun.value
+    if (stun.isNotEmpty()) {
+        out += if (ServerManager.strictNat) Check(
+            "NAT estricta (CG-NAT)", NoticeLevel.INFO,
+            "Geyser vio: " + stun.joinToString { "${it.ip}:${it.port}" } + ". En casa funciona; fuera de casa usa una VPN.",
+            action = NoticeAction.CONNECTION,
+        ) else Check("NAT de tu internet", NoticeLevel.OK, "IP pública ${stun.first().ip}: el modo en línea debería funcionar")
+    }
+
     val ips = NetTools.localAddresses()
     out += if (ips.isNotEmpty()) Check("Red", NoticeLevel.OK, ips.joinToString { "${it.kind}: ${it.ip}" })
     else Check("Sin red", NoticeLevel.BAD, "Conéctate a un Wi-Fi o activa la zona Wi-Fi.", action = NoticeAction.CONNECTION)

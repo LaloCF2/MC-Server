@@ -223,12 +223,13 @@ private fun AnimatedCube(modifier: Modifier = Modifier) {
 
 @Composable
 private fun WelcomePage(onNext: () -> Unit) {
+    val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 640
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        AnimatedCube(Modifier.size(240.dp).enterAnim(0))
+        AnimatedCube(Modifier.size(if (short) 140.dp else 240.dp).enterAnim(0))
         Spacer(Modifier.height(10.dp))
         GradientText("CubeHost", MaterialTheme.typography.displaySmall, Modifier.enterAnim(1))
         Spacer(Modifier.height(10.dp))
@@ -266,7 +267,7 @@ private fun Feature(title: String, text: String) {
 private fun EulaPage(onBack: () -> Unit, onAccept: () -> Unit) {
     val ctx = LocalContext.current
     var checked by remember { mutableStateOf(Settings.current.eulaAccepted) }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center) {
         IconBadge(Icons.Rounded.Gavel, MaterialTheme.colorScheme.primary, 60.dp)
         Spacer(Modifier.height(18.dp))
         Text("Antes de seguir", style = MaterialTheme.typography.headlineMedium)

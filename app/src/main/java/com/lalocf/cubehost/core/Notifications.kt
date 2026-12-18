@@ -16,6 +16,8 @@ object Notifications {
     const val CH_UPDATES = "updates"
     const val ID_SERVER = 1001
     const val ID_UPDATES = 1002
+    const val CH_PLAYERS = "players"
+    const val ID_PLAYERS = 1003
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -23,6 +25,11 @@ object Notifications {
             NotificationChannel(CH_SERVER, "Servidor en ejecución", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Mantiene el servidor encendido en segundo plano"
                 setShowBadge(false)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_PLAYERS, "Jugadores", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Avisa cuando alguien entra o sale del servidor"
             }
         )
         nm.createNotificationChannel(
@@ -68,5 +75,31 @@ object Notifications {
                 .setContentIntent(openApp(ctx))
                 .build()
         )
+    }
+}
+
+/** Notificación cuando alguien entra o sale (se puede apagar en Ajustes). */
+object PlayerAlerts {
+    fun joined(name: String) = post("$name entró al servidor", "¡A jugar!")
+    fun left(name: String) = post("$name salió del servidor", "")
+
+    private fun post(title: String, text: String) {
+        if (!Settings.current.notifyPlayers) return
+        try {
+            val ctx = com.lalocf.cubehost.App.ctx
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            nm.notify(
+                Notifications.ID_PLAYERS,
+                Notification.Builder(ctx, Notifications.CH_PLAYERS)
+                    .setSmallIcon(R.drawable.ic_stat_cube)
+                    .setColor(Color.parseColor("#34D399"))
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setAutoCancel(true)
+                    .setTimeoutAfter(60_000)
+                    .build()
+            )
+        } catch (_: Exception) {
+        }
     }
 }

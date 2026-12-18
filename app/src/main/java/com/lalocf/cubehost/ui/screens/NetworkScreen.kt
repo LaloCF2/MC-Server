@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiTethering
+import androidx.compose.material.icons.rounded.VpnLock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -101,6 +102,8 @@ fun NetworkScreen(onBack: () -> Unit) {
     val onlineRegistered by ServerManager.onlineRegistered.collectAsState()
     val bedrockProblem by ServerManager.bedrockProblem.collectAsState()
     val resume by UiBus.resumeTick.collectAsState()
+    val stun by ServerManager.stun.collectAsState()
+    val pf by com.lalocf.cubehost.tools.ProtonPf.state.collectAsState()
     var ips by remember(resume) { mutableStateOf(NetTools.localAddresses()) }
     var publicIp by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
@@ -223,9 +226,23 @@ fun NetworkScreen(onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (stun.isNotEmpty()) {
+                    val strict = ServerManager.strictNat
+                    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                        Icon(if (strict) Icons.Rounded.Error else Icons.Rounded.CheckCircle, null, tint = if (strict) Palette.Warn else Palette.Ok, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (strict) "Tu internet tiene NAT estricta: Geyser vio varias IP públicas (" + stun.joinToString { "${it.ip}:${it.port}" } +
+                                "). Con este tipo de red el modo en línea casi nunca conecta (\"NXS: A player could not connect\"). Usa una VPN (método 4)."
+                            else "Tu NAT se ve bien (${stun.first().ip}). El modo en línea debería funcionar.",
+                            style = MaterialTheme.typography.bodySmall, color = if (strict) Palette.Warn else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 Step(1, "Activa el interruptor y reinicia el servidor.")
                 Step(2, "En la consola aparecerá \"Players can join at …\" y la dirección se mostrará aquí y en Inicio.")
-                Step(3, "Solo sirve para Bedrock. Los de Java usan una VPN (método 4).")
+                Step(3, "Pruébalo desde datos móviles u otra casa. Desde tu mismo Wi-Fi usa el método 1: muchos módems no dejan \"salir y volver a entrar\".")
+                Step(4, "Solo sirve para Bedrock. Los de Java usan una VPN (método 4).")
             }
             Method(
                 n = 4, icon = Icons.Rounded.Shield, color = MaterialTheme.colorScheme.secondary, title = "VPN gratis (Java y Bedrock)",
@@ -255,7 +272,58 @@ fun NetworkScreen(onBack: () -> Unit) {
                 Step(4, "Android solo permite una VPN a la vez en cada teléfono. Las consolas no pueden usar VPN.")
             }
             Method(
-                n = 5, icon = Icons.Rounded.Router, color = Palette.Warn, title = "Abrir puertos del módem",
+                n = 5, icon = Icons.Rounded.VpnLock, color = Color(0xFF8B5CF6), title = "Proton VPN con puerto abierto (experimental)",
+                subtitle = "Para Proton Plus. Tus amigos no necesitan instalar nada.",
+                status = when {
+                    pf?.port != null && pf?.error == null -> "Puerto ${pf?.port}"
+                    settings.protonPf -> "Activado"
+                    else -> "Apagado"
+                },
+                ok = pf?.port != null && pf?.error == null,
+            ) {
+                Text(
+                    "La app de Proton para Android no abre puertos, pero la app WireGuard con una configuración de Proton sí. " +
+                        "Proton da un puerto al azar y CubeHost lo pide cada minuto y se lo pone a Bedrock.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                Step(1, "En account.protonvpn.com → Descargas → WireGuard: elige un servidor P2P y activa \"NAT-PMP (Port Forwarding)\". Necesitas un plan de pago.")
+                Step(2, "Instala la app WireGuard, importa ese archivo y conéctate (no uses la app de Proton al mismo tiempo).")
+                Step(3, "Activa el interruptor de abajo y enciende o reinicia el servidor.")
+                Step(4, "Tus amigos de Bedrock usan la IP y el puerto que aparecen aquí. Java no cabe en el mismo puerto: para Java usa el método 4.")
+                SettingSwitch(
+                    "Usar puerto de Proton", "Cambia el puerto de Bedrock al que asigne Proton",
+                    settings.protonPf, { v ->
+                        Settings.update { it.copy(protonPf = v) }
+                        if (!v) com.lalocf.cubehost.tools.ProtonPf.stop()
+                    },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SoftButton("Probar ahora", Icons.Rounded.NetworkCheck, {
+                        scope.launch {
+                            try {
+                                val (ip, port) = com.lalocf.cubehost.tools.ProtonPf.map()
+                                com.lalocf.cubehost.tools.ProtonPf.state.value = com.lalocf.cubehost.tools.PfState(ip, port, null, System.currentTimeMillis())
+                            } catch (e: Exception) {
+                                com.lalocf.cubehost.tools.ProtonPf.state.value = com.lalocf.cubehost.tools.PfState(null, null, e.message ?: "Sin respuesta (¿WireGuard conectado?)", System.currentTimeMillis())
+                            }
+                        }
+                    })
+                    SoftButton("WireGuard", Icons.Rounded.OpenInNew, {
+                        openSafe(
+                            ctx,
+                            Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.wireguard.android")),
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.wireguard.android")),
+                        )
+                    })
+                }
+                pf?.let { st ->
+                    if (st.port != null && st.publicIp != null) AddressRow("${st.publicIp}:${st.port}", "Dirección y puerto para Bedrock") { copyText(ctx, "${st.publicIp}") }
+                    st.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Bad) }
+                }
+            }
+            Method(
+                n = 6, icon = Icons.Rounded.Router, color = Palette.Warn, title = "Abrir puertos del módem",
                 subtitle = "Para jugar sin apps extra. Requiere entrar a la configuración del módem.",
                 status = publicIp ?: "Avanzado", ok = false,
             ) {
@@ -271,7 +339,7 @@ fun NetworkScreen(onBack: () -> Unit) {
                 Step(2, "Bedrock: TCP y UDP ${settings.bedrockPort} hacia $lan. (Antes bastaba UDP; ahora Bedrock también usa TCP.)")
                 Step(3, "Java: TCP $javaPort hacia $lan.")
                 Step(4, "Tus amigos usan tu IP pública (o tu nombre personalizado, abajo).")
-                Step(5, "Si tu compañía usa CG-NAT esto no funciona; usa el método 3 o 4. Los datos móviles casi siempre usan CG-NAT.")
+                Step(5, "Si tu compañía usa CG-NAT esto no funciona; usa el método 4 o 5. Los datos móviles casi siempre usan CG-NAT.")
             }
 
             SectionTitle("Nombre personalizado")
@@ -326,7 +394,7 @@ private fun DuckDnsCard(lan: String) {
         )
         SettingSwitch(
             "Apuntar a la IP del Wi-Fi",
-            if (s.duckUseLan) "Para amigos en la misma red (recomendado)" else "Apunta a tu IP pública: necesitas abrir puertos (método 5)",
+            if (s.duckUseLan) "Para amigos en la misma red (recomendado)" else "Apunta a tu IP pública: necesitas abrir puertos (método 6)",
             s.duckUseLan, { v -> Settings.update { it.copy(duckUseLan = v) } },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

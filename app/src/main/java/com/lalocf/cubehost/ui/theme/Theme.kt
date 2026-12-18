@@ -4,12 +4,14 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -173,6 +175,8 @@ fun CubeTheme(accentIndex: Int, themeMode: Int = 0, content: @Composable () -> U
             large = RoundedCornerShape(24.dp),
             extraLarge = RoundedCornerShape(30.dp),
         ),
-        content = content,
-    )
+    ) {
+        // Sin esto, los textos sin color propio salen negros aunque el tema sea oscuro
+        CompositionLocalProvider(LocalContentColor provides text, content = content)
+    }
 }

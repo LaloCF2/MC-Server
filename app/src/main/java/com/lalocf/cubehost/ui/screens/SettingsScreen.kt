@@ -40,6 +40,10 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.Science
@@ -148,10 +152,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 SettingSwitch("Pantalla encendida", "No apagar la pantalla mientras corre el servidor", s.keepScreenOn, { v -> Settings.update { it.copy(keepScreenOn = v) } }, Icons.Rounded.ScreenLockPortrait)
                 SettingSwitch("Parámetros optimizados", "Recolector de basura G1 ajustado para Minecraft", s.optimizedFlags, { v -> Settings.update { it.copy(optimizedFlags = v) } }, Icons.Rounded.Speed)
                 SettingSwitch("Ajustar Geyser automáticamente", "Puerto, Floodgate y sugerencias de comandos", s.autoPatchGeyser, { v -> Settings.update { it.copy(autoPatchGeyser = v) } }, Icons.Rounded.Build)
-                SettingSlider(
-                    "Puerto de Bedrock", "${s.bedrockPort}", s.bedrockPort.toFloat(), 19132f..19142f, steps = 9,
-                    onChange = { v -> Settings.update { it.copy(bedrockPort = v.toInt()) } },
-                )
+                PortField("Puerto de Bedrock (TCP y UDP)", s.bedrockPort) { v -> Settings.update { it.copy(bedrockPort = v) } }
                 SettingSlider(
                     "Tamaño de letra de la consola", "${s.consoleFontSize}", s.consoleFontSize.toFloat(), 9f..18f, steps = 8,
                     onChange = { v -> Settings.update { it.copy(consoleFontSize = v.toInt()) } },
@@ -163,6 +164,19 @@ fun SettingsScreen(onBack: () -> Unit) {
                         if (extra != s.extraJvmArgs) TextButton(onClick = { Settings.update { it.copy(extraJvmArgs = extra.trim()) } }) { Text("Guardar") }
                     },
                 )
+            }
+
+            SectionTitle("Automático")
+            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                SettingSwitch("Encender al abrir la app", "El servidor arranca solo cuando abres CubeHost", s.autoStartOnOpen, { v -> Settings.update { it.copy(autoStartOnOpen = v) } }, Icons.Rounded.PlayCircle)
+                SettingSwitch("Encender al prender el teléfono", "Útil si el teléfono se queda conectado como servidor", s.startOnBoot, { v -> Settings.update { it.copy(startOnBoot = v) } }, Icons.Rounded.PowerSettingsNew)
+                SettingSlider(
+                    "Apagar si nadie juega", if (s.autoStopIdleMin == 0) "Nunca" else "${s.autoStopIdleMin} min",
+                    s.autoStopIdleMin.toFloat(), 0f..120f, steps = 23,
+                    onChange = { v -> Settings.update { it.copy(autoStopIdleMin = (v / 5).toInt() * 5) } },
+                    subtitle = "Ahorra batería cuando el servidor se queda vacío",
+                )
+                SettingSwitch("Avisar cuando alguien entra o sale", "Notificación con el nombre del jugador", s.notifyPlayers, { v -> Settings.update { it.copy(notifyPlayers = v) } }, Icons.Rounded.NotificationsActive)
             }
 
             SectionTitle("Versión de Minecraft")
@@ -228,6 +242,8 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             SectionTitle("Apariencia")
             GlassCard(Modifier.fillMaxWidth()) {
+                SettingSwitch("Reducir animaciones", "Fondo quieto y sin animaciones de entrada (gasta menos batería)", s.reduceMotion, { v -> Settings.update { it.copy(reduceMotion = v) } }, Icons.Rounded.Animation)
+                Spacer(Modifier.height(8.dp))
                 Text("Tema", style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
                 com.lalocf.cubehost.ui.components.SegmentedTabs(
@@ -294,7 +310,11 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             SectionTitle("Acerca de")
             GlassCard(Modifier.fillMaxWidth()) {
-                Text("CubeHost ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("CubeHost v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    com.lalocf.cubehost.ui.components.Pill("Versión de pruebas", color = Palette.Warn)
+                }
                 Text("CubeHost • Hecho por LaloCF", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -441,4 +461,20 @@ private fun StatusRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
         }
         if (action != null) SoftButton(action, null, onAction, tint = c)
     }
+}
+
+@Composable
+private fun PortField(label: String, value: Int, onSave: (Int) -> Unit) {
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    val n = text.toIntOrNull()
+    val valid = n != null && n in 1024..65535
+    OutlinedTextField(
+        text, { t -> text = t.filter { it.isDigit() }.take(5) }, Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        label = { Text(label) }, singleLine = true, shape = RoundedCornerShape(14.dp), isError = !valid,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+        supportingText = { Text(if (valid) "Normal: 19132. Se aplica al reiniciar el servidor" else "Debe estar entre 1024 y 65535") },
+        trailingIcon = {
+            if (valid && n != value) TextButton(onClick = { onSave(n!!) }) { Text("Guardar") }
+        },
+    )
 }

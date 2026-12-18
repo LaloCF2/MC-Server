@@ -110,6 +110,7 @@ fun PlayersScreen() {
     var addDialog by remember { mutableStateOf<Int?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val running = state == ServerState.RUNNING
+    var confirmWl by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -180,8 +181,10 @@ fun PlayersScreen() {
                             if (kind == "white") {
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    SoftButton("Activar lista", null, { cmdThenRefresh("whitelist on") }, enabled = running)
-                                    SoftButton("Desactivar", null, { cmdThenRefresh("whitelist off") }, enabled = running, tint = Palette.TextDim)
+                                    val wlOn = com.lalocf.cubehost.server.Whitelist.enabled()
+                                    com.lalocf.cubehost.ui.components.Pill(if (wlOn) "Activa" else "Apagada", color = if (wlOn) Palette.Warn else Palette.Ok)
+                                    SoftButton("Activar", null, { confirmWl = true }, enabled = !wlOn)
+                                    SoftButton("Desactivar", null, { com.lalocf.cubehost.server.Whitelist.disable(); refresh++ }, enabled = wlOn, tint = Palette.TextDim)
                                 }
                             }
                             if (!running) {
@@ -218,6 +221,17 @@ fun PlayersScreen() {
                 }
             }
         }
+    }
+
+    if (confirmWl) {
+        com.lalocf.cubehost.ui.components.ConfirmDialog(
+            "¿Activar la lista blanca?",
+            "Solo podrán entrar los jugadores que agregues aquí. Los demás verán \"You are not whitelisted on this server!\". " +
+                "Agrega primero a tus amigos (los de Bedrock marca la casilla de Bedrock).",
+            confirm = "Activar",
+            onConfirm = { com.lalocf.cubehost.server.Whitelist.enable(); refresh++ },
+            onDismiss = { confirmWl = false },
+        )
     }
 
     addDialog?.let { t ->

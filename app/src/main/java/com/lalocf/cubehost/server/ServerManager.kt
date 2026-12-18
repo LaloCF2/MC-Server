@@ -6,6 +6,7 @@ import android.system.Os
 import android.system.OsConstants
 import com.lalocf.cubehost.App
 import com.lalocf.cubehost.core.AppPaths
+import com.lalocf.cubehost.core.PlayerAlerts
 import com.lalocf.cubehost.core.Settings
 import com.lalocf.cubehost.runtime.JavaRuntime
 import com.lalocf.cubehost.runtime.TrustStore
@@ -43,7 +44,16 @@ data class ResourceSample(val time: Long, val rssMb: Float, val cpu: Float)
 sealed interface ServerEvent {
     data class Message(val text: String) : ServerEvent
     data class Killed(val code: Int) : ServerEvent
+    data class WhitelistBlocked(val kick: WhitelistKick) : ServerEvent
+    data class PlayerJoined(val name: String) : ServerEvent
+    data class PlayerLeft(val name: String) : ServerEvent
 }
+
+/** Alguien intentó entrar y la lista blanca lo sacó. */
+data class WhitelistKick(val name: String, val bedrock: Boolean, val time: Long = System.currentTimeMillis())
+
+/** Lo que Geyser averiguó de la red con STUN (sirve para saber si hay CG-NAT). */
+data class StunMapping(val server: String, val ip: String, val port: Int)
 
 object ServerManager {
     private const val MAX_LINES = 2500
@@ -65,6 +75,19 @@ object ServerManager {
     /** Dirección pública que da el servicio de señalización de Geyser en modo en línea. */
     val onlineAddress = MutableStateFlow<String?>(null)
     val onlineRegistered = MutableStateFlow(false)
+    val whitelistKick = MutableStateFlow<WhitelistKick?>(null)
+    val stun = MutableStateFlow<List<StunMapping>>(emptyList())
+    /** Momento desde el que no hay jugadores (para el apagado automático). */
+    @Volatile private var emptySince = 0L
+    private var lastWhitelistEvent = 0L
+
+    /** true si STUN muestra varias IP públicas o puertos cambiados: NAT estricta (casi siempre CG-NAT). */
+    val strictNat: Boolean
+        get() {
+            val m = stun.value
+            if (m.size < 2) return m.any { it.port != Settings.current.bedrockPort }
+            return m.map { it.ip }.distinct().size > 1 || m.map { it.port }.distinct().size > 1
+        }
     val events = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 8)
 
     @Volatile private var process: Process? = null
@@ -83,6 +106,9 @@ object ServerManager {
     private val loginRx = Regex("""]: ([^\s\[]+)\[/([0-9a-fA-F.:]+)] logged in""")
     private val tpsRx = Regex("""TPS from last 1m, 5m, 15m: [^\d]*([\d.]+)""")
     private val versionRx = Regex("""Starting minecraft server version (\S+)""")
+    private val geyserWlRx = Regex("""\[Geyser-[^\]]+] (\S+) has disconnected from the Java server because of .*not whitelisted""")
+    private val javaWlRx = Regex("""Disconnecting ([A-Za-z0-9_]{3,16}) \(/[^)]*\): You are not whitelisted""")
+    private val stunRx = Regex("""STUN discovery through (\S+) maps this host to ([0-9a-fA-F.:]+):(\d+)""")
     private val joinAtRx = Regex("""Players can join at (\S+?)(?: \(|\s*$)""")
 
     init {
@@ -185,6 +211,19 @@ object ServerManager {
         PropertiesFile.writeDefaults("§aServidor de CubeHost", 10)
         val props = PropertiesFile()
         maxPlayers.value = props["max-players"]?.toIntOrNull() ?: 10
+        // Proton VPN con puerto abierto: pedir el puerto y usarlo para Bedrock
+        if (Settings.current.protonPf) {
+            try {
+                val (ip, port) = com.lalocf.cubehost.tools.ProtonPf.map()
+                com.lalocf.cubehost.tools.ProtonPf.state.value = com.lalocf.cubehost.tools.PfState(ip, port, null, System.currentTimeMillis())
+                if (port != Settings.current.bedrockPort) {
+                    Settings.update { it.copy(bedrockPort = port) }
+                    system("Proton VPN abrió el puerto $port: Bedrock usará $ip:$port")
+                }
+            } catch (e: Exception) {
+                system("Proton VPN: no se pudo abrir puerto (${e.message}). ¿Está conectada la VPN de WireGuard con NAT-PMP?", LogLevel.WARN)
+            }
+        }
         if (Settings.current.autoPatchGeyser) {
             GeyserConfig.patch(Settings.current.bedrockPort, Settings.current.bedrockOnline).forEach { system("Geyser ajustado: $it") }
         }
@@ -228,6 +267,8 @@ object ServerManager {
         bedrockProblem.value = null
         onlineAddress.value = null
         onlineRegistered.value = false
+        stun.value = emptyList()
+        emptySince = 0L
 
         withMain { ctx.startForegroundServiceCompat() }
 
@@ -243,6 +284,7 @@ object ServerManager {
         }
         monitorJob?.cancel()
         monitorJob = scope.launch(Dispatchers.IO) { monitor(p) }
+        if (Settings.current.protonPf) com.lalocf.cubehost.tools.ProtonPf.startRenewing { process === p }
     }
 
     private fun withMain(block: () -> Unit) {
@@ -277,6 +319,22 @@ object ServerManager {
         if (line.contains("NetherNet will not start") || line.contains("Built-in signaling could not start")) {
             bedrockProblem.value = line.substringAfter("]: ").substringAfter("] ").take(400)
         }
+        stunRx.find(line)?.let { m ->
+            val sm = StunMapping(m.groupValues[1], m.groupValues[2], m.groupValues[3].toIntOrNull() ?: 0)
+            stun.value = stun.value.filter { it.server != sm.server } + sm
+        }
+        if (line.contains("not whitelisted")) {
+            val k = geyserWlRx.find(line)?.let { WhitelistKick(it.groupValues[1].removePrefix("."), true) }
+                ?: javaWlRx.find(line)?.let { WhitelistKick(it.groupValues[1], false) }
+            if (k != null) {
+                whitelistKick.value = k
+                val now = System.currentTimeMillis()
+                if (now - lastWhitelistEvent > 3000) {
+                    lastWhitelistEvent = now
+                    events.tryEmit(ServerEvent.WhitelistBlocked(k))
+                }
+            }
+        }
         if (line.contains("Registered with the external signaling service")) {
             onlineRegistered.value = true
             bedrockReady.value = true
@@ -291,8 +349,14 @@ object ServerManager {
         joinRx.find(line)?.let { m ->
             val name = m.groupValues[1]
             if (players.value.none { it.name == name }) players.value = players.value + OnlinePlayer(name, System.currentTimeMillis(), null)
+            events.tryEmit(ServerEvent.PlayerJoined(name))
+            PlayerAlerts.joined(name)
         }
-        leftRx.find(line)?.let { m -> players.value = players.value.filter { it.name != m.groupValues[1] } }
+        leftRx.find(line)?.let { m ->
+            players.value = players.value.filter { it.name != m.groupValues[1] }
+            events.tryEmit(ServerEvent.PlayerLeft(m.groupValues[1]))
+            PlayerAlerts.left(m.groupValues[1])
+        }
         tpsRx.find(line)?.let { m -> tps.value = m.groupValues[1].toFloatOrNull() }
 
         synchronized(lineListeners) { lineListeners.toList() }.forEach { it(line) }
@@ -428,6 +492,17 @@ object ServerManager {
                 lastDuck = nowMs
                 val r = com.lalocf.cubehost.tools.NetTools.updateDuckDns(st.duckDomain, st.duckToken, st.duckUseLan)
                 if (!r.first) system("Nombre personalizado: ${r.second}", LogLevel.WARN)
+            }
+            // Apagado automático si nadie juega
+            if (st.autoStopIdleMin > 0 && state.value == ServerState.RUNNING) {
+                if (players.value.isEmpty()) {
+                    if (emptySince == 0L) emptySince = nowMs
+                    else if (nowMs - emptySince > st.autoStopIdleMin * 60_000L) {
+                        system("Nadie jugó en ${st.autoStopIdleMin} min: apagando para ahorrar batería")
+                        emptySince = 0L
+                        stop()
+                    }
+                } else emptySince = 0L
             }
             // Respaldos automáticos
             if (st.autoBackupHours > 0 && state.value == ServerState.RUNNING && nowMs - lastBackup > st.autoBackupHours * 3600_000L) {
