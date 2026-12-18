@@ -20,6 +20,7 @@ class App : Application() {
         JavaRuntime.load()
         com.lalocf.cubehost.runtime.WebRtcNatives.load()
         com.lalocf.cubehost.tools.OnlineAddress.load()
+        com.lalocf.cubehost.tools.Texts.load()
         UpdateWorker.schedule(this)
     }
 

@@ -17,6 +17,12 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
     override suspend fun doWork(): Result {
         val s = Settings.current
         if (!s.setupDone || !s.autoCheckUpdates) return Result.success()
+        runCatching {
+            val old = AppUpdate.available.value?.version
+            AppUpdate.check()?.let { rel ->
+                if (rel.version != old) Notifications.updates(applicationContext, "Nueva versión de CubeHost: ${rel.version}", "Ábrela en Ajustes → Acerca de para descargarla.")
+            }
+        }
         val list = try {
             UpdateRepository.checkAll()
         } catch (e: Exception) {

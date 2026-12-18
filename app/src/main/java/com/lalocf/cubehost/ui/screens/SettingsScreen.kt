@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Coffee
@@ -322,9 +323,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("CubeHost v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(8.dp))
-                    com.lalocf.cubehost.ui.components.Pill("Versión de pruebas", color = Palette.Warn)
+                    com.lalocf.cubehost.ui.components.Pill("Versión completa", color = Palette.Ok)
                 }
                 Text("CubeHost • Hecho por LaloCF", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                AppUpdateRow()
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LinkButton("Telegram", "https://t.me/lalo_cf_mods")
@@ -529,5 +532,33 @@ private fun PlayProtectCard() {
             hash?.let { h -> SoftButton("Copiar SHA-256", Icons.Rounded.ContentCopy, { copyText(ctx, h, "SHA-256") }) }
             LinkButton("Formulario de Google", "https://support.google.com/googleplay/android-developer/contact/protectappeals")
         }
+    }
+}
+
+@Composable
+private fun AppUpdateRow() {
+    val rel by com.lalocf.cubehost.updates.AppUpdate.available.collectAsState()
+    var checking by remember { mutableStateOf(false) }
+    var checked by remember { mutableStateOf(false) }
+    val r = rel
+    if (r != null) {
+        Text("Hay una versión nueva: ${r.version}", style = MaterialTheme.typography.titleSmall, color = Palette.Ok)
+        if (r.notes.isNotBlank()) Text(r.notes.take(400), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
+        com.lalocf.cubehost.ui.components.GradientButton("Descargar ${r.version}", Icons.Rounded.SystemUpdate, {
+            com.lalocf.cubehost.updates.AppUpdate.download(r)
+            com.lalocf.cubehost.core.UiBus.toast("Descargando en segundo plano. Toca la notificación al terminar para instalar.")
+        }, Modifier.fillMaxWidth())
+    } else {
+        com.lalocf.cubehost.ui.components.SoftButton(
+            if (checking) "Buscando…" else if (checked) "Ya tienes la última versión" else "Buscar actualización de la app",
+            Icons.Rounded.SystemUpdate, {
+                checking = true
+                com.lalocf.cubehost.core.AppScope.launch {
+                    runCatching { com.lalocf.cubehost.updates.AppUpdate.check() }.onFailure { com.lalocf.cubehost.core.UiBus.toast("Sin conexión") }
+                    checking = false; checked = true
+                }
+            },
+        )
     }
 }

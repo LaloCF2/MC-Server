@@ -18,6 +18,7 @@ import com.lalocf.cubehost.server.ServerManager
 import com.lalocf.cubehost.server.ServerState
 import com.lalocf.cubehost.tools.ItemForge
 import com.lalocf.cubehost.tools.Mc
+import com.lalocf.cubehost.tools.Texts
 import com.lalocf.cubehost.ui.components.*
 import com.lalocf.cubehost.ui.theme.Palette
 import kotlinx.coroutines.delay
@@ -46,7 +47,7 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
                 ServerManager.send("execute as @a at @s run playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 1", echo = false)
                 delay(1000)
             }
-            ServerManager.send("title @a title {\"text\":\"¡A PELEAR!\",\"color\":\"red\",\"bold\":true}", echo = false)
+            ServerManager.send("title @a title ${com.lalocf.cubehost.tools.Texts.component(com.lalocf.cubehost.tools.Texts.startText.value, "red")}", echo = false)
             ServerManager.send("execute as @a at @s run playsound minecraft:entity.ender_dragon.growl master @s ~ ~ ~ 1 1", echo = false)
         }
     }
@@ -86,7 +87,7 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
                     SoftButton("Terminar ronda", Icons.Rounded.Flag, {
                         CmdRunner.run(
                             listOf(
-                                "title @a title {\"text\":\"¡Fin de la ronda!\",\"color\":\"aqua\"}", "clear @a", "effect clear @a",
+                                "title @a title ${com.lalocf.cubehost.tools.Texts.component(com.lalocf.cubehost.tools.Texts.endText.value, "aqua")}", "clear @a", "effect clear @a",
                                 "effect give @a minecraft:instant_health 1 20 true", "gamemode adventure @a",
                             ),
                         )
@@ -214,10 +215,106 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
                     }, tint = Palette.Ok)
                 }
             }
+            MyTextsCard()
             Text(
                 "Los niveles altos funcionan en Bedrock y en Java. Si algo no pasa, revisa la Consola: ahí sale la respuesta del servidor.",
                 style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, fontSize = 11.sp,
             )
         }
     }
+}
+
+@Composable
+private fun MyTextsCard() {
+    val T = com.lalocf.cubehost.tools.Texts
+    val phrases by T.phrases.collectAsState()
+    val start by T.startText.collectAsState()
+    val end by T.endText.collectAsState()
+    val auto by T.autoOn.collectAsState()
+    val minutes by T.autoMinutes.collectAsState()
+    var where by remember { mutableStateOf(Texts.Where.TITLE) }
+    var editing by remember { mutableStateOf<com.lalocf.cubehost.tools.Texts.Phrase?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var editStart by remember { mutableStateOf(false) }
+    var editEnd by remember { mutableStateOf(false) }
+
+    GlassCard(Modifier.enterAnim(5)) {
+        CardTitle(Icons.Rounded.TextFields, "Mis textos", Palette.Info)
+        Text("Toca una frase para mostrarla a todos. Mantén las tuyas aquí para cada partida.", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Texts.Where.entries.forEach { w -> FilterChip(where == w, { where = w }, label = { Text(w.label) }) }
+        }
+        Spacer(Modifier.height(6.dp))
+        phrases.forEach { p ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ CmdRunner.run(T.command(p, where)) }, Modifier.weight(1f)) {
+                    Text(p.text, Modifier.fillMaxWidth(), color = textColor(p.color))
+                }
+                IconButton({ editing = p }) { Icon(Icons.Rounded.Edit, "Editar", tint = Palette.TextDim) }
+            }
+        }
+        ActionGroup("") {
+            SoftButton("Agregar frase", Icons.Rounded.Add, { adding = true }, tint = Palette.Ok)
+            SoftButton("Al empezar: $start", Icons.Rounded.PlayArrow, { editStart = true })
+            SoftButton("Al terminar: $end", Icons.Rounded.Flag, { editEnd = true })
+        }
+        SettingSwitch(
+            "Mensajes automáticos", "Manda tus frases al chat, una cada $minutes min, mientras haya jugadores",
+            auto, { T.setAuto(it) }, icon = Icons.Rounded.Schedule,
+        )
+        if (auto) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(2, 5, 10, 20, 30).forEach { m ->
+                FilterChip(minutes == m, { T.autoMinutes.value = m; T.save(); T.startAuto() }, label = { Text("$m min") })
+            }
+        }
+    }
+
+    if (adding || editing != null) PhraseDialog(editing, onDismiss = { adding = false; editing = null })
+    if (editStart) InputDialog("Texto al empezar", "Lo que sale después de 3, 2, 1", initial = start, onConfirm = { T.startText.value = it.ifBlank { "¡A PELEAR!" }; T.save(); editStart = false }, onDismiss = { editStart = false })
+    if (editEnd) InputDialog("Texto al terminar", "Lo que sale al terminar la ronda", initial = end, onConfirm = { T.endText.value = it.ifBlank { "¡Fin de la ronda!" }; T.save(); editEnd = false }, onDismiss = { editEnd = false })
+}
+
+private fun textColor(c: String) = when (c) {
+    "red", "dark_red" -> Palette.Bad
+    "gold", "yellow" -> Palette.Warn
+    "aqua", "blue" -> Palette.Info
+    "green", "dark_green" -> Palette.Ok
+    "light_purple", "dark_purple" -> Palette.Bedrock
+    else -> Palette.Text
+}
+
+@Composable
+private fun PhraseDialog(p: com.lalocf.cubehost.tools.Texts.Phrase?, onDismiss: () -> Unit) {
+    val T = com.lalocf.cubehost.tools.Texts
+    var text by remember { mutableStateOf(p?.text ?: "") }
+    var color by remember { mutableStateOf(p?.color ?: "gold") }
+    var bold by remember { mutableStateOf(p?.bold ?: true) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Palette.CardHi,
+        title = { Text(if (p == null) "Nueva frase" else "Editar frase") },
+        text = {
+            Column {
+                OutlinedTextField(text, { text = it.take(80) }, label = { Text("Frase (puedes usar emojis)") }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ItemForge.COLORS.forEach { (id, n) -> FilterChip(color == id, { color = id }, label = { Text(n) }) }
+                }
+                SettingSwitch("Negritas", "", bold, { bold = it })
+            }
+        },
+        confirmButton = {
+            TextButton({
+                if (text.isNotBlank()) T.upsert(com.lalocf.cubehost.tools.Texts.Phrase(p?.id ?: ("f" + System.currentTimeMillis()), text.trim(), color, bold))
+                onDismiss()
+            }) { Text("Guardar") }
+        },
+        dismissButton = {
+            Row {
+                if (p != null) TextButton({ T.remove(p.id); onDismiss() }) { Text("Borrar", color = Palette.Bad) }
+                TextButton(onDismiss) { Text("Cancelar") }
+            }
+        },
+    )
 }

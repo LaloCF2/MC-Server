@@ -49,8 +49,8 @@ object Http {
         dest: File,
         hashAlgo: String? = null,
         expectedHash: String? = null,
-        onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
         headers: Map<String, String> = emptyMap(),
+        onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
     ): File = withContext(Dispatchers.IO) {
         val track = Downloads.begin(dest.name.removeSuffix(".part"))
         try {
