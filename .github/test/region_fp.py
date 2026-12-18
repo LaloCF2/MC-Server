@@ -37,22 +37,40 @@ def read_chunks(path):
         yield nbtlib.File.parse(io.BytesIO(raw))
 
 
+def _blocks(bs):
+    """Los 4096 bloques de una sección, ya decodificados (no depende de cómo se empaquetan)."""
+    pal = [str(p) if isinstance(p, str) else str(p.get("Name")) for p in bs.get("palette", [])]
+    data = bs.get("data")
+    if not pal:
+        return None
+    if data is None or len(pal) == 1:
+        return [pal[0]] * 4096
+    bits = max(4, (len(pal) - 1).bit_length())
+    per = 64 // bits
+    mask = (1 << bits) - 1
+    out = []
+    for v in data:
+        u = int(v) & 0xFFFFFFFFFFFFFFFF
+        for j in range(per):
+            if len(out) == 4096:
+                break
+            out.append(pal[(u >> (j * bits)) & mask] if ((u >> (j * bits)) & mask) < len(pal) else "?")
+    return out
+
+
 def fingerprint(tag):
-    """Solo los bloques (paleta + datos) por sección: no cambia si el servidor solo re-guarda el chunk."""
+    """Solo los bloques reales por sección: no cambia si el servidor solo re-guarda o re-empaqueta el chunk."""
     h = hashlib.sha1()
     sections = tag.get("sections") or tag.get("Level", {}).get("Sections") or []
     for s in sorted(sections, key=lambda s: int(s.get("Y", 0))):
         bs = s.get("block_states")
         if bs is None:
             continue
-        pal = [str(p) if isinstance(p, str) else str(p.get("Name")) for p in bs.get("palette", [])]
-        if pal == ["minecraft:air"]:
+        blocks = _blocks(bs)
+        if blocks is None or all(b == "minecraft:air" for b in blocks):
             continue
         h.update(str(int(s.get("Y", 0))).encode())
-        h.update("|".join(pal).encode())
-        d = bs.get("data")
-        if d is not None:
-            h.update(b"".join(int(x).to_bytes(8, "big", signed=True) for x in d))
+        h.update("|".join(blocks).encode())
     return h.hexdigest()
 
 
