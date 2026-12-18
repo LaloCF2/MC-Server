@@ -530,8 +530,8 @@ private fun SkinFixDialog(onDismiss: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text("Muy importante", style = MaterialTheme.typography.titleSmall, color = Palette.Warn)
                 Text(
-                    "Las skins hechas en el Creador de personajes de Bedrock (con ropa, peinados o accesorios) no se pueden pasar a un servidor: " +
-                        "los demás te verán como Steve o Alex aunque todo esté bien instalado. Las skins clásicas (de un paquete de skins o importadas como imagen) sí se ven. " +
+                    "Las skins hechas en el Creador de personajes de Bedrock (con ropa, peinados o accesorios) casi nunca se pueden pasar a un servidor: " +
+                        "los demás te pueden ver como Steve o Alex aunque todo esté bien instalado. Las skins clásicas (de un paquete de skins o importadas como imagen) sí se ven. " +
                         "Si alguien usa una del Creador, con SkinsRestorer puedes ponerle la skin de una cuenta de Java o de una imagen desde su ficha.",
                     style = MaterialTheme.typography.bodySmall, color = Palette.TextDim,
                 )

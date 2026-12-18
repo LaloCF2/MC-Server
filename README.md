@@ -54,7 +54,7 @@ lo abre en Paper y compara los bloques antes y después. También prueba los com
 - **Control del mundo:** hora, clima, dificultad, reglas rápidas, velocidad del juego (`tick`), borde, limpieza.
 - **Jugadores:** modo, efectos, teletransporte, kits, experiencia, encantar, tamaño, congelar, rayos, skins, admin, ban/kick con motivo.
 - **Skins:** "Arreglar skins" instala y configura Bedrock Skin Restorer (y SkinsRestorer si quieres); "Recargar skin" por jugador y para todos;
-  skin de una cuenta de Java o de una imagen. Las skins del Creador de personajes de Bedrock no se pueden pasar a servidores.
+  skin de una cuenta de Java o de una imagen. Las skins del Creador de personajes de Bedrock casi nunca se pueden pasar a servidores.
 - **Forja:** objetos con encantamientos hasta 255 (el tope de Minecraft), varios a la vez, poderes (daño, vida, armadura, velocidad…),
   nombre de color, irrompible, pociones a medida; kits listos (Dios roto, Arquero, Maza, Palo de un golpe…) y kits propios; efectos.
 - **Arena PvP:** ronda rápida con kit y cuenta 3-2-1, marcador de bajas/muertes, vida bajo el nombre, equipos rojo/azul, borde de arena, reglas.

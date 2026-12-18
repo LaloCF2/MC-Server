@@ -63,7 +63,7 @@ private val FAQ = listOf(
         "Las skins de Bedrock las sube Geyser a la API de GeyserMC y Floodgate las aplica; a veces falla o tarda.\n" +
         "1) En Jugadores toca \"Arreglar skins\": instala lo que falta y lo deja configurado. Luego reinicia el servidor.\n" +
         "2) Si sigue sin verse, toca al jugador → Skin → Recargar skin.\n" +
-        "3) Las skins hechas con el Creador de personajes de Bedrock (con ropa o accesorios) no se pueden pasar a un servidor: usa una skin clásica, " +
+        "3) Las skins hechas con el Creador de personajes de Bedrock (con ropa o accesorios) casi nunca se pueden pasar a un servidor: usa una skin clásica, " +
         "o ponle la skin de una cuenta de Java o de una imagen desde su ficha (con SkinsRestorer).",
     "¿Cómo convierto un mundo de Java a Bedrock (o al revés)?" to
         "Más → Convertidor. Elige el mundo del servidor o un archivo .mcworld/.zip, la edición y la versión, y toca Convertir. " +
