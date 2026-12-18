@@ -121,6 +121,11 @@ def debug(folder_a, folder_b, key):
             bl = _blocks(bs)
             out[int(s.get("Y", 0))] = Counter(bl).most_common(4) if bl else None
         return out
+    for label, c in (("antes", a), ("después", b)):
+        for sec in c.get("sections", []):
+            if int(sec.get("Y", 0)) in (-4, -3):
+                bs = sec.get("block_states")
+                print(label, "Y", int(sec.get("Y", 0)), "paleta cruda:", repr(bs.get("palette")[:4]) if bs is not None else None)
     sa, sb = secs(a), secs(b)
     for y in sorted(set(sa) | set(sb)):
         if sa.get(y) != sb.get(y):

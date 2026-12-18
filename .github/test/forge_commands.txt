@@ -1,0 +1,27 @@
+give @a minecraft:netherite_sword[enchantments={"minecraft:sharpness":255,"minecraft:fire_aspect":10,"minecraft:knockback":5,"minecraft:looting":10,"minecraft:sweeping_edge":10},custom_name={text:"Espada rota",color:"dark_red",italic:false},unbreakable={}] 1
+give @a minecraft:netherite_helmet[enchantments={"minecraft:protection":255,"minecraft:thorns":10},custom_name={text:"Armadura rota",color:"dark_red",italic:false},unbreakable={}] 1
+give @a minecraft:netherite_boots[enchantments={"minecraft:protection":255,"minecraft:thorns":10,"minecraft:feather_falling":25},unbreakable={}] 1
+give @a minecraft:stick[enchantments={"minecraft:knockback":10},custom_name={text:"Palo legendario",color:"light_purple",italic:false},enchantment_glint_override=true,attribute_modifiers=[{type:"minecraft:attack_damage",amount:1000,id:"cubehost:forja_attack_damage_0",operation:"add_value",slot:"mainhand"}]] 1
+give @a minecraft:netherite_chestplate[enchantments={"minecraft:protection":20},unbreakable={},attribute_modifiers=[{type:"minecraft:max_health",amount:10,id:"cubehost:forja_max_health_0",operation:"add_value",slot:"chest"},{type:"minecraft:knockback_resistance",amount:0.25,id:"cubehost:forja_knockback_resistance_1",operation:"add_value",slot:"chest"}]] 1
+give @a minecraft:splash_potion[custom_name={text:"Curación",color:"red",italic:false},potion_contents={custom_effects:[{id:"minecraft:instant_health",amplifier:2,duration:20,show_particles:true,show_icon:true}],custom_color:16724821}] 8
+give @a minecraft:potion[potion_contents={custom_effects:[{id:"minecraft:strength",amplifier:2,duration:-1,show_particles:true,show_icon:true}]}] 4
+give @a minecraft:tipped_arrow[potion_contents={custom_effects:[{id:"minecraft:slowness",amplifier:3,duration:160,show_particles:true,show_icon:true}]}] 16
+give @a minecraft:mace[enchantments={"minecraft:density":50,"minecraft:breach":10,"minecraft:wind_burst":3},unbreakable={}] 1
+give @a minecraft:netherite_spear[enchantments={"minecraft:lunge":3,"minecraft:sharpness":20}] 1
+give @a minecraft:diamond_sword[enchantments={"minecraft:sharpness":1000}] 1
+item modify entity @a weapon.mainhand {function:"minecraft:set_enchantments",enchantments:{"minecraft:sharpness":255,"minecraft:unbreaking":255},add:false}
+effect give @a minecraft:speed infinite 2 true
+effect give @a minecraft:resistance 300 255 false
+scoreboard objectives add cubehost_bajas playerKillCount {"text":"⚔ Bajas","color":"gold"}
+scoreboard objectives setdisplay sidebar cubehost_bajas
+scoreboard objectives add cubehost_vida health {"text":"❤","color":"red"}
+scoreboard objectives setdisplay below_name cubehost_vida
+team add cubehost_rojo {"text":"Rojo","color":"red"}
+team modify cubehost_rojo friendlyFire false
+team modify cubehost_rojo prefix {"text":"[R] ","color":"red"}
+gamerule pvp true
+gamerule keep_inventory false
+gamerule immediate_respawn true
+title @a title {"text":"¡A PELEAR!","color":"red","bold":true}
+worldborder damage amount 2
+worldborder warning distance 3

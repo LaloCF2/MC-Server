@@ -70,6 +70,8 @@ PID=$!
 exec 3>in
 for i in $(seq 1 240); do grep -q 'Done (' log.txt && break; kill -0 $PID 2>/dev/null || break; sleep 2; done
 grep -q 'Done (' log.txt || { echo "Paper no arrancó"; tail -80 log.txt; exit 1; }
+# Revisa que los comandos de la Forja y la Arena PvP los entienda esta versión
+while IFS= read -r c; do [ -n "$c" ] && echo "$c" >&3 && sleep 0.3; done < "$HERE/forge_commands.txt"
 echo "forceload add -112 -112 112 112" >&3
 sleep 25
 echo "save-all flush" >&3
@@ -78,6 +80,8 @@ echo "stop" >&3
 wait $PID || true
 exec 3>&-
 
+echo "----- respuesta a los comandos de la Forja -----"
+sed -n '/Done (/,$p' log.txt | grep -vE 'Saving|ChunkHolderManager|forceload|Stopping|spark|Closing|Flushing|ThreadedAnvil|Marked' | head -80 || true
 echo "----- avisos del servidor -----"
 grep -iE 'newer|chunk|corrupt|regenerat|migrat|world|error|exception' log.txt | head -60 || true
 echo "-------------------------------"
