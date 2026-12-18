@@ -45,7 +45,7 @@ def fingerprint(tag):
         bs = s.get("block_states")
         if bs is None:
             continue
-        pal = [str(p.get("Name")) for p in bs.get("palette", [])]
+        pal = [str(p) if isinstance(p, str) else str(p.get("Name")) for p in bs.get("palette", [])]
         if pal == ["minecraft:air"]:
             continue
         h.update(str(int(s.get("Y", 0))).encode())

@@ -15,6 +15,10 @@ jobs:
   bedrock-a-java:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [server, newest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -24,6 +28,7 @@ jobs:
       - name: Bedrock → Java → Paper
         env:
           BEDROCK_WORLD: ${{ inputs.bedrock_world || 'BEDROCK_R20_80' }}
+          FORMAT_MODE: ${{ matrix.format }}
         run: bash .github/test/convert_test.sh
       - name: Registro del servidor
         if: always()

@@ -46,6 +46,12 @@ for f in sys.stdin.read().split():
     v=[int(x) for x in f[5:].split('_')]
     if v<=mc and (best is None or v>best[0]): best=(v,f)
 print(best[1])")
+if [ "${FORMAT_MODE:-server}" = "newest" ]; then
+  FMT=$( (java -jar chunker.jar -i bedrock -o x -f '?' 2>&1 || true) | grep -oE '\bJAVA_[0-9_]+\b' | sort -u | python3 -c "
+import sys
+fs=sys.stdin.read().split()
+print(max(fs,key=lambda f:[int(x) for x in f[5:].split('_')]))")
+fi
 echo "Servidor Paper $MC (build $BUILD) · Formato de Chunker: $FMT"
 
 java -Xmx2G -jar chunker.jar -i "$BROOT" -o conv -f "$FMT" 2>&1 | grep -vE '%$|Missing (entity|block|potion|item)' | tail -5
