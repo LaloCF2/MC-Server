@@ -18,7 +18,7 @@ android {
         // Es lo mismo que hace Termux. Por eso la app se instala como APK, no desde Play Store.
         //noinspection ExpiredTargetSdkVersion
         targetSdk = 28
-        versionCode = 3
+        versionCode = 4
         versionName = "1.0.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -105,6 +105,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.tukaani:xz:1.10")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("com.google.zxing:core:3.5.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

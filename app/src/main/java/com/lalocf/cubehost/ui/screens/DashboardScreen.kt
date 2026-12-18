@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Cloud
@@ -376,17 +377,56 @@ fun DashboardScreen(nav: Nav) {
             }
     }
     val partC: @Composable ColumnScope.() -> Unit = {
-            // Acciones rápidas
-            SectionTitle("Acciones rápidas", Modifier.enterAnim(8))
             val running = state == ServerState.RUNNING
+            fun cmd(vararg c: String) = com.lalocf.cubehost.ui.components.CmdRunner.run(c.toList())
+            // Atajos a pantallas
+            SectionTitle("Atajos", Modifier.enterAnim(8))
+            val shortcuts = listOf(
+                Triple("Comandos", Icons.Rounded.Terminal, MaterialTheme.colorScheme.primary) to { nav.goTab(Tab.TOOLS); nav.push(Route.Commands) },
+                Triple("Mundo", Icons.Rounded.Landscape, Palette.Ok) to { nav.goTab(Tab.TOOLS); nav.push(Route.WorldControl) },
+                Triple("Convertir", Icons.Rounded.SwapHoriz, Palette.Bedrock) to { nav.goTab(Tab.TOOLS); nav.push(Route.Converter) },
+                Triple("Conectar", Icons.Rounded.Router, Palette.Info) to { nav.goTab(Tab.TOOLS); nav.push(Route.Network) },
+                Triple("Jugadores", Icons.Rounded.Groups, Palette.Java) to { nav.goTab(Tab.PLAYERS) },
+                Triple("Reglas", Icons.Rounded.SportsEsports, Palette.Warn) to { nav.goTab(Tab.TOOLS); nav.push(Route.GameRules) },
+                Triple("Respaldos", Icons.Rounded.Public, MaterialTheme.colorScheme.secondary) to { nav.goTab(Tab.TOOLS); nav.push(Route.Worlds) },
+                Triple("Revisar", Icons.Rounded.MedicalServices, Palette.Bad) to { nav.goTab(Tab.TOOLS); nav.push(Route.Diagnostics) },
+            )
+            shortcuts.chunked(4).forEachIndexed { r, row ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEachIndexed { c, (t, go) ->
+                        GlassCard(
+                            Modifier.weight(1f).enterAnim(9 + r * 4 + c),
+                            onClick = go, padding = PaddingValues(vertical = 12.dp, horizontal = 4.dp),
+                        ) {
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconBadge(t.second, t.third, 38.dp)
+                                Spacer(Modifier.height(6.dp))
+                                Text(t.first, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+
+            SectionTitle("Acciones rápidas", Modifier.enterAnim(12))
             FlowRow(
-                Modifier.fillMaxWidth().enterAnim(9),
+                Modifier.fillMaxWidth().enterAnim(13),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SoftButton("Guardar", Icons.Rounded.Save, { ServerManager.send("save-all") }, enabled = running)
-                SoftButton("Día", Icons.Rounded.WbSunny, { ServerManager.send("time set day") }, enabled = running, tint = Palette.Warn)
-                SoftButton("Despejar", Icons.Rounded.Cloud, { ServerManager.send("weather clear") }, enabled = running, tint = Palette.Info)
+                SoftButton("Guardar", Icons.Rounded.Save, { cmd("save-all") }, enabled = running)
+                SoftButton("Día", Icons.Rounded.WbSunny, { cmd("time set day") }, enabled = running, tint = Palette.Warn)
+                SoftButton("Noche", Icons.Rounded.DarkMode, { cmd("time set night") }, enabled = running, tint = Palette.Info)
+                SoftButton("Despejar", Icons.Rounded.Cloud, { cmd("weather clear 999999") }, enabled = running, tint = Palette.Info)
+                SoftButton("Lluvia", Icons.Rounded.WaterDrop, { cmd("weather rain") }, enabled = running, tint = Palette.Info)
+                SoftButton("Curar a todos", Icons.Rounded.Favorite, { cmd("effect give @a instant_health 1 10 true", "effect give @a saturation 2 20 true") }, enabled = running, tint = Palette.Ok)
+                SoftButton("Recargar skins", Icons.Rounded.Refresh, { UiBus.toast(com.lalocf.cubehost.tools.Skins.refreshAll()) }, enabled = running, tint = Palette.Bedrock)
+                SoftButton("Conservar inventario", Icons.Rounded.Inventory2, {
+                    cmd("gamerule ${com.lalocf.cubehost.tools.Mc.rule("keep_inventory", "keepInventory")} true")
+                }, enabled = running, tint = Palette.Ok)
+                SoftButton("Borrar objetos tirados", Icons.Rounded.DeleteSweep, { cmd("kill @e[type=item]") }, enabled = running, tint = Palette.Warn)
+                SoftButton("Ver TPS", Icons.Rounded.Speed, { cmd("tps") }, enabled = running, tint = Palette.Info)
+                SoftButton("Quién está", Icons.Rounded.Groups, { cmd("list") }, enabled = running, tint = Palette.Java)
                 SoftButton(
                     if (backupBusy != null) "Respaldando…" else "Respaldo", Icons.Rounded.Archive,
                     {
@@ -404,6 +444,9 @@ fun DashboardScreen(nav: Nav) {
                     },
                     enabled = backupBusy == null, tint = MaterialTheme.colorScheme.secondary,
                 )
+                if (state == ServerState.RUNNING) {
+                    SoftButton("Reiniciar", Icons.Rounded.RestartAlt, { ServerManager.restart() }, tint = Palette.Warn)
+                }
             }
     }
 

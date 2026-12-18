@@ -20,6 +20,9 @@ import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +46,9 @@ fun ToolsScreen(nav: Nav) {
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
     val tools = listOf(
+        Tool("Comandos", "Escribe comandos o elige de la lista completa", Icons.Rounded.Terminal, primary, Route.Commands),
+        Tool("Control del mundo", "Hora, clima, borde, velocidad y limpieza", Icons.Rounded.Landscape, Palette.Ok, Route.WorldControl),
+        Tool("Convertidor", "Mundos de Java ⇄ Bedrock", Icons.Rounded.SwapHoriz, Palette.Bedrock, Route.Converter),
         Tool("Propiedades", "Modo de juego, dificultad, distancia…", Icons.Rounded.Tune, primary, Route.Properties),
         Tool("Mundos", "Respaldos, importar y exportar", Icons.Rounded.Public, Palette.Ok, Route.Worlds),
         Tool("Archivos", "Explorar y editar configuraciones", Icons.Rounded.Folder, Palette.Warn, Route.Files),

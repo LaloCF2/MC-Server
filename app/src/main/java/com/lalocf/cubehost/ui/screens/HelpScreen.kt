@@ -57,7 +57,19 @@ private val FAQ = listOf(
     "¿Cómo se actualizan Geyser, Floodgate y Paper?" to
         "La app revisa cada 6 horas. Si está activada la descarga automática, baja las nuevas versiones y las aplica la próxima vez que arranques el servidor. También puedes hacerlo a mano en Plugins → Actualizaciones.",
     "¿Puedo poner mi mundo de un solo jugador?" to
-        "Sí, si es de Java: comprime la carpeta del mundo en .zip y usa Mundos → Importar. Los mundos de Bedrock no son compatibles directamente con servidores Java.",
+        "Sí. Si es de Java: comprime la carpeta del mundo en .zip y usa Mundos → Importar. Si es de Bedrock: expórtalo como .mcworld y usa Más → Convertidor " +
+        "para pasarlo a Java; luego toca \"Usar en el servidor\".",
+    "Un jugador sale sin skin (Steve o Alex)" to
+        "Las skins de Bedrock las sube Geyser a la API de GeyserMC y Floodgate las aplica; a veces falla o tarda.\n" +
+        "1) En Jugadores toca al jugador → Skin → Recargar skin.\n" +
+        "2) Para recargar sin sacarlo, instala \"Bedrock Skin Restorer\" en Plugins → Explorar → Populares y reinicia.\n" +
+        "3) Las skins hechas con el Creador de personajes (persona) a veces no se pueden convertir; una skin clásica siempre funciona.",
+    "¿Cómo convierto un mundo de Java a Bedrock (o al revés)?" to
+        "Más → Convertidor. Elige el mundo del servidor o un archivo .mcworld/.zip, la edición y la versión (la más reciente es la recomendada) y toca Convertir. " +
+        "Siempre se trabaja sobre una copia, el original no se toca. El resultado lo guardas como .mcworld (Bedrock) o .zip (Java).",
+    "Play Protect dice que la app es dañina" to
+        "CubeHost descarga Java y lo ejecuta, y eso a veces confunde a Play Protect. Toca \"Más detalles\" → \"Instalar de todas formas\". " +
+        "En Ajustes → Play Protect está el SHA-256 de la APK y el formulario de Google para que la revisen.",
     "¿Por qué no está en Play Store?" to
         "Para ejecutar Java dentro de la app, Android exige que la app use una configuración antigua (igual que Termux). Por eso se instala como APK desde GitHub.",
 )

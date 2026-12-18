@@ -110,3 +110,45 @@ jobs:
             gh release edit natives --repo "$GITHUB_REPOSITORY" --notes "$NOTES"
           fi
           gh release upload natives out/*.so --repo "$GITHUB_REPOSITORY" --clobber
+
+  chunker:
+    # Convertidor de mundos Java ⇄ Bedrock (Chunker de Hive Games, licencia MIT)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Conseguir chunker-cli.jar
+        run: |
+          set -uo pipefail
+          mkdir -p out
+          if gh release download --repo HiveGamesOSS/Chunker -p 'chunker-cli*.jar' -D dl 2>/dev/null; then
+            cp "$(ls dl/*.jar | head -1)" out/chunker-cli.jar
+          else
+            echo "El release no trae el .jar; se compila desde el código"
+            git clone --depth 1 https://github.com/HiveGamesOSS/Chunker chunker
+            echo "BUILD=1" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: env.BUILD == '1'
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Compilar Chunker
+        if: env.BUILD == '1'
+        working-directory: chunker
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :cli:shadowJar
+          cp "$(ls build/libs/chunker-cli-*.jar cli/build/libs/chunker-cli-*.jar 2>/dev/null | grep -v sources | head -1)" ../out/chunker-cli.jar
+
+      - name: Publicar en el release "natives"
+        run: |
+          set -euo pipefail
+          ls -la out
+          if ! gh release view natives --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create natives --repo "$GITHUB_REPOSITORY" --prerelease --title "Natives WebRTC (Bedrock)" --notes "Herramientas para CubeHost"
+          fi
+          gh release upload natives out/chunker-cli.jar --repo "$GITHUB_REPOSITORY" --clobber

@@ -41,7 +41,7 @@ object NetTools {
                         n.startsWith("swlan") || n.startsWith("ap") || n.startsWith("wlan1") || n.startsWith("softap") -> "Zona Wi-Fi (hotspot)"
                         n.startsWith("rmnet") || n.startsWith("ccmni") || n.startsWith("pdp") -> "Datos móviles"
                         n.startsWith("tun") || n.startsWith("tailscale") || n.startsWith("zt") -> "VPN (Tailscale/ZeroTier)"
-                        n.startsWith("eth") || n.startsWith("rndis") || n.startsWith("usb") -> "Cable / USB"
+                        n.startsWith("eth") || n.startsWith("rndis") || n.startsWith("usb") || n.startsWith("ncm") -> "Cable / USB"
                         else -> ni.displayName
                     }
                     LocalAddress(ni.name, a.hostAddress ?: "", kind)

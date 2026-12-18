@@ -210,6 +210,8 @@ object Catalog {
         PluginDef("essentialsx", "EssentialsX", "Comandos básicos: /home, /spawn, /tpa, kits…", "modrinth", "essentialsx", "EssentialsX.jar", false),
         PluginDef("coreprotect", "CoreProtect", "Registra y revierte destrozos (anti-grief).", "modrinth", "coreprotect", "CoreProtect.jar", false),
         PluginDef("worldedit", "WorldEdit", "Edita grandes zonas del mundo rápidamente.", "modrinth", "worldedit", "WorldEdit.jar", false),
+        PluginDef("bedrockskins", "Bedrock Skin Restorer", "Arregla las skins de Bedrock que no cargan (las vuelve a pedir a GeyserMC).", "modrinth", "bedrock-skin-restorer", "BedrockSkinRestorer.jar", false),
+        PluginDef("skinsrestorer", "SkinsRestorer", "Cambia o recarga skins con /skin (Java y Bedrock).", "modrinth", "skinsrestorer", "SkinsRestorer.jar", false),
     )
 
     fun find(id: String) = (core + popular).firstOrNull { it.id == id }

@@ -26,6 +26,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Cable
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Dns
@@ -170,6 +176,8 @@ fun NetworkScreen(onBack: () -> Unit) {
                 }
             }
 
+            ShareCard(lan, settings.bedrockPort, javaPort, onlineAddress)
+
             SectionTitle("En tu casa")
             Method(
                 n = 1, icon = Icons.Rounded.Wifi, color = Palette.Ok, title = "Misma red Wi-Fi",
@@ -200,9 +208,64 @@ fun NetworkScreen(onBack: () -> Unit) {
                 })
             }
 
+            Method(
+                n = 3, icon = Icons.Rounded.PhoneAndroid, color = Palette.Bedrock, title = "En este mismo teléfono",
+                subtitle = "Para jugar tú en el teléfono que tiene el servidor.",
+                status = "Siempre", ok = true,
+            ) {
+                AddressRow("127.0.0.1", "Dirección para este teléfono") { copyText(ctx, "127.0.0.1") }
+                Step(1, "Abre Minecraft en este teléfono → Servidores → Agregar servidor.")
+                Step(2, "Dirección 127.0.0.1 (o \"localhost\"), puerto ${settings.bedrockPort} (Bedrock) o $javaPort (Java).")
+                Step(3, "Deja el servidor encendido en segundo plano: CubeHost sigue corriendo aunque cambies de app.")
+            }
+            Method(
+                n = 4, icon = Icons.Rounded.Cable, color = Palette.Java, title = "Cable USB o Ethernet",
+                subtitle = "Una PC conectada por cable, sin Wi-Fi.",
+                status = if (ips.any { it.kind.startsWith("Cable") }) "Conectado" else "Sin cable",
+                ok = ips.any { it.kind.startsWith("Cable") },
+            ) {
+                ips.filter { it.kind.startsWith("Cable") }.forEach { a -> AddressRow(a.ip, a.kind) { copyText(ctx, a.ip) } }
+                Step(1, "Conecta el teléfono a la PC con el cable USB.")
+                Step(2, "En el teléfono activa \"Anclaje USB\" (Módem USB) en los ajustes de Zona Wi-Fi.")
+                Step(3, "En la PC usa la IP \"Cable / USB\" que aparece aquí (Java o Bedrock de Windows).")
+                Step(4, "Con un adaptador USB-Ethernet conectado al módem también funciona como un Wi-Fi más estable.")
+                SoftButton("Abrir anclaje USB", Icons.Rounded.OpenInNew, {
+                    openSafe(ctx, Intent("android.settings.TETHER_SETTINGS"), Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))
+                })
+            }
+            Method(
+                n = 5, icon = Icons.Rounded.Badge, color = MaterialTheme.colorScheme.secondary, title = "Nombre fijo en casa",
+                subtitle = "Un nombre como lalocf.duckdns.org que no cambia aunque cambie la IP.",
+                status = if (settings.duckDomain.isNotBlank() && settings.duckUseLan) "Activo" else "Sin configurar",
+                ok = settings.duckDomain.isNotBlank() && settings.duckUseLan,
+            ) {
+                Text(
+                    "Si tu módem le cambia la IP al teléfono, tus amigos tendrían que escribirla de nuevo. Con DuckDNS en modo \"IP de casa\" " +
+                        "el nombre siempre apunta a la IP actual del teléfono.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Step(1, "Configúralo en \"Nombre personalizado\" (abajo) y deja activado \"Usar la IP de casa\".")
+                Step(2, "Tus amigos agregan el servidor con el nombre en lugar de la IP.")
+                if (settings.duckDomain.isNotBlank()) {
+                    val name = settings.duckDomain.removeSuffix(".duckdns.org") + ".duckdns.org"
+                    AddressRow(name, "Tu nombre") { copyText(ctx, name) }
+                }
+            }
+            Method(
+                n = 6, icon = Icons.Rounded.SportsEsports, color = Palette.Warn, title = "Consolas (Xbox, PlayStation, Switch)",
+                subtitle = "Las consolas no tienen \"Agregar servidor\"; hay dos trucos.",
+                status = "Guía", ok = false,
+            ) {
+                Step(1, "Pestaña Amigos (recomendado): usa el método 8 \"Aparecer en Amigos\". Funciona en casa y fuera, sin tocar la consola.")
+                Step(2, "BedrockConnect: en la consola cambia el DNS principal al que indica la página de BedrockConnect; al entrar a un servidor destacado aparece un menú para escribir tu IP.")
+                SoftButton("Abrir BedrockConnect", Icons.Rounded.OpenInNew, {
+                    openSafe(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Pugmatt/BedrockConnect")))
+                })
+            }
+
             SectionTitle("Fuera de tu casa")
             Method(
-                n = 3, icon = Icons.Rounded.Public, color = Palette.Ok, title = "Modo en línea de Geyser (Bedrock)",
+                n = 7, icon = Icons.Rounded.Public, color = Palette.Ok, title = "Modo en línea de Geyser (Bedrock)",
                 subtitle = "Sin abrir puertos. Geyser te da una dirección para compartir.",
                 status = when {
                     onlineAddress != null -> "Conectado"
@@ -233,19 +296,43 @@ fun NetworkScreen(onBack: () -> Unit) {
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (strict) "Tu internet tiene NAT estricta: Geyser vio varias IP públicas (" + stun.joinToString { "${it.ip}:${it.port}" } +
-                                "). Con este tipo de red el modo en línea casi nunca conecta (\"NXS: A player could not connect\"). Usa una VPN (método 4)."
+                                "). Con este tipo de red el modo en línea casi nunca conecta (\"NXS: A player could not connect\"). Usa una VPN (método 9) o la pestaña Amigos (método 8)."
                             else "Tu NAT se ve bien (${stun.first().ip}). El modo en línea debería funcionar.",
                             style = MaterialTheme.typography.bodySmall, color = if (strict) Palette.Warn else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
+                if (settings.bedrockOnline) {
+                    Spacer(Modifier.height(8.dp))
+                    OnlineAddressPanel()
+                    Spacer(Modifier.height(8.dp))
+                }
                 Step(1, "Activa el interruptor y reinicia el servidor.")
                 Step(2, "En la consola aparecerá \"Players can join at …\" y la dirección se mostrará aquí y en Inicio.")
                 Step(3, "Pruébalo desde datos móviles u otra casa. Desde tu mismo Wi-Fi usa el método 1: muchos módems no dejan \"salir y volver a entrar\".")
-                Step(4, "Solo sirve para Bedrock. Los de Java usan una VPN (método 4).")
+                Step(4, "Solo sirve para Bedrock. Los de Java usan una VPN (método 9).")
             }
             Method(
-                n = 4, icon = Icons.Rounded.Shield, color = MaterialTheme.colorScheme.secondary, title = "VPN gratis (Java y Bedrock)",
+                n = 8, icon = Icons.Rounded.Groups, color = Palette.Java, title = "Aparecer en la pestaña Amigos (experimental)",
+                subtitle = "Bedrock y consolas entran desde Amigos, sin escribir IP.",
+                status = if (com.lalocf.cubehost.tools.XboxBroadcast.installed) "Instalado" else "Sin instalar",
+                ok = com.lalocf.cubehost.tools.XboxBroadcast.sessionOk.collectAsState().value,
+            ) {
+                Text(
+                    "Usa la extensión MCXboxBroadcast de Geyser: una cuenta de Xbox (crea una aparte para el servidor) muestra tu servidor en Amigos. " +
+                        "Tus amigos agregan esa cuenta como amigo y entran desde la pestaña Amigos o Mundos.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                XboxPanel()
+                Spacer(Modifier.height(8.dp))
+                Step(1, "Instala y enciende (o reinicia) el servidor.")
+                Step(2, "Aparecerá un código aquí: ábrelo en microsoft.com/link e inicia sesión con la cuenta de Xbox del servidor.")
+                Step(3, "Tus amigos agregan esa cuenta de Xbox como amiga. En unos minutos el servidor aparece en Amigos.")
+                Step(4, "Es experimental: usa la misma conexión que el modo en línea, así que con NAT estricta puede fallar.")
+            }
+            Method(
+                n = 9, icon = Icons.Rounded.Shield, color = MaterialTheme.colorScheme.secondary, title = "VPN gratis (Java y Bedrock)",
                 subtitle = "Todos entran a una red privada como si estuvieran en tu casa.",
                 status = if (ips.any { NetTools.isVpn(it) }) "VPN activa" else "Sin VPN",
                 ok = ips.any { NetTools.isVpn(it) },
@@ -272,7 +359,7 @@ fun NetworkScreen(onBack: () -> Unit) {
                 Step(4, "Android solo permite una VPN a la vez en cada teléfono. Las consolas no pueden usar VPN.")
             }
             Method(
-                n = 5, icon = Icons.Rounded.VpnLock, color = Color(0xFF8B5CF6), title = "Proton VPN con puerto abierto (experimental)",
+                n = 10, icon = Icons.Rounded.VpnLock, color = Color(0xFF8B5CF6), title = "Proton VPN con puerto abierto (experimental)",
                 subtitle = "Para Proton Plus. Tus amigos no necesitan instalar nada.",
                 status = when {
                     pf?.port != null && pf?.error == null -> "Puerto ${pf?.port}"
@@ -290,7 +377,7 @@ fun NetworkScreen(onBack: () -> Unit) {
                 Step(1, "En account.protonvpn.com → Descargas → WireGuard: elige un servidor P2P y activa \"NAT-PMP (Port Forwarding)\". Necesitas un plan de pago.")
                 Step(2, "Instala la app WireGuard, importa ese archivo y conéctate (no uses la app de Proton al mismo tiempo).")
                 Step(3, "Activa el interruptor de abajo y enciende o reinicia el servidor.")
-                Step(4, "Tus amigos de Bedrock usan la IP y el puerto que aparecen aquí. Java no cabe en el mismo puerto: para Java usa el método 4.")
+                Step(4, "Tus amigos de Bedrock usan la IP y el puerto que aparecen aquí. Java no cabe en el mismo puerto: para Java usa el método 9.")
                 SettingSwitch(
                     "Usar puerto de Proton", "Cambia el puerto de Bedrock al que asigne Proton",
                     settings.protonPf, { v ->
@@ -323,7 +410,7 @@ fun NetworkScreen(onBack: () -> Unit) {
                 }
             }
             Method(
-                n = 6, icon = Icons.Rounded.Router, color = Palette.Warn, title = "Abrir puertos del módem",
+                n = 11, icon = Icons.Rounded.Router, color = Palette.Warn, title = "Abrir puertos del módem",
                 subtitle = "Para jugar sin apps extra. Requiere entrar a la configuración del módem.",
                 status = publicIp ?: "Avanzado", ok = false,
             ) {
@@ -339,7 +426,27 @@ fun NetworkScreen(onBack: () -> Unit) {
                 Step(2, "Bedrock: TCP y UDP ${settings.bedrockPort} hacia $lan. (Antes bastaba UDP; ahora Bedrock también usa TCP.)")
                 Step(3, "Java: TCP $javaPort hacia $lan.")
                 Step(4, "Tus amigos usan tu IP pública (o tu nombre personalizado, abajo).")
-                Step(5, "Si tu compañía usa CG-NAT esto no funciona; usa el método 4 o 5. Los datos móviles casi siempre usan CG-NAT.")
+                Step(5, "Si tu compañía usa CG-NAT esto no funciona; usa el método 8, 9 o 10. Los datos móviles casi siempre usan CG-NAT.")
+            }
+
+            Method(
+                n = 12, icon = Icons.Rounded.Hub, color = Color(0xFF22C55E), title = "Túnel playit.gg (Java)",
+                subtitle = "Una dirección pública para Java sin abrir puertos.",
+                status = "Guía", ok = false,
+            ) {
+                Text(
+                    "playit.gg crea un túnel: tus amigos de Java entran con una dirección como algo.joinmc.link. " +
+                        "Su programa se instala en Termux en este mismo teléfono.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Step(1, "Instala Termux (F-Droid) y crea una cuenta gratis en playit.gg.")
+                Step(2, "En Termux sigue la guía de Linux de playit.gg para instalar el agente y vincúlalo con el enlace que te da.")
+                Step(3, "En playit.gg crea un túnel \"Minecraft Java\" hacia 127.0.0.1:$javaPort.")
+                Step(4, "Comparte la dirección del túnel. Para Bedrock usa los métodos 7, 8 o 9.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SoftButton("playit.gg", Icons.Rounded.OpenInNew, { openSafe(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://playit.gg/download"))) })
+                    SoftButton("Termux", Icons.Rounded.OpenInNew, { openSafe(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/packages/com.termux/"))) }, tint = Palette.TextDim)
+                }
             }
 
             SectionTitle("Nombre personalizado")
@@ -350,7 +457,7 @@ fun NetworkScreen(onBack: () -> Unit) {
                 Tip("Si juegas en este mismo teléfono, usa la IP 127.0.0.1.")
                 Tip("Si Bedrock dice que la versión es incompatible, actualiza Geyser en Plugins → Actualizaciones.")
                 Tip("En la consola debe aparecer \"Built-in signaling started\". Si dice \"NetherNet will not start\", ve a Herramientas → Diagnóstico.")
-                Tip("Para Java fuera de casa también puedes usar playit.gg desde una PC; para Bedrock usa los métodos 3 o 4.")
+                Tip("Para Java fuera de casa también puedes usar playit.gg desde una PC; para Bedrock usa los métodos 7, 8 o 9.")
             }
         }
     }
@@ -492,7 +599,7 @@ fun Step(n: Int, text: String) {
 }
 
 @Composable
-private fun AddressRow(address: String, label: String, onCopy: () -> Unit) {
+fun AddressRow(address: String, label: String, onCopy: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(address, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

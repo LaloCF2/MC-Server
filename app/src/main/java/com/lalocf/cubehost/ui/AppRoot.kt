@@ -110,6 +110,9 @@ sealed interface Route {
     data object Help : Route
     data object Diagnostics : Route
     data object GameRules : Route
+    data object Commands : Route
+    data object WorldControl : Route
+    data object Converter : Route
 }
 
 /** Qué hacer cuando el usuario toca el botón de un aviso. */
@@ -269,6 +272,9 @@ private fun MainScaffold() {
                     Route.Help -> HelpScreen(onBack = { nav.pop() })
                     Route.Diagnostics -> com.lalocf.cubehost.ui.screens.DiagnosticsScreen(nav, onBack = { nav.pop() })
                     Route.GameRules -> com.lalocf.cubehost.ui.screens.GameRulesScreen(onBack = { nav.pop() })
+                    Route.Commands -> com.lalocf.cubehost.ui.screens.CommandsScreen(onBack = { nav.pop() })
+                    Route.WorldControl -> com.lalocf.cubehost.ui.screens.WorldControlScreen(nav, onBack = { nav.pop() })
+                    Route.Converter -> com.lalocf.cubehost.ui.screens.ConverterScreen(onBack = { nav.pop() })
                 }
             }
         }

@@ -70,8 +70,8 @@ object Notices {
         if (!p.ignoringOptimizations) {
             out += Notice(
                 "battery", NoticeLevel.WARN, "Optimización de batería activa",
-                "Android puede pausar o cerrar el servidor con la pantalla apagada. Quítala para CubeHost.",
-                NoticeAction.BATTERY, "Quitar",
+                "Android puede pausar o cerrar el servidor con la pantalla apagada. En CubeHost → Batería elige \"Sin restricciones\".",
+                NoticeAction.BATTERY, "Abrir ajustes",
             )
         }
         if (p.backgroundRestricted) {
@@ -149,8 +149,7 @@ object Notices {
     fun open(ctx: Context, action: NoticeAction) {
         val pkg = ctx.packageName
         val intent = when (action) {
-            NoticeAction.BATTERY -> Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$pkg"))
-            NoticeAction.APP_SETTINGS, NoticeAction.BACKGROUND -> Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
+            NoticeAction.BATTERY, NoticeAction.APP_SETTINGS, NoticeAction.BACKGROUND -> Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
             else -> return
         }
         try {

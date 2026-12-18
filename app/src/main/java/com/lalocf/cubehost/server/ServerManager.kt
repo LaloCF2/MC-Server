@@ -75,6 +75,7 @@ object ServerManager {
     /** Dirección pública que da el servicio de señalización de Geyser en modo en línea. */
     val onlineAddress = MutableStateFlow<String?>(null)
     val onlineRegistered = MutableStateFlow(false)
+    val skinProblem = MutableStateFlow<String?>(null)
     val whitelistKick = MutableStateFlow<WhitelistKick?>(null)
     val stun = MutableStateFlow<List<StunMapping>>(emptyList())
     /** Momento desde el que no hay jugadores (para el apagado automático). */
@@ -224,6 +225,9 @@ object ServerManager {
                 system("Proton VPN: no se pudo abrir puerto (${e.message}). ¿Está conectada la VPN de WireGuard con NAT-PMP?", LogLevel.WARN)
             }
         }
+        if (Settings.current.bedrockOnline) {
+            com.lalocf.cubehost.tools.OnlineAddress.beforeStart()?.let { system(it) }
+        }
         if (Settings.current.autoPatchGeyser) {
             GeyserConfig.patch(Settings.current.bedrockPort, Settings.current.bedrockOnline).forEach { system("Geyser ajustado: $it") }
         }
@@ -267,6 +271,7 @@ object ServerManager {
         bedrockProblem.value = null
         onlineAddress.value = null
         onlineRegistered.value = false
+        skinProblem.value = null
         stun.value = emptyList()
         emptySince = 0L
 
@@ -338,7 +343,16 @@ object ServerManager {
         if (line.contains("Registered with the external signaling service")) {
             onlineRegistered.value = true
             bedrockReady.value = true
-            joinAtRx.find(line)?.let { onlineAddress.value = it.groupValues[1].trimEnd('.', ',') }
+            joinAtRx.find(line)?.let {
+                val addr = it.groupValues[1].trimEnd('.', ',')
+                onlineAddress.value = addr
+                val inst = Regex("""\(instance ([^)]+)\)""").find(line)?.groupValues?.get(1)
+                scope.launch { com.lalocf.cubehost.tools.OnlineAddress.onRegistered(addr, inst) }
+            }
+        }
+        com.lalocf.cubehost.tools.XboxBroadcast.onLine(line)
+        if (com.lalocf.cubehost.tools.Skins.isSkinProblem(line)) {
+            skinProblem.value = line.substringAfter("]: ").take(300)
         }
         versionRx.find(line)?.let { versionLine.value = it.groupValues[1] }
 
@@ -351,6 +365,14 @@ object ServerManager {
             if (players.value.none { it.name == name }) players.value = players.value + OnlinePlayer(name, System.currentTimeMillis(), null)
             events.tryEmit(ServerEvent.PlayerJoined(name))
             PlayerAlerts.joined(name)
+            if (Settings.current.skinFixOnJoin && name.startsWith(".") &&
+                (com.lalocf.cubehost.tools.Skins.bedrockFixInstalled || com.lalocf.cubehost.tools.Skins.skinsRestorerInstalled)
+            ) {
+                scope.launch {
+                    delay(8000)
+                    players.value.firstOrNull { it.name == name }?.let { com.lalocf.cubehost.tools.Skins.refresh(it) }
+                }
+            }
         }
         leftRx.find(line)?.let { m ->
             players.value = players.value.filter { it.name != m.groupValues[1] }
@@ -360,6 +382,20 @@ object ServerManager {
         tpsRx.find(line)?.let { m -> tps.value = m.groupValues[1].toFloatOrNull() }
 
         synchronized(lineListeners) { lineListeners.toList() }.forEach { it(line) }
+    }
+
+    /** Manda comandos y devuelve lo que el servidor respondió en [ms] milisegundos (sin la hora ni el nivel). */
+    suspend fun sendAndCapture(commands: List<String>, ms: Long = 1200): List<String> {
+        val got = java.util.Collections.synchronizedList(ArrayList<String>())
+        val l: (String) -> Unit = { got += it.replace(Regex("""^\[[^\]]*]\s*(\[[^\]]*]:?\s*)?"""), "").removePrefix(": ").trim() }
+        synchronized(lineListeners) { lineListeners += l }
+        try {
+            commands.forEach { send(it) }
+            delay(ms)
+        } finally {
+            synchronized(lineListeners) { lineListeners -= l }
+        }
+        return got.toList().filter { it.isNotBlank() }
     }
 
     /** Espera una línea de la consola que cumpla [predicate]. */

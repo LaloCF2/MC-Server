@@ -33,6 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Download
@@ -60,6 +62,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -169,7 +172,6 @@ fun SettingsScreen(onBack: () -> Unit) {
             SectionTitle("Automático")
             GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
                 SettingSwitch("Encender al abrir la app", "El servidor arranca solo cuando abres CubeHost", s.autoStartOnOpen, { v -> Settings.update { it.copy(autoStartOnOpen = v) } }, Icons.Rounded.PlayCircle)
-                SettingSwitch("Encender al prender el teléfono", "Útil si el teléfono se queda conectado como servidor", s.startOnBoot, { v -> Settings.update { it.copy(startOnBoot = v) } }, Icons.Rounded.PowerSettingsNew)
                 SettingSlider(
                     "Apagar si nadie juega", if (s.autoStopIdleMin == 0) "Nunca" else "${s.autoStopIdleMin} min",
                     s.autoStopIdleMin.toFloat(), 0f..120f, steps = 23,
@@ -177,6 +179,10 @@ fun SettingsScreen(onBack: () -> Unit) {
                     subtitle = "Ahorra batería cuando el servidor se queda vacío",
                 )
                 SettingSwitch("Avisar cuando alguien entra o sale", "Notificación con el nombre del jugador", s.notifyPlayers, { v -> Settings.update { it.copy(notifyPlayers = v) } }, Icons.Rounded.NotificationsActive)
+                SettingSwitch(
+                    "Recargar skins de Bedrock al entrar", "Con un plugin de skins instalado, vuelve a pedir la skin unos segundos después de entrar",
+                    s.skinFixOnJoin, { v -> Settings.update { it.copy(skinFixOnJoin = v) } }, Icons.Rounded.Face,
+                )
             }
 
             SectionTitle("Versión de Minecraft")
@@ -307,6 +313,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+
+            SectionTitle("Play Protect")
+            PlayProtectCard()
 
             SectionTitle("Acerca de")
             GlassCard(Modifier.fillMaxWidth()) {
@@ -477,4 +486,48 @@ private fun PortField(label: String, value: Int, onSave: (Int) -> Unit) {
             if (valid && n != value) TextButton(onClick = { onSave(n!!) }) { Text("Guardar") }
         },
     )
+}
+
+@Composable
+private fun PlayProtectCard() {
+    val ctx = LocalContext.current
+    var hash by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        hash = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val md = java.security.MessageDigest.getInstance("SHA-256")
+                java.io.File(ctx.applicationInfo.sourceDir).inputStream().use { input ->
+                    val buf = ByteArray(1 shl 16)
+                    while (true) {
+                        val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n)
+                    }
+                }
+                md.digest().joinToString("") { "%02x".format(it) }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text("Si Play Protect marca CubeHost", style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Play Protect revisa con inteligencia artificial las apps que no vienen de la Play Store. CubeHost descarga Java y lo ejecuta para correr el servidor, " +
+                "y eso a veces lo confunde. Esta versión ya no pide permisos sensibles (arranque automático ni excepción directa de batería) para parecer menos sospechosa.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text("1. Al instalar, toca \"Más detalles\" → \"Instalar de todas formas\" o \"Enviar app para análisis\".", style = MaterialTheme.typography.bodySmall)
+        Text("2. Si sigue saliendo, Google tiene un formulario para corregirlo; pide el SHA-256 de abajo.", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        hash?.let { h ->
+            Text("SHA-256 de esta APK", style = MaterialTheme.typography.labelMedium, color = Palette.TextDim)
+            Text(h, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+        }
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            hash?.let { h -> SoftButton("Copiar SHA-256", Icons.Rounded.ContentCopy, { copyText(ctx, h, "SHA-256") }) }
+            LinkButton("Formulario de Google", "https://support.google.com/googleplay/android-developer/contact/protectappeals")
+        }
+    }
 }

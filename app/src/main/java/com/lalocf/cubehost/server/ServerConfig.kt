@@ -242,6 +242,19 @@ object GeyserConfig {
         val mode = if (online) "hybrid" else "builtin"
         if (YamlPatch.ensure(f, "bedrock.signaling.mode", mode)) changes += "señalización $mode"
         if (YamlPatch.ensure(f, "advanced.nxs.assisted-joins", online.toString())) changes += "entradas asistidas ${if (online) "sí" else "no"}"
+        if (online) {
+            val st = com.lalocf.cubehost.core.Settings.current
+            // Conservar la misma dirección entre reinicios (no darse de baja al apagar)
+            if (YamlPatch.ensure(f, "advanced.nxs.deregister-on-shutdown", "false")) changes += "dirección en línea fija entre reinicios"
+            val cc = st.nxsCountry.trim().uppercase()
+            if (cc.length == 2 && cc.all { it in 'A'..'Z' }) {
+                if (YamlPatch.ensure(f, "advanced.nxs.location", "{country: $cc}")) changes += "país $cc para el servicio en línea"
+            }
+            if (st.nxsToken.isNotBlank()) {
+                val tok = "\"" + st.nxsToken.trim().replace("\"", "") + "\""
+                if (YamlPatch.ensure(f, "bedrock.signaling.nxs.token", tok)) changes += "token del servicio en línea"
+            }
+        }
         return changes
     }
 }

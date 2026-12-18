@@ -66,6 +66,12 @@ data class AppSettings(
     val notifyPlayers: Boolean = true,
     val reduceMotion: Boolean = false,
     val protonPf: Boolean = false,
+    val nxsLockedId: String = "",
+    val nxsLockedAddress: String = "",
+    val nxsCountry: String = "",
+    val nxsToken: String = "",
+    val skinFixOnJoin: Boolean = true,
+    val converterMaps: Boolean = true,
 )
 
 object Settings {
@@ -108,6 +114,12 @@ object Settings {
             notifyPlayers = sp.getBoolean("notifyPlayers", d.notifyPlayers),
             reduceMotion = sp.getBoolean("reduceMotion", d.reduceMotion),
             protonPf = sp.getBoolean("protonPf", d.protonPf),
+            nxsLockedId = sp.getString("nxsLockedId", "") ?: "",
+            nxsLockedAddress = sp.getString("nxsLockedAddress", "") ?: "",
+            nxsCountry = sp.getString("nxsCountry", "") ?: "",
+            nxsToken = sp.getString("nxsToken", "") ?: "",
+            skinFixOnJoin = sp.getBoolean("skinFixOnJoin", d.skinFixOnJoin),
+            converterMaps = sp.getBoolean("converterMaps", d.converterMaps),
         )
     }
 
@@ -145,6 +157,12 @@ object Settings {
             .putInt("autoStopIdleMin", n.autoStopIdleMin)
             .putBoolean("notifyPlayers", n.notifyPlayers)
             .putBoolean("reduceMotion", n.reduceMotion)
+            .putString("nxsLockedId", n.nxsLockedId)
+            .putString("nxsLockedAddress", n.nxsLockedAddress)
+            .putString("nxsCountry", n.nxsCountry)
+            .putString("nxsToken", n.nxsToken)
+            .putBoolean("skinFixOnJoin", n.skinFixOnJoin)
+            .putBoolean("converterMaps", n.converterMaps)
             .putBoolean("protonPf", n.protonPf)
             .apply()
     }
