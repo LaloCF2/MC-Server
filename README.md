@@ -57,7 +57,28 @@ lo abre en Paper y compara los bloques antes y después. También prueba los com
   skin de una cuenta de Java o de una imagen. Las skins del Creador de personajes de Bedrock casi nunca se pueden pasar a servidores.
 - **Forja:** objetos con encantamientos hasta 255 (el tope de Minecraft), varios a la vez, poderes (daño, vida, armadura, velocidad…),
   nombre de color, irrompible, pociones a medida; kits listos (Dios roto, Arquero, Maza, Palo de un golpe…) y kits propios; efectos.
-- **Arena PvP:** ronda rápida con kit y cuenta 3-2-1, marcador de bajas/muertes, vida bajo el nombre, equipos rojo/azul, borde de arena, reglas.
+- **Arena PvP:** ronda rápida con kit y cuenta 3-2-1, marcador de bajas/muertes, vida bajo el nombre, equipos rojo/azul, borde de arena, reglas,
+  frases propias (título, subtítulo, barra o chat), textos de inicio y fin, y mensajes automáticos.
+
+### Skins con accesorios (CubeHost Skins)
+La carpeta `geyser-extension/` es una extensión de Geyser que la app instala sola. Al entrar un jugador de Bedrock guarda la skin
+que mandó su juego (incluidas las del Creador de personajes con piezas, colores y animaciones) y se la reenvía tal cual a los demás
+jugadores de Bedrock, como hace un servidor de Bedrock. También guarda una vista previa en `extensions/cubehostskins/skins/` que la
+app muestra junto a la skin que tiene en Java. Modos: `all`, `persona` u `off` (Jugadores → Arreglar skins).
+El flujo **Prueba de CubeHost Skins** comprueba que la extensión carga en el Geyser y el Paper más nuevos.
+
+### Webs y contenido
+- **Webs:** Chunkbase con la semilla ya puesta (mapa, slimes, fortalezas), mapa en vivo (squaremap), Modrinth, Planet Minecraft,
+  MCPEDL, skins y generadores de comandos. Se pueden agregar webs propias con `{seed}`, `{ip}`, `{port}`, `{version}` y `{world}`.
+- **Navegador:** lo que se descarga se reconoce y se instala donde va (plugin, mundo de Java o Bedrock, datapack, texturas `.mcpack`,
+  `.mcaddon` → solo texturas).
+- **Terrenos:** Terralith, Tectonic, Incendium, Nullscape y estructuras (datapacks de Modrinth) con un toque, búsqueda de más,
+  varios mundos y "mundo nuevo con estos terrenos".
+- **Texturas de Bedrock:** paquetes que Geyser manda a los jugadores de Bedrock.
+
+### Segundo plano y actualizaciones
+Las descargas e instalaciones siguen aunque cierres la app (servicio con notificación de progreso). La app revisa los releases de
+este repositorio y baja la nueva versión con el administrador de descargas de Android.
 
 ### Otras novedades
 Play Protect: se quitaron los permisos de arranque automático y de excepción directa de batería; la app muestra el SHA-256 de su APK
