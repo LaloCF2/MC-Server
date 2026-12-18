@@ -135,7 +135,7 @@ object Content {
             save()
         }
         refresh()
-        return "Mundo "$name" listo: se crea al encender el servidor" + (if (packs.isNotEmpty()) " con ${packs.size} datapack(s)." else ".") +
+        return "Mundo \"$name\" listo: se crea al encender el servidor" + (if (packs.isNotEmpty()) " con ${packs.size} datapack(s)." else ".") +
             " Tu mundo anterior sigue guardado."
     }
 
