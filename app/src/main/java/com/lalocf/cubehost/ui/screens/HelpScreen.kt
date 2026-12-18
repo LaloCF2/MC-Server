@@ -59,12 +59,11 @@ private val FAQ = listOf(
     "¿Puedo poner mi mundo de un solo jugador?" to
         "Sí. Si es de Java: comprime la carpeta del mundo en .zip y usa Mundos → Importar. Si es de Bedrock: expórtalo como .mcworld y usa Más → Convertidor " +
         "para pasarlo a Java; luego toca \"Usar en el servidor\".",
-    "Un jugador sale sin skin (Steve o Alex)" to
-        "Las skins de Bedrock las sube Geyser a la API de GeyserMC y Floodgate las aplica; a veces falla o tarda.\n" +
-        "1) En Jugadores toca \"Arreglar skins\": instala lo que falta y lo deja configurado. Luego reinicia el servidor.\n" +
-        "2) Si sigue sin verse, toca al jugador → Skin → Recargar skin.\n" +
-        "3) Las skins hechas con el Creador de personajes de Bedrock (con ropa o accesorios) casi nunca se pueden pasar a un servidor: usa una skin clásica, " +
-        "o ponle la skin de una cuenta de Java o de una imagen desde su ficha (con SkinsRestorer).",
+    "Un jugador sale sin skin (Steve o Alex) o sin accesorios" to
+        "1) En Jugadores toca \"Arreglar skins\" y deja \"Skins con accesorios\" en \"Todas\". Reinicia el servidor.\n" +
+        "2) Así los de Bedrock se ven entre ellos con su skin tal cual, incluso las del Creador de personajes con ropa y accesorios.\n" +
+        "3) Toca al jugador → Skin para ver la que eligió y la que le llegó. \"Recargar\" la vuelve a mandar.\n" +
+        "4) Si alguien cambia de skin, que salga y vuelva a entrar. Los de Java solo pueden ver una versión plana.",
     "¿Cómo convierto un mundo de Java a Bedrock (o al revés)?" to
         "Más → Convertidor. Elige el mundo del servidor o un archivo .mcworld/.zip, la edición y la versión, y toca Convertir. " +
         "Para jugarlo en el servidor deja \"Igual que tu servidor\": un mundo de una versión más nueva que el servidor se pierde (Paper borra el terreno y crea uno nuevo). " +
@@ -75,6 +74,21 @@ private val FAQ = listOf(
     "¿Puedo poner Protección 1000 o Filo 1000?" to
         "Minecraft guarda los encantamientos hasta el nivel 255, así que ese es el máximo (Filo 255 ya mata de un golpe). La protección deja de subir al 80%; " +
         "para armaduras casi inmortales usa en la Forja los poderes \"Armadura\" y \"Vida extra\".",
+    "¿Cómo veo el mapa de mi mundo?" to
+        "Más → Webs y contenido → \"Mapa de la semilla\": abre Chunkbase con tu semilla puesta (biomas, aldeas, templos, fortalezas). " +
+            "Para ver lo construido en vivo instala squaremap (Plugins → Populares) y abre \"Mapa en vivo del servidor\".",
+    "¿Puedo agregar terrenos, mapas, texturas o addons?" to
+        "Sí: Más → Webs y contenido. Terrenos y estructuras (datapacks) se ponen con un toque. En el navegador, lo que bajes se reconoce solo: " +
+            "plugins, mundos de Java o Bedrock, datapacks y texturas de Bedrock (.mcpack). Los addons de Bedrock que agregan mobs o bloques nuevos no funcionan " +
+            "porque el servidor es de Java; de un .mcaddon se usan solo las texturas.",
+    "¿Puedo poner mis propias webs?" to
+        "Sí: Webs y contenido → \"Agregar mi web\". Puedes usar {seed}, {ip}, {port}, {version} y {world} en la dirección y la app los cambia por los datos de tu servidor.",
+    "¿Las descargas siguen si salgo de la app?" to
+        "Sí. Mientras se descarga o instala algo sale una notificación con el progreso y la app sigue trabajando aunque la cierres o apagues la pantalla. " +
+            "El servidor también sigue encendido en segundo plano con su propia notificación.",
+    "¿Cómo actualizo CubeHost?" to
+        "Ajustes → Acerca de → \"Buscar actualización de la app\". También te llega un aviso cuando sale una versión nueva. " +
+            "Se descarga en segundo plano y al terminar tocas la notificación para instalarla encima (no se pierde nada).",
     "Play Protect dice que la app es dañina" to
         "CubeHost descarga Java y lo ejecuta, y eso a veces confunde a Play Protect. Toca \"Más detalles\" → \"Instalar de todas formas\". " +
         "En Ajustes → Play Protect está el SHA-256 de la APK y el formulario de Google para que la revisen.",

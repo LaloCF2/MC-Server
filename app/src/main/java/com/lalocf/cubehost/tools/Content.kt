@@ -107,6 +107,38 @@ object Content {
         }
     }
 
+    // ---------------- Varios mundos ----------------
+
+    /** Mundos que hay en el servidor (carpetas con level.dat). */
+    fun worlds(): List<String> = (AppPaths.serverDir.listFiles() ?: emptyArray())
+        .filter { it.isDirectory && File(it, "level.dat").exists() && !it.name.endsWith("_nether") && !it.name.endsWith("_the_end") }
+        .map { it.name }.sorted()
+
+    fun switchTo(name: String) {
+        if (ServerManager.isActive) throw IOException("Detén el servidor para cambiar de mundo")
+        PropertiesFile().apply { this["level-name"] = name; save() }
+        refresh()
+    }
+
+    /** Crea un mundo nuevo (se genera al encender) con los datapacks del mundo actual. El actual no se borra. */
+    fun createWorld(rawName: String, seed: String, copyPacks: Boolean): String {
+        if (ServerManager.isActive) throw IOException("Detén el servidor para crear otro mundo")
+        val name = rawName.trim().replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "mundo_" + System.currentTimeMillis() / 1000 }
+        val dir = File(AppPaths.serverDir, name)
+        if (File(dir, "level.dat").exists()) throw IOException("Ya existe un mundo llamado $name")
+        val packs = if (copyPacks) datapacksDir.listFiles()?.toList().orEmpty() else emptyList()
+        File(dir, "datapacks").mkdirs()
+        packs.forEach { it.copyRecursively(File(dir, "datapacks/${it.name}"), overwrite = true) }
+        PropertiesFile().apply {
+            this["level-name"] = name
+            this["level-seed"] = seed.trim()
+            save()
+        }
+        refresh()
+        return "Mundo "$name" listo: se crea al encender el servidor" + (if (packs.isNotEmpty()) " con ${packs.size} datapack(s)." else ".") +
+            " Tu mundo anterior sigue guardado."
+    }
+
     fun delete(p: InstalledPack) {
         p.file.deleteRecursively(); refresh()
     }

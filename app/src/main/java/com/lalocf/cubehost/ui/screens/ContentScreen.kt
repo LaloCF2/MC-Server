@@ -234,6 +234,8 @@ private fun TerrainsTab() {
         }
     }
 
+    WorldsCard()
+
     if (installed.isNotEmpty()) GlassCard {
         CardTitle(Icons.Rounded.Inventory2, "En el mundo \"${Content.levelName}\"", MaterialTheme.colorScheme.primary)
         installed.forEach { p ->
@@ -279,5 +281,53 @@ private fun TexturesTab(onOpenUrl: (String, String) -> Unit) {
             }
         }
         Text("Reinicia el servidor después de agregar o quitar paquetes.", style = MaterialTheme.typography.labelSmall, color = Palette.TextDim)
+    }
+}
+
+@Composable
+private fun WorldsCard() {
+    var worlds by remember { mutableStateOf(Content.worlds()) }
+    var current by remember { mutableStateOf(Content.levelName) }
+    var creating by remember { mutableStateOf(false) }
+    GlassCard {
+        CardTitle(Icons.Rounded.Public, "Tus mundos", Palette.Bedrock)
+        Text("Puedes tener varios mundos y cambiar entre ellos (con el servidor apagado).", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+        Spacer(Modifier.height(6.dp))
+        (worlds + current).distinct().forEach { w ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(w, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = if (w == current) FontWeight.Bold else FontWeight.Normal)
+                if (w == current) Pill("En uso", color = Palette.Ok)
+                else TextButton({
+                    runCatching { Content.switchTo(w); current = w; UiBus.toast("Ahora se usa \"$w\"") }.onFailure { UiBus.toast(it.message ?: "Error") }
+                }) { Text("Usar") }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        SoftButton("Mundo nuevo (con estos terrenos)", Icons.Rounded.AddCircle, { creating = true }, tint = Palette.Ok)
+    }
+    if (creating) {
+        var name by remember { mutableStateOf("mundo_nuevo") }
+        var seed by remember { mutableStateOf("") }
+        var packs by remember { mutableStateOf(true) }
+        AlertDialog(
+            onDismissRequest = { creating = false },
+            containerColor = Palette.CardHi,
+            title = { Text("Mundo nuevo") },
+            text = {
+                Column {
+                    OutlinedTextField(name, { name = it.take(32) }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(seed, { seed = it.take(40) }, label = { Text("Semilla (vacío = al azar)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    SettingSwitch("Con los terrenos y datapacks", "Los del mundo actual", packs, { packs = it })
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    runCatching { UiBus.toast(Content.createWorld(name, seed, packs)) }.onFailure { UiBus.toast(it.message ?: "Error") }
+                    worlds = Content.worlds(); current = Content.levelName; creating = false
+                }) { Text("Crear") }
+            },
+            dismissButton = { TextButton({ creating = false }) { Text("Cancelar") } },
+        )
     }
 }
