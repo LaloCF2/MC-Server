@@ -38,7 +38,7 @@ mkdir -p bedrock && unzip -q bedrock.zip -d bedrock
 BROOT="$(dirname "$(find bedrock -name level.dat | head -1)")"
 
 # El formato de Java igual o más viejo que el servidor
-FMT=$(java -jar chunker.jar -i bedrock -o x -f '?' 2>&1 | grep -oE '\bJAVA_[0-9_]+\b' | sort -u | python3 -c "
+FMT=$( (java -jar chunker.jar -i bedrock -o x -f '?' 2>&1 || true) | grep -oE '\bJAVA_[0-9_]+\b' | sort -u | python3 -c "
 import sys
 mc=[int(x) for x in '$MC'.split('.')]
 best=None
