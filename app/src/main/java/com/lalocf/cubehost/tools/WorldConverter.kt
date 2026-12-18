@@ -212,6 +212,13 @@ object WorldConverter {
             if (code != 0 || !output.exists() || output.listFiles().isNullOrEmpty()) {
                 throw IOException("Chunker terminó con error (código $code). Revisa el registro de abajo.")
             }
+            if (!hasTerrain(output)) {
+                throw IOException("La conversión terminó pero no salió terreno. Revisa que el archivo sea el mundo correcto.")
+            }
+            File(output, META).writeText(
+                org.json.JSONObject().put("format", format).put("version", number(format)).put("from", from.name)
+                    .put("source", (source as? Source.Imported)?.name ?: (source as? Source.ServerWorld)?.level).toString(),
+            )
             work.deleteRecursively()
             stage("¡Listo!", 1f)
             state.value = state.value.copy(running = false, result = output)
@@ -237,7 +244,7 @@ object WorldConverter {
 
     private fun zipContents(dir: File, out: File) {
         java.util.zip.ZipOutputStream(out.outputStream().buffered(1 shl 16)).use { zos ->
-            dir.walkTopDown().filter { it.isFile }.forEach { f ->
+            dir.walkTopDown().filter { it.isFile && it.name != META }.forEach { f ->
                 val rel = f.relativeTo(dir).path.replace(File.separatorChar, '/')
                 zos.putNextEntry(java.util.zip.ZipEntry(rel))
                 f.inputStream().use { it.copyTo(zos, 64 * 1024) }
@@ -253,12 +260,21 @@ object WorldConverter {
     suspend fun installAsServerWorld(world: File, level: String) = withContext(Dispatchers.IO) {
         if (ServerManager.isActive) throw IOException("Detén el servidor primero")
         if (detect(world) != Edition.JAVA) throw IOException("Solo un mundo de Java se puede usar en el servidor")
+        val worldVer = version(world)
+        val mcNow = serverMc()
+        if (worldVer != null && mcNow.isNotBlank() && VersionCmp.compare(worldVer, mcNow.substringBefore('-')) > 0) {
+            throw IOException(
+                "Este mundo es de Java $worldVer y tu servidor es $mcNow. Paper borraría los terrenos más nuevos y " +
+                    "crearía unos nuevos. Conviértelo otra vez eligiendo \"Igual que tu servidor\".",
+            )
+        }
         val existing = Backups.worlds().map { it.name }
         if (existing.isNotEmpty()) Backups.create(existing, "antes de convertir")
         listOf(level, "${level}_nether", "${level}_the_end").forEach { File(AppPaths.serverDir, it).deleteRecursively() }
         val main = File(AppPaths.serverDir, level)
         world.copyRecursively(main, overwrite = true)
         File(main, "session.lock").delete()
+        File(main, META).delete()
         // Paper 1.x (antes de 26.1) guarda el Nether y el End en carpetas aparte
         val mc = com.lalocf.cubehost.updates.InstalledState.paper.value?.mcVersion ?: Settings.current.mcVersion
         val legacyPaper = mc.startsWith("1.")
@@ -276,12 +292,58 @@ object WorldConverter {
         }
     }
 
-    /** El formato de Java que coincide con la versión del servidor (si Chunker lo conoce). */
+    fun serverMc(): String = com.lalocf.cubehost.updates.InstalledState.paper.value?.mcVersion ?: Settings.current.mcVersion
+
+    /**
+     * El formato de Java para el servidor: el mismo de su versión o, si Chunker no lo tiene, el más nuevo que NO pase
+     * de ella. Un mundo más nuevo que el servidor no se puede abrir: Paper regeneraría todos los chunks.
+     */
     fun serverFormat(formats: List<String>): String? {
-        val mc = com.lalocf.cubehost.updates.InstalledState.paper.value?.mcVersion ?: Settings.current.mcVersion
+        val mc = serverMc().substringBefore('-')
         if (mc.isBlank()) return null
-        val want = "JAVA_" + mc.substringBefore('-').replace('.', '_')
-        return formats.firstOrNull { it == want } ?: formats.firstOrNull { it == want.removeSuffix("_0") }
+        return formats.filter { it.startsWith("JAVA_") && VersionCmp.compare(number(it), mc) <= 0 }
+            .maxWithOrNull(compareBy(VersionCmp) { number(it) })
+    }
+
+    /** ¿Este formato de Java es más nuevo que el servidor? */
+    fun newerThanServer(format: String): Boolean {
+        val mc = serverMc().substringBefore('-')
+        return format.startsWith("JAVA_") && mc.isNotBlank() && VersionCmp.compare(number(format), mc) > 0
+    }
+
+    private const val META = ".cubehost.json"
+
+    /** Versión de un mundo convertido (de sus datos o del nombre de la carpeta). */
+    fun version(world: File): String? {
+        val meta = File(world, META)
+        if (meta.exists()) runCatching { return org.json.JSONObject(meta.readText()).optString("version").ifEmpty { null } }
+        Regex("""_(?:Java|Bedrock)_([0-9.]+)_""").find(world.name)?.let { return it.groupValues[1] }
+        val lvl = Nbt.read(File(world, "level.dat")) ?: return null
+        @Suppress("UNCHECKED_CAST")
+        val data = lvl["Data"] as? Map<String, Any?> ?: return null
+        @Suppress("UNCHECKED_CAST")
+        return (data["Version"] as? Map<String, Any?>)?.get("Name") as? String
+    }
+
+    /** ¿Tiene terreno? (archivos de región o base de datos de Bedrock con contenido). */
+    fun hasTerrain(world: File): Boolean {
+        val dirs = listOf("dimensions/minecraft/overworld/region", "region", "db").map { File(world, it) }
+        return dirs.any { d -> (d.listFiles()?.sumOf { it.length() } ?: 0L) > 16_384L }
+    }
+
+    data class Spot(val x: Int, val y: Int, val z: Int, val dimension: String)
+
+    /** Dónde estaba el jugador en el mundo original (Chunker guarda al jugador local de Bedrock). */
+    @Suppress("UNCHECKED_CAST")
+    fun lastSpot(world: File): Spot? {
+        val files = (File(world, "players/data").listFiles() ?: emptyArray()) + (File(world, "playerdata").listFiles() ?: emptyArray())
+        val tag: Map<String, Any?>? = files.filter { it.name.endsWith(".dat") }.firstNotNullOfOrNull { Nbt.read(it) }
+            ?: (Nbt.read(File(world, "level.dat"))?.get("Data") as? Map<String, Any?>)?.get("Player") as? Map<String, Any?>
+        val pos = tag?.get("Pos") as? List<*> ?: return null
+        val nums = pos.mapNotNull { (it as? Number)?.toDouble() }
+        if (nums.size < 3) return null
+        val dim = (tag["Dimension"] as? String) ?: "minecraft:overworld"
+        return Spot(nums[0].toInt(), nums[1].toInt(), nums[2].toInt(), dim)
     }
 
     fun results(): List<File> = outDir.listFiles()?.filter { it.isDirectory }?.sortedByDescending { it.lastModified() } ?: emptyList()

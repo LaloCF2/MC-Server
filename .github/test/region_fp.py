@@ -39,7 +39,15 @@ def read_chunks(path):
 
 def _blocks(bs):
     """Los 4096 bloques de una sección, ya decodificados (no depende de cómo se empaquetan)."""
-    pal = [str(p) if isinstance(p, str) else str(p.get("Name")) for p in bs.get("palette", [])]
+    def name(p):
+        if isinstance(p, str):  # 26.3+: estado por defecto en forma corta
+            return p
+        n = str(p.get("Name", p.get("id")))
+        props = p.get("Properties", p.get("properties"))
+        if props:
+            n += "[" + ",".join(f"{k}={v}" for k, v in sorted(props.items())) + "]"
+        return n
+    pal = [name(p) for p in bs.get("palette", [])]
     data = bs.get("data")
     if not pal:
         return None
@@ -67,7 +75,7 @@ def fingerprint(tag):
         if bs is None:
             continue
         blocks = _blocks(bs)
-        if blocks is None or all(b == "minecraft:air" for b in blocks):
+        if blocks is None or all(b in ("minecraft:air", "air") for b in blocks):
             continue
         h.update(str(int(s.get("Y", 0))).encode())
         h.update("|".join(blocks).encode())
@@ -81,7 +89,13 @@ def scan(folder):
             continue
         for c in read_chunks(os.path.join(folder, name)):
             x, z = int(c.get("xPos", 0)), int(c.get("zPos", 0))
-            out[f"{x},{z}"] = {"fp": fingerprint(c), "status": str(c.get("status", c.get("Status", ""))), "dv": int(c.get("DataVersion", 0))}
+            solid = 0
+            for sec in c.get("sections", []):
+                bs = sec.get("block_states")
+                bl = _blocks(bs) if bs is not None else None
+                if bl:
+                    solid += sum(1 for b in bl if not b.endswith("air"))
+            out[f"{x},{z}"] = {"solid": solid, "fp": fingerprint(c), "status": str(c.get("status", c.get("Status", ""))), "dv": int(c.get("DataVersion", 0))}
     return out
 
 
@@ -134,6 +148,9 @@ def main():
         print(f"Chunks convertidos: {len(a)} | iguales después del servidor: {same} | cambiados: {len(changed)} | ya no están: {len(missing)}")
         dv_a = sorted({v['dv'] for v in a.values()})
         dv_b = sorted({v['dv'] for v in b.values()})
+        sa = sum(v.get("solid", 0) for v in a.values())
+        sb = sum(b[k].get("solid", 0) for k in a if k in b)
+        print(f"Bloques sólidos en esos chunks: antes {sa} | después {sb}")
         print(f"DataVersion convertidos: {dv_a} | después: {dv_b}")
         if changed:
             print("Ejemplos cambiados:", changed[:10])

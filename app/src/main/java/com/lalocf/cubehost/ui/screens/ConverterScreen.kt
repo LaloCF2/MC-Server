@@ -116,7 +116,7 @@ fun ConverterScreen(onBack: () -> Unit) {
     }
 
     fun convert() {
-        val fmt = format ?: formats.firstOrNull()
+        val fmt = format ?: (if (target == Edition.JAVA) WorldConverter.serverFormat(formats) else null) ?: formats.firstOrNull()
         if (fmt == null) {
             UiBus.toast("Aún no se cargan las versiones"); return
         }
@@ -208,14 +208,22 @@ fun ConverterScreen(onBack: () -> Unit) {
                     else -> {
                         val latest = formats.first()
                         val serverFmt = if (target == Edition.JAVA) WorldConverter.serverFormat(formats) else null
-                        val options = listOf("Más reciente (${WorldConverter.label(latest)})") + formats.map { WorldConverter.label(it) }
-                        ChoiceField("Versión", if (format == null) options.first() else WorldConverter.label(format!!), options) { picked ->
-                            format = if (picked == options.first()) null else formats.firstOrNull { WorldConverter.label(it) == picked }
+                        val first = if (serverFmt != null) "Igual que tu servidor (${WorldConverter.label(serverFmt)})" else "Más reciente (${WorldConverter.label(latest)})"
+                        fun optLabel(f: String) = WorldConverter.label(f) + if (WorldConverter.newerThanServer(f)) " · más nueva que tu servidor" else ""
+                        val options = listOf(first) + formats.map { optLabel(it) }
+                        ChoiceField("Versión", if (format == null || format == serverFmt) options.first() else optLabel(format!!), options) { picked ->
+                            format = if (picked == options.first()) serverFmt else formats.firstOrNull { optLabel(it) == picked }
                         }
+                        val chosen = format ?: serverFmt ?: latest
+                        val tooNew = target == Edition.JAVA && WorldConverter.newerThanServer(chosen)
                         Text(
-                            if (serverFmt != null) "Se eligió ${WorldConverter.label(serverFmt)}, la misma versión de tu servidor, para poder usarlo en él."
-                            else "Recomendado: la más reciente. Elige una más vieja solo si tu juego no está actualizado.",
-                            style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 6.dp),
+                            when {
+                                tooNew -> "⚠️ Tu servidor es ${WorldConverter.serverMc()}. Un mundo de ${WorldConverter.label(chosen)} NO se podrá usar en él: Paper borraría el terreno y crearía uno nuevo. Úsala solo para llevar el mundo a otra PC."
+                                serverFmt != null -> "Se eligió ${WorldConverter.label(serverFmt)}, igual a tu servidor, para poder jugarlo en él con todo lo que construiste."
+                                else -> "Recomendado: la más reciente. Elige una más vieja solo si tu juego no está actualizado."
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = if (tooNew) Palette.Warn else Palette.TextDim,
+                            modifier = Modifier.padding(top = 6.dp),
                         )
                     }
                 }
@@ -263,7 +271,34 @@ fun ConverterScreen(onBack: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(f.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("${ed?.label ?: "?"} · ${Fmt.bytes(size)}", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+                            val ver = remember(f) { WorldConverter.version(f) }
+                            Text("${ed?.label ?: "?"}${ver?.let { " $it" } ?: ""} · ${Fmt.bytes(size)}", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+                        }
+                    }
+                    val spot = remember(f) { if (ed == Edition.JAVA) WorldConverter.lastSpot(f) else null }
+                    if (ed == Edition.JAVA && WorldConverter.version(f)?.let { v -> WorldConverter.newerThanServer("JAVA_" + v.replace('.', '_')) } == true) {
+                        Text(
+                            "⚠️ Es más nuevo que tu servidor (${WorldConverter.serverMc()}): conviértelo otra vez con \"Igual que tu servidor\" para usarlo.",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Warn, modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    if (spot != null) {
+                        val dimName = when {
+                            spot.dimension.endsWith("nether") -> "el Nether"
+                            spot.dimension.endsWith("end") -> "el End"
+                            else -> "el mundo normal"
+                        }
+                        Text(
+                            "📍 Donde estabas: ${spot.x}, ${spot.y}, ${spot.z} en $dimName. Al entrar por primera vez apareces en el spawn; usa estos botones para ir a tus construcciones.",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 8.dp),
+                        )
+                        ActionGroup("") {
+                            SoftButton("Llevar a todos ahí", Icons.Rounded.NearMe, {
+                                CmdRunner.run("execute in ${spot.dimension} run tp @a ${spot.x} ${spot.y} ${spot.z}")
+                            })
+                            if (spot.dimension.endsWith("overworld")) SoftButton("Poner el spawn ahí", Icons.Rounded.Home, {
+                                CmdRunner.run(listOf("setworldspawn ${spot.x} ${spot.y} ${spot.z}", "spawnpoint @a ${spot.x} ${spot.y} ${spot.z}"))
+                            })
                         }
                     }
                     ActionGroup("") {
@@ -294,7 +329,8 @@ fun ConverterScreen(onBack: () -> Unit) {
             onConfirm = {
                 AppScope.launch {
                     try {
-                        WorldConverter.installAsServerWorld(f, level); UiBus.toast("Listo: enciende el servidor para jugarlo")
+                        WorldConverter.installAsServerWorld(f, level)
+                        UiBus.toast("Listo. Al encender, Paper acomoda el mundo y espera unos 30 s antes de abrir: es normal.")
                     } catch (e: Exception) {
                         UiBus.toast(e.message ?: "Error")
                     }
