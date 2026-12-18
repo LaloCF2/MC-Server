@@ -93,7 +93,7 @@ object WorldConverter {
         val ram = minOf(Settings.current.ramMb, 3072)
         val full = listOf(
             "-Xmx${ram}M", "-Djava.awt.headless=true", "-Djava.io.tmpdir=${AppPaths.tmpDir.path}",
-            "-Dfile.encoding=UTF-8", "-jar", jar.path,
+            "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-jar", jar.path,
         ) + args
         val pb = ProcessBuilder(JavaRuntime.command(home, rt.launchMode, full)).redirectErrorStream(true).directory(dir)
         pb.environment().putAll(JavaRuntime.environment(home))
@@ -107,15 +107,24 @@ object WorldConverter {
             val p = javaCmd(listOf("-i", dir.path, "-o", File(dir, "x").path, "-f", "?")).start()
             val out = p.inputStream.bufferedReader().readText()
             p.waitFor(90, TimeUnit.SECONDS)
-            Regex("""\b(JAVA|BEDROCK)_[0-9_]+\b""").findAll(out).map { it.value }.distinct().toList()
+            Regex("""\b(JAVA|BEDROCK)_R?[0-9][0-9_]*\b""").findAll(out).map { it.value }.distinct().toList()
                 .also { if (it.isNotEmpty()) cachedFormats = it }
         }
         all.filter { it.startsWith(edition.name + "_") }
-            .sortedWith(compareByDescending<String, String>(VersionCmp) { it.substringAfter('_').replace('_', '.') })
+            .sortedWith(compareByDescending<String, String>(VersionCmp) { number(it) })
     }
 
-    fun label(format: String): String = format.substringBefore('_').let { if (it == "JAVA") "Java" else "Bedrock" } + " " +
-        format.substringAfter('_').replace('_', '.')
+    /** JAVA_1_21_11 → 1.21.11 · JAVA_26_4 → 26.4 · BEDROCK_R21_130 → 1.21.130 · BEDROCK_R26_70 → 26.70 */
+    private fun number(format: String): String {
+        val rest = format.substringAfter('_')
+        if (!rest.startsWith("R")) return rest.replace('_', '.')
+        val parts = rest.removePrefix("R").split('_')
+        val major = parts.first().toIntOrNull() ?: 0
+        val minor = parts.getOrNull(1) ?: "0"
+        return if (major >= 26) "$major.$minor" else "1.$major.$minor"
+    }
+
+    fun label(format: String): String = format.substringBefore('_').let { if (it == "JAVA") "Java" else "Bedrock" } + " " + number(format)
 
     /** Detecta si una carpeta es un mundo Java (region/) o Bedrock (db/). */
     fun detect(world: File): Edition? = when {
@@ -128,7 +137,10 @@ object WorldConverter {
     private fun findWorldRoot(base: File): File? =
         base.walkTopDown().maxDepth(4).firstOrNull { it.isDirectory && File(it, "level.dat").exists() }
 
-    /** Copia el mundo del servidor (Paper separa Nether y End) a una carpeta normal de Java. */
+    /**
+     * Copia el mundo del servidor a una carpeta normal de Java.
+     * Paper 26.1+ guarda todo en una carpeta (dimensions/…); Paper 1.x separa el Nether y el End.
+     */
     private suspend fun copyServerWorld(level: String, dest: File) {
         val running = ServerManager.state.value == ServerState.RUNNING
         if (running) {
@@ -139,8 +151,10 @@ object WorldConverter {
             val main = File(AppPaths.serverDir, level)
             if (!main.exists()) throw IOException("No existe el mundo $level")
             main.copyRecursively(dest, overwrite = true)
-            File(AppPaths.serverDir, "${level}_nether/DIM-1").takeIf { it.exists() }?.copyRecursively(File(dest, "DIM-1"), true)
-            File(AppPaths.serverDir, "${level}_the_end/DIM1").takeIf { it.exists() }?.copyRecursively(File(dest, "DIM1"), true)
+            if (!File(main, "dimensions").isDirectory) {
+                File(AppPaths.serverDir, "${level}_nether/DIM-1").takeIf { it.exists() }?.copyRecursively(File(dest, "DIM-1"), true)
+                File(AppPaths.serverDir, "${level}_the_end/DIM1").takeIf { it.exists() }?.copyRecursively(File(dest, "DIM1"), true)
+            }
             File(dest, "session.lock").delete()
         } finally {
             if (running) ServerManager.send("save-on", echo = false)
@@ -186,11 +200,11 @@ object WorldConverter {
             if (!convertMaps) args += listOf("-c", """{"mapConversion":false}""")
             stage("Convirtiendo a ${label(format)}…", 0f)
             val p = javaCmd(args).start()
-            val pct = Regex("""^(\d+(?:\.\d+)?)%$""")
+            val pct = Regex("""^(\d+(?:[.,]\d+)?)%$""")
             p.inputStream.bufferedReader().forEachLine { line ->
                 val t = line.trim()
                 val m = pct.find(t)
-                if (m != null) stage("Convirtiendo a ${label(format)}…", (m.groupValues[1].toFloat() / 100f).coerceIn(0f, 1f))
+                if (m != null) stage("Convirtiendo a ${label(format)}…", (m.groupValues[1].replace(',', '.').toFloat() / 100f).coerceIn(0f, 1f))
                 else if (t.isNotEmpty()) log(t)
                 if (t.startsWith("Compacting")) stage("Compactando el mundo (puede tardar)…", -1f)
             }
@@ -244,17 +258,30 @@ object WorldConverter {
         listOf(level, "${level}_nether", "${level}_the_end").forEach { File(AppPaths.serverDir, it).deleteRecursively() }
         val main = File(AppPaths.serverDir, level)
         world.copyRecursively(main, overwrite = true)
-        File(main, "DIM-1").takeIf { it.exists() }?.let { nether ->
-            val d = File(AppPaths.serverDir, "${level}_nether").apply { mkdirs() }
-            nether.copyRecursively(File(d, "DIM-1"), true); nether.deleteRecursively()
-            File(main, "level.dat").copyTo(File(d, "level.dat"), true)
-        }
-        File(main, "DIM1").takeIf { it.exists() }?.let { end ->
-            val d = File(AppPaths.serverDir, "${level}_the_end").apply { mkdirs() }
-            end.copyRecursively(File(d, "DIM1"), true); end.deleteRecursively()
-            File(main, "level.dat").copyTo(File(d, "level.dat"), true)
-        }
         File(main, "session.lock").delete()
+        // Paper 1.x (antes de 26.1) guarda el Nether y el End en carpetas aparte
+        val mc = com.lalocf.cubehost.updates.InstalledState.paper.value?.mcVersion ?: Settings.current.mcVersion
+        val legacyPaper = mc.startsWith("1.")
+        if (legacyPaper && !File(main, "dimensions").isDirectory) {
+            File(main, "DIM-1").takeIf { it.exists() }?.let { nether ->
+                val d = File(AppPaths.serverDir, "${level}_nether").apply { mkdirs() }
+                nether.copyRecursively(File(d, "DIM-1"), true); nether.deleteRecursively()
+                File(main, "level.dat").copyTo(File(d, "level.dat"), true)
+            }
+            File(main, "DIM1").takeIf { it.exists() }?.let { end ->
+                val d = File(AppPaths.serverDir, "${level}_the_end").apply { mkdirs() }
+                end.copyRecursively(File(d, "DIM1"), true); end.deleteRecursively()
+                File(main, "level.dat").copyTo(File(d, "level.dat"), true)
+            }
+        }
+    }
+
+    /** El formato de Java que coincide con la versión del servidor (si Chunker lo conoce). */
+    fun serverFormat(formats: List<String>): String? {
+        val mc = com.lalocf.cubehost.updates.InstalledState.paper.value?.mcVersion ?: Settings.current.mcVersion
+        if (mc.isBlank()) return null
+        val want = "JAVA_" + mc.substringBefore('-').replace('.', '_')
+        return formats.firstOrNull { it == want } ?: formats.firstOrNull { it == want.removeSuffix("_0") }
     }
 
     fun results(): List<File> = outDir.listFiles()?.filter { it.isDirectory }?.sortedByDescending { it.lastModified() } ?: emptyList()

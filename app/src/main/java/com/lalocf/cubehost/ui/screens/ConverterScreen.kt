@@ -74,7 +74,7 @@ fun ConverterScreen(onBack: () -> Unit) {
         } catch (e: Exception) {
             emptyList()
         }
-        format = null
+        format = if (target == Edition.JAVA) WorldConverter.serverFormat(formats) else null
         loadingFormats = false
     }
     LaunchedEffect(st.running) { if (!st.running) results = WorldConverter.results() }
@@ -207,12 +207,14 @@ fun ConverterScreen(onBack: () -> Unit) {
                     formats.isEmpty() -> Text("No se pudieron leer las versiones. Revisa que Java funcione.", color = Palette.Warn, style = MaterialTheme.typography.bodySmall)
                     else -> {
                         val latest = formats.first()
+                        val serverFmt = if (target == Edition.JAVA) WorldConverter.serverFormat(formats) else null
                         val options = listOf("Más reciente (${WorldConverter.label(latest)})") + formats.map { WorldConverter.label(it) }
                         ChoiceField("Versión", if (format == null) options.first() else WorldConverter.label(format!!), options) { picked ->
                             format = if (picked == options.first()) null else formats.firstOrNull { WorldConverter.label(it) == picked }
                         }
                         Text(
-                            "Recomendado: la más reciente. Elige una más vieja solo si tu juego no está actualizado.",
+                            if (serverFmt != null) "Se eligió ${WorldConverter.label(serverFmt)}, la misma versión de tu servidor, para poder usarlo en él."
+                            else "Recomendado: la más reciente. Elige una más vieja solo si tu juego no está actualizado.",
                             style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 6.dp),
                         )
                     }
