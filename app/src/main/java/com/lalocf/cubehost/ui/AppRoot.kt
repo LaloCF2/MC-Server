@@ -115,6 +115,8 @@ sealed interface Route {
     data object Converter : Route
     data class Forge(val tab: Int = 0) : Route
     data object Pvp : Route
+    data class Content(val tab: Int = 0) : Route
+    data class Browser(val url: String, val title: String) : Route
 }
 
 /** Qué hacer cuando el usuario toca el botón de un aviso. */
@@ -281,6 +283,10 @@ private fun MainScaffold() {
                     Route.WorldControl -> com.lalocf.cubehost.ui.screens.WorldControlScreen(nav, onBack = { nav.pop() })
                     Route.Converter -> com.lalocf.cubehost.ui.screens.ConverterScreen(onBack = { nav.pop() })
                     is Route.Forge -> com.lalocf.cubehost.ui.screens.ForgeScreen(onBack = { nav.pop() }, initialTab = r.tab)
+                    is Route.Content -> com.lalocf.cubehost.ui.screens.ContentScreen(
+                        onBack = { nav.pop() }, onOpenUrl = { u, t -> nav.push(Route.Browser(u, t)) }, initialTab = r.tab,
+                    )
+                    is Route.Browser -> com.lalocf.cubehost.ui.screens.BrowserScreen(r.url, r.title, onBack = { nav.pop() })
                     Route.Pvp -> com.lalocf.cubehost.ui.screens.PvpScreen(onBack = { nav.pop() }, onForge = { nav.push(Route.Forge(0)) })
                 }
             }

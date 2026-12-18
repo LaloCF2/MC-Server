@@ -26,9 +26,92 @@ object Skins {
         else -> "Lo saca un momento para que al volver a entrar su skin se cargue de nuevo"
     }
 
+    // ---------------- Extensión CubeHost Skins (skins con accesorios) ----------------
+
+    private val geyserDir get() = File(AppPaths.pluginsDir, "Geyser-Spigot")
+    private val extJar get() = File(geyserDir, "extensions/cubehost-skins.jar")
+    private val extData get() = File(geyserDir, "extensions/cubehostskins")
+    val relayInstalled get() = extJar.exists()
+    val relayMode get() = com.lalocf.cubehost.core.Settings.current.skinRelay
+
+    /** Pone (o quita) la extensión según el ajuste, antes de encender el servidor. */
+    fun syncExtension(): String? {
+        if (!com.lalocf.cubehost.server.GeyserConfig.geyserInstalled) return null
+        val mode = relayMode
+        if (mode == "off") {
+            if (extJar.exists()) extJar.delete()
+            return null
+        }
+        val asset = runCatching { com.lalocf.cubehost.App.ctx.assets.open("cubehost-skins.jar").use { it.readBytes() } }.getOrNull() ?: return null
+        var msg: String? = null
+        if (!extJar.exists() || !extJar.readBytes().contentEquals(asset)) {
+            extJar.parentFile?.mkdirs()
+            extJar.writeBytes(asset)
+            msg = "Skins con accesorios: extensión CubeHost Skins instalada en Geyser"
+        }
+        writeMode(mode)
+        return msg
+    }
+
+    private fun writeMode(mode: String) {
+        extData.mkdirs()
+        File(extData, "config.properties").writeText(
+            "# Lo maneja la app CubeHost (Jugadores → Arreglar skins)\n# all = todas las skins de Bedrock tal cual, persona = solo las del Creador, off = apagado\nmode=$mode\n",
+        )
+    }
+
+    /** Cambia el modo. Si el servidor está encendido se aplica al momento (salvo al prender desde apagado). */
+    fun setRelayMode(mode: String): String {
+        val before = relayMode
+        com.lalocf.cubehost.core.Settings.update { it.copy(skinRelay = mode) }
+        if (relayInstalled) writeMode(mode)
+        return when {
+            mode == "off" -> "Apagado. Reinicia el servidor para quitar la extensión."
+            before == "off" || !relayInstalled -> "Listo. Reinicia el servidor para activarlo."
+            else -> "Listo, ya se aplicó."
+        }
+    }
+
+    /** Pide a la extensión que vuelva a mandar todas las skins de Bedrock. */
+    fun resendAll(): Boolean {
+        if (!relayInstalled || relayMode == "off") return false
+        extData.mkdirs()
+        return runCatching { File(extData, "refresh").createNewFile(); true }.getOrDefault(false)
+    }
+
+    data class SkinInfo(
+        val name: String, val xuid: String, val persona: Boolean, val pieces: Int, val width: Int, val height: Int,
+        val arm: String, val cape: Boolean, val animated: Boolean, val time: Long, val png: File?,
+    )
+
+    /** Las skins que mandó cada jugador de Bedrock (las guarda la extensión al entrar). */
+    fun gallery(): List<SkinInfo> = (File(extData, "skins").listFiles { f -> f.name.endsWith(".json") } ?: emptyArray())
+        .mapNotNull { f ->
+            runCatching {
+                val o = org.json.JSONObject(f.readText())
+                val png = File(f.parentFile, f.name.removeSuffix(".json") + ".png").takeIf { it.exists() }
+                SkinInfo(
+                    o.optString("name"), o.optString("xuid"), o.optBoolean("persona"), o.optInt("pieces"), o.optInt("width"), o.optInt("height"),
+                    o.optString("arm", "wide"), o.optBoolean("cape"), o.optBoolean("animated"), o.optLong("time"), png,
+                )
+            }.getOrNull()
+        }.sortedByDescending { it.time }
+
+    fun skinOf(name: String): SkinInfo? = gallery().firstOrNull { it.name.equals(name.removePrefix("."), true) || it.name.equals(name, true) }
+
+    /** La skin que tiene en Java (la que ven los de Java y la que usan los plugins), desde la API de GeyserMC. */
+    suspend fun javaTextureUrl(xuid: String): String? = runCatching {
+        if (xuid.isBlank()) return null
+        val o = com.lalocf.cubehost.core.Http.json("https://api.geysermc.org/v2/skin/$xuid")
+        val id = o.optString("texture_id")
+        if (id.isBlank()) null else "https://textures.minecraft.net/texture/$id"
+    }.getOrNull()
+
     /** Devuelve el mensaje para el usuario. */
-    fun refresh(p: OnlinePlayer): String {
+    fun refresh(p: OnlinePlayer, quiet: Boolean = false): String {
         val n = p.name
+        val relayed = p.bedrock && resendAll()
+        if (quiet && relayed && !bedrockFixInstalled) return ""
         return when {
             p.bedrock && bedrockFixInstalled -> {
                 ServerManager.send("execute as $n run bedrockskin")
@@ -39,6 +122,8 @@ object Skins {
                 ServerManager.send(if (p.bedrock) "sr applyskin $n" else "skin update $n")
                 "Recargando la skin de $n…"
             }
+            relayed -> "Reenviando la skin original de $n a todos…"
+            quiet -> ""
             else -> {
                 ServerManager.send("kick $n Recargando tu skin: vuelve a entrar")
                 "$n salió para recargar su skin. Que vuelva a entrar."
@@ -50,8 +135,8 @@ object Skins {
     fun refreshAll(): String {
         val list = ServerManager.players.value
         if (list.isEmpty()) return "No hay jugadores conectados"
-        if (!bedrockFixInstalled && !skinsRestorerInstalled) return "Instala el arreglo de skins para recargar a todos sin sacarlos"
-        list.forEach { refresh(it) }
+        if (!bedrockFixInstalled && !skinsRestorerInstalled && !relayInstalled) return "Instala el arreglo de skins para recargar a todos sin sacarlos"
+        list.forEach { refresh(it, quiet = true) }
         return "Recargando la skin de ${list.size} jugador(es)…"
     }
 
@@ -104,6 +189,7 @@ object Skins {
         return listOf(
             Check("Geyser", geyser, "Sin Geyser no entran los de Bedrock"),
             Check("Floodgate", floodgate, "Floodgate es el que manda las skins de Bedrock"),
+            Check("Skins con accesorios (CubeHost Skins)", relayInstalled && relayMode != "off", "Los de Bedrock se ven con su skin tal cual, con ropa y accesorios"),
             Check("Arreglo de skins (Bedrock Skin Restorer)", bedrockFixInstalled, "Vuelve a pedir la skin si Floodgate falla"),
             Check("SkinsRestorer (opcional)", skinsRestorerInstalled, "Para poner la skin de una cuenta de Java o de una imagen"),
         )
@@ -124,7 +210,8 @@ object Skins {
         }
         if (!bedrockFixInstalled) get("bedrockskins")
         if (withSkinsRestorer && !skinsRestorerInstalled) get("skinsrestorer")
-        com.lalocf.cubehost.core.Settings.update { it.copy(skinFixOnJoin = true) }
+        com.lalocf.cubehost.core.Settings.update { it.copy(skinFixOnJoin = true, skinRelay = if (relayMode == "off") "all" else relayMode) }
+        syncExtension()
         patchConfigs()
         return when {
             failed.isNotEmpty() -> "No se pudo instalar: ${failed.joinToString()}"

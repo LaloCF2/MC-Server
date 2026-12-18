@@ -71,6 +71,8 @@ data class AppSettings(
     val nxsCountry: String = "",
     val nxsToken: String = "",
     val skinFixOnJoin: Boolean = true,
+    /** all = reenviar todas las skins de Bedrock tal cual (con accesorios), persona = solo las del Creador, off = como Geyser. */
+    val skinRelay: String = "all",
     val converterMaps: Boolean = true,
 )
 
@@ -119,6 +121,7 @@ object Settings {
             nxsCountry = sp.getString("nxsCountry", "") ?: "",
             nxsToken = sp.getString("nxsToken", "") ?: "",
             skinFixOnJoin = sp.getBoolean("skinFixOnJoin", d.skinFixOnJoin),
+            skinRelay = sp.getString("skinRelay", d.skinRelay) ?: d.skinRelay,
             converterMaps = sp.getBoolean("converterMaps", d.converterMaps),
         )
     }
@@ -162,6 +165,7 @@ object Settings {
             .putString("nxsCountry", n.nxsCountry)
             .putString("nxsToken", n.nxsToken)
             .putBoolean("skinFixOnJoin", n.skinFixOnJoin)
+            .putString("skinRelay", n.skinRelay)
             .putBoolean("converterMaps", n.converterMaps)
             .putBoolean("protonPf", n.protonPf)
             .apply()

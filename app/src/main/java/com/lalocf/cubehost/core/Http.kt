@@ -50,10 +50,11 @@ object Http {
         hashAlgo: String? = null,
         expectedHash: String? = null,
         onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
+        headers: Map<String, String> = emptyMap(),
     ): File = withContext(Dispatchers.IO) {
         val track = Downloads.begin(dest.name.removeSuffix(".part"))
         try {
-            downloadInner(url, dest, hashAlgo, expectedHash) { d, t -> Downloads.progress(track, d, t); onProgress(d, t) }
+            downloadInner(url, dest, hashAlgo, expectedHash, headers) { d, t -> Downloads.progress(track, d, t); onProgress(d, t) }
         } finally {
             Downloads.end(track)
         }
@@ -64,11 +65,13 @@ object Http {
         dest: File,
         hashAlgo: String?,
         expectedHash: String?,
+        headers: Map<String, String>,
         onProgress: (done: Long, total: Long) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         dest.parentFile?.mkdirs()
         val part = File(dest.path + ".part")
-        client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+        val req = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
+        client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code} al descargar ${dest.name}")
             val body = r.body ?: throw IOException("Respuesta vacía")
             val total = body.contentLength()

@@ -212,6 +212,9 @@ object Catalog {
         PluginDef("worldedit", "WorldEdit", "Edita grandes zonas del mundo rápidamente.", "modrinth", "worldedit", "WorldEdit.jar", false),
         PluginDef("bedrockskins", "Bedrock Skin Restorer", "Arregla las skins de Bedrock que no cargan (las vuelve a pedir a GeyserMC).", "modrinth", "bedrock-skin-restorer", "BedrockSkinRestorer.jar", false),
         PluginDef("skinsrestorer", "SkinsRestorer", "Cambia o recarga skins con /skin (Java y Bedrock).", "modrinth", "skinsrestorer", "SkinsRestorer.jar", false),
+        PluginDef("squaremap", "squaremap", "Mapa en vivo del mundo que se abre en la app (Webs → Mapa en vivo). Ligero.", "modrinth", "squaremap", "squaremap.jar", false),
+        PluginDef("fancynpcs", "FancyNpcs", "Personajes (NPC) con la skin que quieras, que hablan y hacen comandos. /npc", "modrinth", "fancynpcs", "FancyNpcs.jar", false),
+        PluginDef("fancyholograms", "FancyHolograms", "Textos flotantes en el mundo. /hologram", "modrinth", "fancyholograms", "FancyHolograms.jar", false),
     )
 
     fun find(id: String) = (core + popular).firstOrNull { it.id == id }

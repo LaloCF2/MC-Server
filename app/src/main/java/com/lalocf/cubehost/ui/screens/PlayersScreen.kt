@@ -428,7 +428,7 @@ private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit, onForge: (Int) -> 
             }
 
             ActionGroup("Skin") {
-                SoftButton("Recargar skin", Icons.Rounded.Refresh, { skinDialog = true }, tint = Palette.Bedrock)
+                SoftButton("Ver y recargar skin", Icons.Rounded.Refresh, { skinDialog = true }, tint = Palette.Bedrock)
                 if (com.lalocf.cubehost.tools.Skins.skinsRestorerInstalled) {
                     SoftButton("Skin de cuenta Java…", Icons.Rounded.Checkroom, { javaSkin = true })
                     SoftButton("Skin desde imagen…", Icons.Rounded.Image, { urlSkin = true })
@@ -456,13 +456,18 @@ private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit, onForge: (Int) -> 
         com.lalocf.cubehost.ui.components.ConfirmDialog("Confirmar", text, confirm = "Sí", danger = true, onConfirm = { CmdRunner.run(cmds) }, onDismiss = { confirm = null })
     }
     if (skinDialog) {
-        val fix = com.lalocf.cubehost.tools.Skins.bedrockFixInstalled || com.lalocf.cubehost.tools.Skins.skinsRestorerInstalled
+        val fix = com.lalocf.cubehost.tools.Skins.bedrockFixInstalled || com.lalocf.cubehost.tools.Skins.skinsRestorerInstalled ||
+            (p.bedrock && com.lalocf.cubehost.tools.Skins.relayInstalled)
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { skinDialog = false },
             containerColor = Palette.CardHi,
-            title = { Text("Recargar skin de $n") },
+            title = { Text("Skin de $n") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    if (p.bedrock) {
+                        SkinCompare(n)
+                        Spacer(Modifier.height(10.dp))
+                    }
                     Text(com.lalocf.cubehost.tools.Skins.method(p), style = MaterialTheme.typography.bodyMedium)
                     if (!fix) {
                         Spacer(Modifier.height(10.dp))
@@ -526,13 +531,16 @@ private fun SkinFixDialog(onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(8.dp))
+                SkinRelayChooser()
+                Spacer(Modifier.height(8.dp))
                 SettingSwitch("Instalar también SkinsRestorer", "Para poner skins de Java o de una imagen", withSr, { withSr = it })
                 Spacer(Modifier.height(8.dp))
-                Text("Muy importante", style = MaterialTheme.typography.titleSmall, color = Palette.Warn)
+                Text("Bueno saber", style = MaterialTheme.typography.titleSmall, color = Palette.Warn)
                 Text(
-                    "Las skins hechas en el Creador de personajes de Bedrock (con ropa, peinados o accesorios) casi nunca se pueden pasar a un servidor: " +
-                        "los demás te pueden ver como Steve o Alex aunque todo esté bien instalado. Las skins clásicas (de un paquete de skins o importadas como imagen) sí se ven. " +
-                        "Si alguien usa una del Creador, con SkinsRestorer puedes ponerle la skin de una cuenta de Java o de una imagen desde su ficha.",
+                    "Con \"Skins con accesorios\" los de Bedrock se ven entre ellos con su skin del Creador de personajes. " +
+                        "Los de Java (y los plugins) solo pueden ver una versión plana. Si alguna no carga, toca al jugador → Skin para ver la que eligió y la que le llegó, " +
+                        "y Recargar para volver a mandarla. Al cambiar de skin, sal y vuelve a entrar.",
                     style = MaterialTheme.typography.bodySmall, color = Palette.TextDim,
                 )
                 result?.let {

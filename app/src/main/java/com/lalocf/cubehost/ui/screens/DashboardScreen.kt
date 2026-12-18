@@ -387,6 +387,8 @@ fun DashboardScreen(nav: Nav) {
                 Triple("Convertir", Icons.Rounded.SwapHoriz, Palette.Bedrock) to { nav.goTab(Tab.TOOLS); nav.push(Route.Converter) },
                 Triple("Forja", Icons.Rounded.Construction, Palette.Warn) to { nav.goTab(Tab.TOOLS); nav.push(Route.Forge()) },
                 Triple("PvP", Icons.Rounded.SportsMma, Palette.Bad) to { nav.goTab(Tab.TOOLS); nav.push(Route.Pvp) },
+                Triple("Webs", Icons.Rounded.Public, Palette.Info) to { nav.goTab(Tab.TOOLS); nav.push(Route.Content()) },
+                Triple("Terrenos", Icons.Rounded.Landscape, Palette.Ok) to { nav.goTab(Tab.TOOLS); nav.push(Route.Content(1)) },
                 Triple("Conectar", Icons.Rounded.Router, Palette.Info) to { nav.goTab(Tab.TOOLS); nav.push(Route.Network) },
                 Triple("Jugadores", Icons.Rounded.Groups, Palette.Java) to { nav.goTab(Tab.PLAYERS) },
                 Triple("Reglas", Icons.Rounded.SportsEsports, Palette.Warn) to { nav.goTab(Tab.TOOLS); nav.push(Route.GameRules) },

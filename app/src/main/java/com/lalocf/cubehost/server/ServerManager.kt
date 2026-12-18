@@ -228,6 +228,7 @@ object ServerManager {
         if (Settings.current.bedrockOnline) {
             com.lalocf.cubehost.tools.OnlineAddress.beforeStart()?.let { system(it) }
         }
+        com.lalocf.cubehost.tools.Skins.syncExtension()?.let { system(it) }
         com.lalocf.cubehost.tools.Skins.patchConfigs().takeIf { it.isNotEmpty() }?.let { system("Arreglo de skins ajustado: ${it.joinToString()}") }
         if (Settings.current.autoPatchGeyser) {
             GeyserConfig.patch(Settings.current.bedrockPort, Settings.current.bedrockOnline).forEach { system("Geyser ajustado: $it") }
@@ -370,8 +371,11 @@ object ServerManager {
                 (com.lalocf.cubehost.tools.Skins.bedrockFixInstalled || com.lalocf.cubehost.tools.Skins.skinsRestorerInstalled)
             ) {
                 scope.launch {
-                    delay(8000)
-                    players.value.firstOrNull { it.name == name }?.let { com.lalocf.cubehost.tools.Skins.refresh(it) }
+                    // Al cambiar de skin, la API de GeyserMC tarda en tener la nueva: se pide varias veces
+                    for (wait in listOf(8000L, 30_000L, 90_000L)) {
+                        delay(if (wait == 8000L) wait else wait - 8000L)
+                        players.value.firstOrNull { it.name == name }?.let { com.lalocf.cubehost.tools.Skins.refresh(it, quiet = true) } ?: break
+                    }
                 }
             }
         }
