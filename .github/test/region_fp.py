@@ -85,7 +85,38 @@ def scan(folder):
     return out
 
 
+def debug(folder_a, folder_b, key):
+    """Muestra qué cambió en un chunk entre dos carpetas region/."""
+    from collections import Counter
+    x, z = (int(v) for v in key.split(","))
+    def find(folder):
+        name = os.path.join(folder, f"r.{x >> 5}.{z >> 5}.mca")
+        for c in read_chunks(name):
+            if int(c.get("xPos", 0)) == x and int(c.get("zPos", 0)) == z:
+                return c
+    a, b = find(folder_a), find(folder_b)
+    print("claves antes:", sorted(k for k in a.keys()))
+    print("claves después:", sorted(k for k in b.keys()))
+    print("status:", a.get("status"), "->", b.get("status"))
+    def secs(c):
+        out = {}
+        for s in c.get("sections", []):
+            bs = s.get("block_states")
+            if bs is None:
+                continue
+            bl = _blocks(bs)
+            out[int(s.get("Y", 0))] = Counter(bl).most_common(4) if bl else None
+        return out
+    sa, sb = secs(a), secs(b)
+    for y in sorted(set(sa) | set(sb)):
+        if sa.get(y) != sb.get(y):
+            print("Y", y, "antes", sa.get(y), "\n     después", sb.get(y))
+
+
 def main():
+    if sys.argv[1] == "--debug":
+        debug(sys.argv[2], sys.argv[3], sys.argv[4])
+        return
     if sys.argv[1] == "--compare":
         a = json.load(open(sys.argv[2]))
         b = json.load(open(sys.argv[3]))

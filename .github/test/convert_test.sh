@@ -87,4 +87,5 @@ REG2=world/dimensions/minecraft/overworld/region
 [ -d "$REG2" ] || REG2=world/region
 python3 "$HERE/region_fp.py" "$REG2" > ../despues.json
 cd ..
+python3 "$HERE/region_fp.py" --debug "conv/$REG" "srv/$REG2" "0,0" || true
 python3 "$HERE/region_fp.py" --compare antes.json despues.json --area -7 -7 6 6
