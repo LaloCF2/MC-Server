@@ -193,7 +193,10 @@ object JavaRuntime {
         return true
     }
 
-    suspend fun install(pkgName: String, onProgress: (InstallProgress) -> Unit): RuntimeInfo = withContext(Dispatchers.IO) {
+    suspend fun install(pkgName: String, onProgress: (InstallProgress) -> Unit): RuntimeInfo =
+        com.lalocf.cubehost.core.Downloads.keepAlive("Java") { installInner(pkgName, onProgress) }
+
+    private suspend fun installInner(pkgName: String, onProgress: (InstallProgress) -> Unit): RuntimeInfo = withContext(Dispatchers.IO) {
         onProgress(InstallProgress("Buscando Java", "Repositorio de paquetes para ${arch()}"))
         val idx = loadIndex { onProgress(InstallProgress("Buscando Java", it)) }
         val pkgs = resolve(idx, pkgName)

@@ -210,7 +210,10 @@ object UpdateRepository {
     private val serverBusy get() = ServerManager.isActive
 
     /** Descarga e instala (o deja pendiente si el servidor está encendido). */
-    suspend fun install(remote: RemoteArtifact, kind: UpdateKind): TaskState = withContext(Dispatchers.IO) {
+    suspend fun install(remote: RemoteArtifact, kind: UpdateKind): TaskState =
+        com.lalocf.cubehost.core.Downloads.keepAlive("Instalando ${remote.id}") { installInner(remote, kind) }
+
+    private suspend fun installInner(remote: RemoteArtifact, kind: UpdateKind): TaskState = withContext(Dispatchers.IO) {
         val id = remote.id
         try {
             if (kind == UpdateKind.NATIVE) {

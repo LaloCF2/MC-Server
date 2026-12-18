@@ -39,5 +39,10 @@
             android:name=".server.ServerService"
             android:exported="false"
             android:stopWithTask="false" />
+
+        <service
+            android:name=".core.DownloadService"
+            android:exported="false"
+            android:stopWithTask="false" />
     </application>
 </manifest>

@@ -127,7 +127,9 @@ fun ConverterScreen(onBack: () -> Unit) {
         }
         AppScope.launch {
             try {
-                WorldConverter.convert(ctx, source, fmt, settings.converterMaps)
+                com.lalocf.cubehost.core.Downloads.keepAlive("Convirtiendo mundo") {
+                    WorldConverter.convert(ctx, source, fmt, settings.converterMaps)
+                }
                 UiBus.toast("¡Mundo convertido!")
             } catch (e: Exception) {
                 UiBus.toast(e.message ?: "Error al convertir")

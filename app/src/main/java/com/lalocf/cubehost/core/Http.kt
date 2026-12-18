@@ -51,6 +51,21 @@ object Http {
         expectedHash: String? = null,
         onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
     ): File = withContext(Dispatchers.IO) {
+        val track = Downloads.begin(dest.name.removeSuffix(".part"))
+        try {
+            downloadInner(url, dest, hashAlgo, expectedHash) { d, t -> Downloads.progress(track, d, t); onProgress(d, t) }
+        } finally {
+            Downloads.end(track)
+        }
+    }
+
+    private suspend fun downloadInner(
+        url: String,
+        dest: File,
+        hashAlgo: String?,
+        expectedHash: String?,
+        onProgress: (done: Long, total: Long) -> Unit,
+    ): File = withContext(Dispatchers.IO) {
         dest.parentFile?.mkdirs()
         val part = File(dest.path + ".part")
         client.newCall(Request.Builder().url(url).build()).execute().use { r ->
