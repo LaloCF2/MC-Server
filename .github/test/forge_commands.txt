@@ -9,7 +9,8 @@ give @a minecraft:tipped_arrow[potion_contents={custom_effects:[{id:"minecraft:s
 give @a minecraft:mace[enchantments={"minecraft:density":50,"minecraft:breach":10,"minecraft:wind_burst":3},unbreakable={}] 1
 give @a minecraft:netherite_spear[enchantments={"minecraft:lunge":3,"minecraft:sharpness":20}] 1
 give @a minecraft:diamond_sword[enchantments={"minecraft:sharpness":1000}] 1
-item modify entity @a weapon.mainhand {function:"minecraft:set_enchantments",enchantments:{"minecraft:sharpness":255,"minecraft:unbreaking":255},add:false}
+item modify entity @a weapon.mainhand {type:"minecraft:set_enchantments",enchantments:{"minecraft:sharpness":255,"minecraft:unbreaking":255},add:false}
+item modify entity @a weapon.mainhand {function:"minecraft:set_enchantments",enchantments:{"minecraft:sharpness":255},add:false}
 effect give @a minecraft:speed infinite 2 true
 effect give @a minecraft:resistance 300 255 false
 scoreboard objectives add cubehost_bajas playerKillCount {"text":"⚔ Bajas","color":"gold"}

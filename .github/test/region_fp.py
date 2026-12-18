@@ -41,7 +41,9 @@ def _blocks(bs):
     """Los 4096 bloques de una sección, ya decodificados (no depende de cómo se empaquetan)."""
     def name(p):
         if isinstance(p, str):  # 26.3+: estado por defecto en forma corta
-            return p
+            return str(p)
+        if "" in p and len(p) == 1:  # lista mixta: cada elemento va envuelto en {"": …}
+            return name(p[""])
         n = str(p.get("Name", p.get("id")))
         props = p.get("Properties", p.get("properties"))
         if props:
