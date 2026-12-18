@@ -41,15 +41,23 @@ Desde Bedrock 26.60 los jugadores entran solo por **NetherNet (WebRTC)**. Geyser
 
 ### Convertidor Java ⇄ Bedrock
 Más → **Convertidor** usa [Chunker](https://github.com/HiveGamesOSS/Chunker) (MIT) con el Java de la app. Convierte el mundo
-del servidor o un `.mcworld`/`.zip`, a la versión que elijas (por defecto la más reciente, o la del servidor para Java),
+del servidor o un `.mcworld`/`.zip`, a la versión que elijas (para Java, por defecto la misma del servidor o la más nueva que no la pase),
 siempre sobre una copia. El resultado se guarda como `.mcworld` / `.zip` o se pone como mundo del servidor (con respaldo antes).
-El flujo `natives.yml` publica `chunker-cli.jar` en el release `natives`.
+La app no deja poner en el servidor un mundo más nuevo que él: Paper lo regeneraría entero. También muestra dónde estaba el
+jugador en Bedrock para llevar a todos ahí. El flujo `natives.yml` publica `chunker-cli.jar` en el release `natives`.
+
+El flujo **Prueba del convertidor** (`convert-test.yml`) baja el Paper más nuevo, convierte un mundo real de Bedrock con Chunker,
+lo abre en Paper y compara los bloques antes y después. También prueba los comandos de la Forja y la Arena PvP en esa versión.
 
 ### Comandos, mundo y jugadores
 - **Comandos:** barra para escribir cualquier comando con respuesta del servidor, historial y una lista de ~130 comandos por categorías con formularios.
 - **Control del mundo:** hora, clima, dificultad, reglas rápidas, velocidad del juego (`tick`), borde, limpieza.
 - **Jugadores:** modo, efectos, teletransporte, kits, experiencia, encantar, tamaño, congelar, rayos, skins, admin, ban/kick con motivo.
-- **Skins:** botón "Recargar skin" por jugador y para todos; detecta errores del subidor de skins de Geyser y recomienda Bedrock Skin Restorer.
+- **Skins:** "Arreglar skins" instala y configura Bedrock Skin Restorer (y SkinsRestorer si quieres); "Recargar skin" por jugador y para todos;
+  skin de una cuenta de Java o de una imagen. Las skins del Creador de personajes de Bedrock no se pueden pasar a servidores.
+- **Forja:** objetos con encantamientos hasta 255 (el tope de Minecraft), varios a la vez, poderes (daño, vida, armadura, velocidad…),
+  nombre de color, irrompible, pociones a medida; kits listos (Dios roto, Arquero, Maza, Palo de un golpe…) y kits propios; efectos.
+- **Arena PvP:** ronda rápida con kit y cuenta 3-2-1, marcador de bajas/muertes, vida bajo el nombre, equipos rojo/azul, borde de arena, reglas.
 
 ### Otras novedades
 Play Protect: se quitaron los permisos de arranque automático y de excepción directa de batería; la app muestra el SHA-256 de su APK

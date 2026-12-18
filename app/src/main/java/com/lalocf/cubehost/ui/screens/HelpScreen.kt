@@ -61,12 +61,20 @@ private val FAQ = listOf(
         "para pasarlo a Java; luego toca \"Usar en el servidor\".",
     "Un jugador sale sin skin (Steve o Alex)" to
         "Las skins de Bedrock las sube Geyser a la API de GeyserMC y Floodgate las aplica; a veces falla o tarda.\n" +
-        "1) En Jugadores toca al jugador → Skin → Recargar skin.\n" +
-        "2) Para recargar sin sacarlo, instala \"Bedrock Skin Restorer\" en Plugins → Explorar → Populares y reinicia.\n" +
-        "3) Las skins hechas con el Creador de personajes (persona) a veces no se pueden convertir; una skin clásica siempre funciona.",
+        "1) En Jugadores toca \"Arreglar skins\": instala lo que falta y lo deja configurado. Luego reinicia el servidor.\n" +
+        "2) Si sigue sin verse, toca al jugador → Skin → Recargar skin.\n" +
+        "3) Las skins hechas con el Creador de personajes de Bedrock (con ropa o accesorios) no se pueden pasar a un servidor: usa una skin clásica, " +
+        "o ponle la skin de una cuenta de Java o de una imagen desde su ficha (con SkinsRestorer).",
     "¿Cómo convierto un mundo de Java a Bedrock (o al revés)?" to
-        "Más → Convertidor. Elige el mundo del servidor o un archivo .mcworld/.zip, la edición y la versión (la más reciente es la recomendada) y toca Convertir. " +
+        "Más → Convertidor. Elige el mundo del servidor o un archivo .mcworld/.zip, la edición y la versión, y toca Convertir. " +
+        "Para jugarlo en el servidor deja \"Igual que tu servidor\": un mundo de una versión más nueva que el servidor se pierde (Paper borra el terreno y crea uno nuevo). " +
         "Siempre se trabaja sobre una copia, el original no se toca. El resultado lo guardas como .mcworld (Bedrock) o .zip (Java).",
+    "Mi mundo convertido salió vacío o como nuevo" to
+        "Pasa cuando se convierte a una versión de Java más nueva que la del servidor. Conviértelo otra vez dejando \"Igual que tu servidor\" y usa \"Usar en el servidor\". " +
+        "Al entrar apareces en el spawn: en la tarjeta del mundo convertido está la posición donde estabas en Bedrock y un botón para llevar a todos ahí.",
+    "¿Puedo poner Protección 1000 o Filo 1000?" to
+        "Minecraft guarda los encantamientos hasta el nivel 255, así que ese es el máximo (Filo 255 ya mata de un golpe). La protección deja de subir al 80%; " +
+        "para armaduras casi inmortales usa en la Forja los poderes \"Armadura\" y \"Vida extra\".",
     "Play Protect dice que la app es dañina" to
         "CubeHost descarga Java y lo ejecuta, y eso a veces confunde a Play Protect. Toca \"Más detalles\" → \"Instalar de todas formas\". " +
         "En Ajustes → Play Protect está el SHA-256 de la APK y el formulario de Google para que la revisen.",
