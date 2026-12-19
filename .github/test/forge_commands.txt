@@ -26,3 +26,11 @@ gamerule immediate_respawn true
 title @a title {"text":"¡A PELEAR!","color":"red","bold":true}
 worldborder damage amount 2
 worldborder warning distance 3
+gamerule keep_inventory
+gamerule players_sleeping_percentage
+weather clear 300s
+time query daytime
+time query day
+locate structure #minecraft:village
+locate biome minecraft:cherry_grove
+mspt
