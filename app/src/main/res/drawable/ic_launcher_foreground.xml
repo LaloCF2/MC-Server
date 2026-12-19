@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Cubo isométrico -->
+    <path android:fillColor="#34D399" android:pathData="M54,30 L76,42 L54,54 L32,42 Z"/>
+    <path android:fillColor="#0E9F6E" android:pathData="M32,42 L54,54 L54,78 L32,66 Z"/>
+    <path android:fillColor="#22D3EE" android:pathData="M76,42 L54,54 L54,78 L76,66 Z"/>
+    <!-- Ondas de señal -->
+    <path android:strokeColor="#E6FFF6" android:strokeWidth="2.6" android:strokeLineCap="round"
+        android:pathData="M46,40.5 Q54,35.5 62,40.5"/>
+    <path android:fillColor="#E6FFF6" android:pathData="M52.2,43 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0"/>
+</vector>

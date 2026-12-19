@@ -1,0 +1,27 @@
+name: Revisar plugins en Modrinth
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/test/plugins.txt"
+      - ".github/workflows/plugins-check.yml"
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.parse
+          UA = {"User-Agent": "CubeHost-CI/1.0 (github.com/LaloCF2/MC-Server)"}
+          for slug in open(".github/test/plugins.txt").read().split():
+              try:
+                  p = json.load(urllib.request.urlopen(urllib.request.Request(f"https://api.modrinth.com/v2/project/{slug}", headers=UA)))
+                  vs = json.load(urllib.request.urlopen(urllib.request.Request(f"https://api.modrinth.com/v2/project/{slug}/version?loaders=" + urllib.parse.quote('["paper"]'), headers=UA)))
+                  last = vs[0] if vs else None
+                  print(f"OK   {slug:20} {p['title']:28} {p['project_type']:8} paper={'sí' if vs else 'no'} ultima={last['version_number'] if last else '-'} mc={last['game_versions'][-3:] if last else '-'}")
+              except Exception as e:
+                  print(f"NO   {slug:20} {e}")
+          PY

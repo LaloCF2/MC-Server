@@ -1,2 +1,142 @@
-# MC-Server
-App para Android para poder hacer servidores en minecraft.
+# CubeHost · MC-Server
+
+App para Android que convierte tu teléfono en un **servidor de Minecraft Java compatible con Bedrock**.
+No necesita Termux: la app instala su propio Java, descarga Paper, Geyser y Floodgate, y los mantiene actualizados.
+
+CubeHost • Hecho por LaloCF
+
+---
+
+## Qué hace
+
+| Sección | Funciones |
+|---|---|
+| **Asistente inicial** | Acepta el EULA, eliges versión de Minecraft, RAM, jugadores y plugins; instala todo con progreso animado. |
+| **Inicio** | Iniciar/detener/reiniciar, estado animado, tiempo encendido, TPS, gráfica de RAM y CPU, batería y temperatura, IP para compartir, acciones rápidas. |
+| **Consola** | Registro en vivo con colores, búsqueda, filtro de errores, historial de comandos, comandos rápidos, compartir log. |
+| **Jugadores** | Conectados (Java / Bedrock), administradores, lista blanca (incluye `fwhitelist` para Bedrock), baneados, modo de juego, curar, expulsar, mensajes. |
+| **Plugins** | Instalados (activar/desactivar/borrar/añadir .jar), actualizaciones (Paper, Geyser, Floodgate, Via*, Java) y buscador de Modrinth. |
+| **Herramientas** | Editor de `server.properties` con presets para teléfono, mundos y respaldos (importar/exportar .zip), explorador y editor de archivos, prueba de conexión Java/Bedrock, ajustes, ayuda. |
+
+### Actualizaciones automáticas
+- Cada 6 horas (aunque la app esté cerrada) revisa Paper (Fill API v3), Geyser/Floodgate (API de GeyserMC), plugins de Modrinth y Java.
+- Si el servidor está apagado se instalan al momento; si está encendido se guardan y **se aplican al siguiente arranque**.
+- Avisa cuando sale una versión nueva de Minecraft y hace respaldo de los mundos antes de convertirlos.
+
+### Bedrock 26.60+ y NetherNet
+Desde Bedrock 26.60 los jugadores entran solo por **NetherNet (WebRTC)**. Geyser necesita la librería nativa
+`libdatachannel-java`, que no existe para Android, por eso salía `NetherNet will not start! Cannot identify the JVM's libc`.
+
+- El flujo **Natives WebRTC para Bedrock** (`.github/workflows/natives.yml`) la compila para Android con la misma versión que usa Geyser, todos los días, y la publica en el release `natives`.
+- La app la descarga sola y se la pasa a Geyser con `-Dlibdatachannel.native.datachannel-java.path=…`.
+- Herramientas → **Diagnóstico** revisa todo y lo arregla con un botón.
+
+### Formas de jugar
+**En casa:** 1. Misma red Wi-Fi · 2. Zona Wi-Fi del teléfono · 3. En el mismo teléfono (127.0.0.1) · 4. Cable USB/Ethernet ·
+5. Nombre fijo en casa (DuckDNS) · 6. Consolas (pestaña Amigos o BedrockConnect).
+**Fuera:** 7. Modo en línea de Geyser, con botón para **cambiar la dirección** y **Aceptar** para fijarla
+(la app guarda la identidad de `plugins/Geyser-Spigot/nethernet` y la restaura en cada arranque) ·
+8. Pestaña Amigos con MCXboxBroadcast (experimental) · 9. VPN (Tailscale, ZeroTier, NetBird) · 10. Proton VPN con puerto ·
+11. Abrir puertos · 12. Túnel playit.gg (Java). Además: compartir dirección por mensaje o **código QR**.
+
+### Convertidor Java ⇄ Bedrock
+Más → **Convertidor** usa [Chunker](https://github.com/HiveGamesOSS/Chunker) (MIT) con el Java de la app. Convierte el mundo
+del servidor o un `.mcworld`/`.zip`, a la versión que elijas (para Java, por defecto la misma del servidor o la más nueva que no la pase),
+siempre sobre una copia. El resultado se guarda como `.mcworld` / `.zip` o se pone como mundo del servidor (con respaldo antes).
+La app no deja poner en el servidor un mundo más nuevo que él: Paper lo regeneraría entero. También muestra dónde estaba el
+jugador en Bedrock para llevar a todos ahí. El flujo `natives.yml` publica `chunker-cli.jar` en el release `natives`.
+
+El flujo **Prueba del convertidor** (`convert-test.yml`) baja el Paper más nuevo, convierte un mundo real de Bedrock con Chunker,
+lo abre en Paper y compara los bloques antes y después. También prueba los comandos de la Forja y la Arena PvP en esa versión.
+
+### Comandos, mundo y jugadores
+- **Comandos:** barra para escribir cualquier comando con respuesta del servidor, historial y una lista de ~130 comandos por categorías con formularios.
+- **Control del mundo:** hora, clima, dificultad, reglas rápidas, velocidad del juego (`tick`), borde, limpieza.
+- **Jugadores:** modo, efectos, teletransporte, kits, experiencia, encantar, tamaño, congelar, rayos, skins, admin, ban/kick con motivo.
+- **Skins:** "Arreglar skins" instala y configura Bedrock Skin Restorer (y SkinsRestorer si quieres); "Recargar skin" por jugador y para todos;
+  skin de una cuenta de Java o de una imagen. Las skins del Creador de personajes de Bedrock casi nunca se pueden pasar a servidores.
+- **Forja:** objetos con encantamientos hasta 255 (el tope de Minecraft), varios a la vez, poderes (daño, vida, armadura, velocidad…),
+  nombre de color, irrompible, pociones a medida; kits listos (Dios roto, Arquero, Maza, Palo de un golpe…) y kits propios; efectos.
+- **Arena PvP:** ronda rápida con kit y cuenta 3-2-1, marcador de bajas/muertes, vida bajo el nombre, equipos rojo/azul, borde de arena, reglas,
+  frases propias (título, subtítulo, barra o chat), textos de inicio y fin, y mensajes automáticos.
+
+### Skins con accesorios (CubeHost Skins)
+La carpeta `geyser-extension/` es una extensión de Geyser que la app instala sola. Al entrar un jugador de Bedrock guarda la skin
+que mandó su juego (incluidas las del Creador de personajes con piezas, colores y animaciones) y se la reenvía tal cual a los demás
+jugadores de Bedrock, como hace un servidor de Bedrock. También guarda una vista previa en `extensions/cubehostskins/skins/` que la
+app muestra junto a la skin que tiene en Java. Modos: `all`, `persona` u `off` (Jugadores → Arreglar skins).
+El flujo **Prueba de CubeHost Skins** comprueba que la extensión carga en el Geyser y el Paper más nuevos.
+
+### Webs y contenido
+- **Webs:** Chunkbase con la semilla ya puesta (mapa, slimes, fortalezas), mapa en vivo (squaremap), Modrinth, Planet Minecraft,
+  MCPEDL, skins y generadores de comandos. Se pueden agregar webs propias con `{seed}`, `{ip}`, `{port}`, `{version}` y `{world}`.
+- **Navegador:** lo que se descarga se reconoce y se instala donde va (plugin, mundo de Java o Bedrock, datapack, texturas `.mcpack`,
+  `.mcaddon` → solo texturas).
+- **Terrenos:** Terralith, Tectonic, Incendium, Nullscape y estructuras (datapacks de Modrinth) con un toque, búsqueda de más,
+  varios mundos y "mundo nuevo con estos terrenos".
+- **Texturas de Bedrock:** paquetes que Geyser manda a los jugadores de Bedrock.
+
+### Segundo plano y actualizaciones
+Las descargas e instalaciones siguen aunque cierres la app (servicio con notificación de progreso). La app revisa los releases de
+este repositorio y baja la nueva versión con el administrador de descargas de Android.
+
+### Protección y administración
+Más → Protección instala y maneja CoreProtect (historial y deshacer), GriefPrevention (terrenos), EssentialsX (volar, modo dios,
+silenciar, ocultar), OpenInv, Grim (anti-trampas), AuthMe (contraseñas) y LuckPerms. La ficha de cada jugador está por pestañas
+(Rápido, Mover, Objetos, Control, Diversión, Skin y admin), muestra vida, comida, nivel y posición, y deja ver su inventario.
+
+### Mundos, reglas y control del mundo
+Varios mundos con "Jugar en este", agregar desde .zip, copiar y renombrar; respaldos con nombre, automáticos y límite; fechas en
+12 horas. Las 59 reglas del juego con estilos de una sola vez. Control del mundo con la hora real del mundo, clima por tiempo y
+búsqueda de aldeas, fortalezas, biomas y más.
+
+### Teléfonos con poca RAM o de 32 bits
+Antes de encender, la app pregunta a Java qué opciones `-XX` tiene y quita las que no conoce (por ejemplo las de G1); si Java aun así
+rechaza una, la quita sola y vuelve a intentar.
+
+### Otras novedades
+Play Protect: se quitaron los permisos de arranque automático y de excepción directa de batería; la app muestra el SHA-256 de su APK
+y el formulario de Google, y el flujo de compilación lo publica en el resumen. Tema claro/oscuro/sistema, avisos en Inicio (batería, restricciones, red, temperatura, espacio), estado de la batería que se actualiza al volver a la app, reglas del juego, respaldos automáticos.
+
+### Qué hace la app para que Bedrock conecte
+- Mantiene un **MulticastLock** y **WifiLock** para que el Wi-Fi no descarte los paquetes UDP de Bedrock con la pantalla apagada.
+- Ajusta Geyser solo: `auth-type: floodgate`, puerto Bedrock y `command-suggestions: false`.
+- Desactiva `enforce-secure-profile` para que Bedrock pueda chatear.
+- Incluye una prueba de conexión real (ping de Java por TCP y de Bedrock por UDP/RakNet).
+
+---
+
+## Cómo funciona Java dentro de la app
+- Descarga **OpenJDK compilado para Android** del repositorio oficial de Termux (`openjdk-25`, `openjdk-21` u `openjdk-17`) con todas sus dependencias, y lo instala en la carpeta privada de la app.
+- Genera un almacén de certificados con los certificados de Android para que Paper pueda descargar archivos de Mojang por HTTPS.
+- La app usa `targetSdk 28` (igual que Termux), porque Android solo permite ejecutar programas desde la carpeta de la app con ese target. Por eso se distribuye como APK y no en Play Store. Si eso falla, intenta lanzar Java con `/system/bin/linker64`.
+
+---
+
+## Compilar
+El APK se compila solo con **GitHub Actions** en cada push a `main`:
+
+1. Ve a la pestaña **Actions** del repo → *Compilar APK* → el último run.
+2. Descarga el artefacto **CubeHost-apk**.
+3. Para publicar una versión: crea un tag `v1.0.0` y el APK aparece en *Releases*.
+
+Localmente: `./gradlew assembleRelease` (necesitas JDK 17 y el Android SDK).
+
+### Firma
+El repo trae `keystore/cubehost.jks` para que las actualizaciones se instalen encima sin desinstalar.
+Si quieres tu propia llave privada, agrega estos *secrets* en GitHub: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+
+---
+
+## Requisitos
+- Android 8.0 o superior, de preferencia ARM64 y 6 GB de RAM o más.
+- Internet para la primera instalación (unos 150–250 MB).
+
+## Problemas comunes
+- **Código 137 / 9**: Android cerró el proceso. Quita la optimización de batería y en Android 12+ desactiva las restricciones de procesos secundarios (en Opciones de desarrollador o con
+  `adb shell settings put global settings_enable_monitor_phantom_procs false`).
+- **Bedrock no entra**: mismo Wi-Fi, agregar el servidor a mano con IP y puerto 19132, y Geyser actualizado.
+
+---
+
+No es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang o Microsoft.
