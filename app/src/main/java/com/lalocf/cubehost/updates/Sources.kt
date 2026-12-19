@@ -212,7 +212,11 @@ object Catalog {
         PluginDef("worldedit", "WorldEdit", "Edita grandes zonas del mundo rápidamente.", "modrinth", "worldedit", "WorldEdit.jar", false),
         PluginDef("bedrockskins", "Bedrock Skin Restorer", "Arregla las skins de Bedrock que no cargan (las vuelve a pedir a GeyserMC).", "modrinth", "bedrock-skin-restorer", "BedrockSkinRestorer.jar", false),
         PluginDef("skinsrestorer", "SkinsRestorer", "Cambia o recarga skins con /skin (Java y Bedrock).", "modrinth", "skinsrestorer", "SkinsRestorer.jar", false),
-        PluginDef("squaremap", "squaremap", "Mapa en vivo del mundo que se abre en la app (Webs → Mapa en vivo). Ligero.", "modrinth", "squaremap", "squaremap.jar", false),
+        PluginDef("griefprevention", "GriefPrevention", "Cada jugador protege su terreno con una pala de oro, sin que tengas que intervenir.", "modrinth", "griefprevention", "GriefPrevention.jar", false),
+        PluginDef("grimac", "Grim Anticheat", "Frena hacks de vuelo, velocidad y combate. Ya sabe que los de Bedrock juegan distinto.", "modrinth", "grimac", "GrimAC.jar", false),
+        PluginDef("authmereloaded", "AuthMe Reloaded", "Contraseña para los de Java si el servidor acepta cuentas no originales. Los de Bedrock entran sin ella.", "modrinth", "authmereloaded", "AuthMe.jar", false),
+        PluginDef("openinv", "OpenInv", "Ver y editar el inventario y el cofre de ender de cualquiera, aunque esté desconectado.", "modrinth", "openinv", "OpenInv.jar", false),
+        PluginDef("squaremap", "squaremap", "Mapa en vivo del mundo que se abre en la app (Webs → Mapa en vivo). Ligero. Puede tardar en salir para la versión más nueva.", "modrinth", "squaremap", "squaremap.jar", false),
         PluginDef("fancynpcs", "FancyNpcs", "Personajes (NPC) con la skin que quieras, que hablan y hacen comandos. /npc", "modrinth", "fancynpcs", "FancyNpcs.jar", false),
         PluginDef("fancyholograms", "FancyHolograms", "Textos flotantes en el mundo. /hologram", "modrinth", "fancyholograms", "FancyHolograms.jar", false),
     )

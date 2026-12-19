@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 
 /** Webs, terrenos (datapacks) y texturas de Bedrock. */
 @Composable
-fun ContentScreen(onBack: () -> Unit, onOpenUrl: (String, String) -> Unit, initialTab: Int = 0) {
+fun ContentScreen(onBack: () -> Unit, onOpenUrl: (String, String, String?) -> Unit, initialTab: Int = 0) {
     var tab by remember { mutableIntStateOf(initialTab) }
     LaunchedEffect(Unit) { Content.refresh(); Content.loadSites() }
     Column(Modifier.fillMaxSize()) {
@@ -45,7 +45,7 @@ fun ContentScreen(onBack: () -> Unit, onOpenUrl: (String, String) -> Unit, initi
 }
 
 @Composable
-private fun SitesTab(onOpenUrl: (String, String) -> Unit) {
+private fun SitesTab(onOpenUrl: (String, String, String?) -> Unit) {
     val customs by Content.customSites.collectAsState()
     var editing by remember { mutableStateOf<Content.Site?>(null) }
     var adding by remember { mutableStateOf(false) }
@@ -53,11 +53,14 @@ private fun SitesTab(onOpenUrl: (String, String) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { seed = Content.seed() }
 
-    fun open(site: Content.Site) {
+    fun open(site: Content.Site, outside: Boolean = false) {
         AppScope.launch {
             val url = Content.expand(site.url)
-            if (site.url.contains("{seed}") && seed.isNullOrBlank()) UiBus.toast("No se encontró la semilla: enciende el servidor una vez para crear el mundo")
-            onOpenUrl(url, site.name)
+            val forSeed = site.group == "Tu mundo" || site.url.contains("{seed}")
+            if (forSeed && seed.isNullOrBlank()) UiBus.toast("No se encontró la semilla: enciende el servidor una vez para crear el mundo")
+            if (forSeed && !seed.isNullOrBlank()) copyText(ctx, seed!!, "Semilla")
+            if (outside) runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            else onOpenUrl(url, site.name, if (forSeed) seed else null)
         }
     }
 
@@ -74,7 +77,8 @@ private fun SitesTab(onOpenUrl: (String, String) -> Unit) {
             }
         }
         Text(
-            "Las webs con {seed} se abren con tu semilla ya puesta. Lo que descargues en el navegador se instala solo donde va.",
+            "Las webs de \"Tu mundo\" se abren con tu semilla puesta y además se copia: si una web no la toma sola, pégala en su casilla. " +
+                "Si una web no responde dentro de la app, usa el botón de Chrome. Lo que descargues en el navegador se instala solo donde va.",
             style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 6.dp),
         )
     }
@@ -96,8 +100,8 @@ private fun SitesTab(onOpenUrl: (String, String) -> Unit) {
                         Text(site.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         Text(site.desc.ifBlank { site.url }, style = MaterialTheme.typography.labelSmall, color = Palette.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
+                    IconButton({ open(site, outside = true) }) { Icon(Icons.Rounded.OpenInBrowser, "Abrir en Chrome", tint = Palette.TextDim) }
                     if (site.custom) IconButton({ editing = site }) { Icon(Icons.Rounded.Edit, "Editar", tint = Palette.TextDim) }
-                    else Icon(Icons.Rounded.ChevronRight, null, tint = Palette.TextDim)
                 }
             }
         }
@@ -251,7 +255,7 @@ private fun TerrainsTab() {
 }
 
 @Composable
-private fun TexturesTab(onOpenUrl: (String, String) -> Unit) {
+private fun TexturesTab(onOpenUrl: (String, String, String?) -> Unit) {
     val packs by Content.geyserPacks.collectAsState()
     GlassCard(Modifier.enterAnim(0)) {
         CardTitle(Icons.Rounded.Palette, "Texturas para Bedrock", Palette.Bedrock)
@@ -263,7 +267,7 @@ private fun TexturesTab(onOpenUrl: (String, String) -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftButton("Buscar en MCPEDL", Icons.Rounded.TravelExplore, { onOpenUrl("https://mcpedl.com/category/texture-packs/", "MCPEDL") })
+            SoftButton("Buscar en MCPEDL", Icons.Rounded.TravelExplore, { onOpenUrl("https://mcpedl.com/category/texture-packs/", "MCPEDL", null) })
         }
     }
     if (packs.isEmpty()) {

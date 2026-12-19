@@ -37,7 +37,7 @@ import java.io.File
 /** Navegador dentro de la app: lo que se descarga se reconoce y se instala donde va. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun BrowserScreen(startUrl: String, title: String, onBack: () -> Unit) {
+fun BrowserScreen(startUrl: String, title: String, seed: String? = null, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var web by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableIntStateOf(0) }
@@ -88,6 +88,12 @@ fun BrowserScreen(startUrl: String, title: String, onBack: () -> Unit) {
                     }) { Icon(Icons.Rounded.OpenInBrowser, "Abrir afuera") }
                 }
                 if (progress in 1..99) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth())
+                seed?.let { sd ->
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AssistChip({ copyText(ctx, sd, "Semilla"); UiBus.toast("Semilla copiada: pégala en la casilla de la web") },
+                            label = { Text("Semilla: $sd") }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(16.dp)) })
+                    }
+                }
                 downloading?.let {
                     Text("Descargando $it… (sigue aunque salgas)", style = MaterialTheme.typography.labelMedium, color = Palette.Info, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 }
@@ -103,6 +109,19 @@ fun BrowserScreen(startUrl: String, title: String, onBack: () -> Unit) {
                     settings.builtInZoomControls = true
                     settings.displayZoomControls = false
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                    settings.databaseEnabled = true
+                    settings.javaScriptCanOpenWindowsAutomatically = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.setSupportMultipleWindows(false)
+                    settings.allowContentAccess = true
+                    setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    // Que el mapa reciba los gestos (arrastrar y hacer zoom) y no la app
+                    setOnTouchListener { v, e ->
+                        if (e.action == android.view.MotionEvent.ACTION_DOWN) { v.parent?.requestDisallowInterceptTouchEvent(true); if (!v.hasFocus()) v.requestFocus() }
+                        false
+                    }
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

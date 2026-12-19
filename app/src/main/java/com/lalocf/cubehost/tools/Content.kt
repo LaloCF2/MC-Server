@@ -259,17 +259,25 @@ object Content {
 
     // ---------------- Semilla ----------------
 
-    /** La semilla del mundo (del servidor encendido o leyendo los archivos del mundo). */
+    private val seedCache get() = File(AppPaths.root, "semilla-$levelName.txt")
+
+    /** La semilla del mundo: del servidor encendido, de los archivos del mundo o de server.properties. */
     suspend fun seed(): String? {
         if (ServerManager.isActive) {
-            val out = runCatching { ServerManager.sendAndCapture(listOf("seed"), 2500) }.getOrNull().orEmpty()
-            Regex("""\[(-?\d+)]""").find(out.joinToString("\n"))?.let { return it.groupValues[1] }
+            val out = runCatching { ServerManager.sendAndCapture(listOf("seed"), 3000) }.getOrNull().orEmpty()
+            Regex("""\[(-?\d+)]""").find(out.joinToString("\n"))?.let { m ->
+                runCatching { seedCache.writeText(m.groupValues[1]) }
+                return m.groupValues[1]
+            }
         }
         return withContext(Dispatchers.IO) {
-            listOf(
-                File(worldDir, "data/minecraft/world_gen_settings.dat"),
-                File(worldDir, "level.dat"),
-            ).firstNotNullOfOrNull { f -> Nbt.read(f)?.let { findSeed(it) } }?.toString()
+            // Paper 26 guarda los datos del mundo en varias carpetas: se buscan todos los .dat que pueden tenerla
+            val files = worldDir.walkTopDown().maxDepth(6)
+                .filter { it.isFile && (it.name == "level.dat" || it.name.contains("world_gen") || it.name.contains("level_overrides")) }
+                .sortedBy { if (it.name.contains("world_gen")) 0 else 1 }.toList()
+            files.firstNotNullOfOrNull { f -> Nbt.read(f)?.let { findSeed(it) } }?.toString()?.also { runCatching { seedCache.writeText(it) } }
+                ?: seedCache.takeIf { it.exists() }?.readText()?.trim()?.ifBlank { null }
+                ?: runCatching { PropertiesFile()["level-seed"] }.getOrNull()?.trim()?.ifBlank { null }
         }
     }
 
@@ -289,6 +297,9 @@ object Content {
         Site("seedmap", "Mapa de la semilla", "https://www.chunkbase.com/apps/seed-map#seed={seed}", "Todo el mapa de tu mundo: biomas, aldeas, templos, fortalezas…", "🗺️", "Tu mundo"),
         Site("slime", "Chunks de slime", "https://www.chunkbase.com/apps/slime-finder#seed={seed}", "Dónde aparecen los slimes (granjas).", "🟢", "Tu mundo"),
         Site("stronghold", "Fortalezas", "https://www.chunkbase.com/apps/stronghold-finder#seed={seed}", "Dónde está el portal al End.", "🌀", "Tu mundo"),
+        Site("seedmapview", "Seed Map View", "https://seedmapview.com/", "Otro mapa de la semilla, más ligero. La semilla se copia sola: pégala arriba.", "🧭", "Tu mundo"),
+        Site("villages", "Aldeas", "https://www.chunkbase.com/apps/village-finder#seed={seed}", "Todas las aldeas cerca de ti.", "🏘️", "Tu mundo"),
+        Site("enchant", "Mesa de encantamientos", "https://enchantmenttable.com/", "Calcula qué encantamientos salen y cómo combinar libros en el yunque.", "✨", "Herramientas"),
         Site("livemap", "Mapa en vivo del servidor", "http://127.0.0.1:8080", "Necesita el plugin squaremap (Plugins → Populares).", "📍", "Tu mundo"),
         Site("modrinth", "Modrinth", "https://modrinth.com/plugins?g=categories:paper", "Plugins y datapacks. Lo que bajes se instala solo.", "🧩", "Descargar cosas"),
         Site("pmc", "Planet Minecraft · Mapas", "https://www.planetminecraft.com/projects/?platform=1", "Mundos y mapas para bajar.", "🌍", "Descargar cosas"),
