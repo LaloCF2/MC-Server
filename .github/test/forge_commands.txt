@@ -44,3 +44,12 @@ co lookup t:1h
 execute as @a run say hola
 summon minecraft:horse 0 100 0 {Tame:1b,Variant:2,equipment:{saddle:{id:"minecraft:saddle",count:1}}}
 spectate
+give @a minecraft:diamond_sword[enchantments={"minecraft:sharpness":10},lore=[{text:"Hola",color:"gray",italic:false}],rarity="epic",damage_resistant={types:"#minecraft:is_fire"},tooltip_display={hidden_components:["minecraft:enchantments"]}] 1
+execute if entity @a[gamemode=!spectator]
+bossbar add cubehost:ronda {"text":"Tiempo de la ronda","color":"gold"}
+bossbar set cubehost:ronda max 120
+bossbar set cubehost:ronda name {"text":"⏱ 1:59","color":"gold"}
+bossbar remove cubehost:ronda
+scoreboard objectives add cubehost_muertes deathCount {"text":"☠ Muertes","color":"red"}
+execute as @a[gamemode=!spectator,scores={cubehost_muertes=1..}] run gamemode spectator @s
+spreadplayers 0 0 4 20 false @a

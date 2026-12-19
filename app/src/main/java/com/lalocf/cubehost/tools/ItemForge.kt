@@ -234,8 +234,37 @@ object ItemForge {
         val attrs: List<Attr> = emptyList(),
         val effects: List<Fx> = emptyList(),
         val potionColor: Int? = null,
+        val lore: List<String> = emptyList(),
+        val hideEnchants: Boolean = false,
+        val rarity: String = "",
+        val fireproof: Boolean = false,
     ) {
         val title get() = name.ifBlank { name(item) }
+    }
+
+    val RARITIES = listOf("" to "Normal", "uncommon" to "Poco común", "rare" to "Rara", "epic" to "Épica")
+
+    /** Las 4 piezas de armadura del mismo material que [item] (si es armadura). */
+    fun armorSet(item: String): List<String>? {
+        val m = Regex("^(\\w+)_(helmet|chestplate|leggings|boots)$").find(item) ?: return null
+        val mat = m.groupValues[1]
+        if (mat == "turtle") return null
+        return listOf("helmet", "chestplate", "leggings", "boots").map { "${mat}_$it" }
+    }
+
+    /** Las líneas que se ven al pasar el dedo por el objeto en el juego (para la vista previa). */
+    fun tooltip(f: Forged): List<Pair<String, String>> = buildList {
+        if (!f.hideEnchants) f.enchants.filterValues { it > 0 }.forEach { (k, v) -> add("ench" to "${enchName(k)} ${roman(v)}") }
+        f.effects.forEach { add("fx" to "${effectName(it.id)} ${roman(it.level)}" + if (it.seconds <= 0) " (∞)" else " (${it.seconds}s)") }
+        f.lore.filter { it.isNotBlank() }.forEach { add("lore" to it) }
+        f.attrs.forEach { add("attr" to "+${num(it.amount)} ${attrName(it.id)}") }
+        if (f.unbreakable) add("info" to "Irrompible")
+        if (f.fireproof) add("info" to "No se quema")
+    }
+
+    fun roman(n: Int): String {
+        if (n !in 1..10) return n.toString()
+        return listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")[n - 1]
     }
 
     private fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"")
@@ -255,6 +284,14 @@ object ItemForge {
         }
         if (f.unbreakable) parts += "unbreakable={}"
         if (f.glint) parts += "enchantment_glint_override=true"
+        val lore = f.lore.filter { it.isNotBlank() }
+        if (lore.isNotEmpty()) {
+            parts += if (modern) "lore=[" + lore.joinToString(",") { "{text:\"${esc(it)}\",color:\"gray\",italic:false}" } + "]"
+            else "lore=[" + lore.joinToString(",") { "'{\"text\":\"${esc(it).replace("'", "\\'")}\",\"color\":\"gray\",\"italic\":false}'" } + "]"
+        }
+        if (f.rarity.isNotBlank()) parts += "rarity=\"${f.rarity}\""
+        if (f.fireproof) parts += if (atLeast("1.21.2")) "damage_resistant={types:\"#minecraft:is_fire\"}" else "fire_resistant={}"
+        if (f.hideEnchants && modern && ench.isNotEmpty()) parts += "tooltip_display={hidden_components:[\"minecraft:enchantments\"]}"
         if (f.attrs.isNotEmpty()) {
             val slot = def(f.item)?.slot ?: "mainhand"
             val list = f.attrs.mapIndexed { i, a ->
@@ -288,7 +325,12 @@ object ItemForge {
 
     // ---------- Kits ----------
 
-    data class Kit(val id: String, val name: String, val emoji: String, val desc: String, val items: List<Forged>, val effects: List<Fx> = emptyList(), val custom: Boolean = false)
+    data class Kit(
+        val id: String, val name: String, val emoji: String, val desc: String, val items: List<Forged>,
+        val effects: List<Fx> = emptyList(), val custom: Boolean = false, val group: String = "PvP",
+    )
+
+    val KIT_GROUPS = listOf("PvP", "Divertidos", "Trabajo")
 
     private fun e(vararg p: Pair<String, Int>) = mapOf(*p)
     private fun armor(mat: String, prot: Int, extra: Map<String, Int> = emptyMap(), unbreakable: Boolean = true, name: String = "", color: String = "gold", attrs: List<Attr> = emptyList()) =
@@ -348,6 +390,7 @@ object ItemForge {
             Kit(
                 "palo", "Palo de un golpe", "🪵", "Un simple palo que tumba de un solo golpe. Lo más chistoso.",
                 listOf(Forged("stick", 1, e("knockback" to 10), "Palo legendario", "light_purple", false, true, listOf(Attr("attack_damage", 1000.0)))),
+                group = "Divertidos",
             ),
             Kit(
                 "tanque", "Tanque", "🧱", "Mucha vida y armadura, pero lento.",
@@ -381,6 +424,95 @@ object ItemForge {
                     Forged("potion", 4, name = "Furia", color = "gold", effects = listOf(Fx("strength", 3, 60), Fx("speed", 2, 60)), potionColor = 0xFFAA00),
                     Forged("diamond_sword", 1, e("sharpness" to 5)),
                 ),
+            ),
+            Kit(
+                "caballero", "Caballero", "🛡️", "Espada, escudo y armadura de hierro bien encantados.",
+                listOf(
+                    Forged("iron_sword", 1, e("sharpness" to 10, "knockback" to 1), "Espada del caballero", "white", true),
+                    Forged("shield", 1, unbreakable = true), Forged("bread", 16),
+                ) + armor("iron", 6, name = "Caballero", color = "white"),
+            ),
+            Kit(
+                "vikingo", "Vikingo", "🪓", "Hacha enorme y mucha vida.",
+                listOf(Forged("netherite_axe", 1, e("sharpness" to 30, "knockback" to 3), "Hacha vikinga", "dark_red", true), Forged("shield", 1), Forged("cooked_beef", 32)) +
+                    armor("chainmail", 6, name = "Vikingo", color = "dark_red", attrs = listOf(Attr("max_health", 4.0))),
+            ),
+            Kit(
+                "asesino", "Asesino", "🗡️", "Golpe mortal, rápido e invisible al empezar.",
+                listOf(Forged("netherite_sword", 1, e("sharpness" to 60), "Daga", "dark_purple", true, true, listOf(Attr("attack_speed", 6.0))), Forged("ender_pearl", 8)),
+                listOf(Fx("speed", 3, 0), Fx("invisibility", 1, 30)),
+            ),
+            Kit(
+                "mago", "Mago", "🧙", "Varita que lanza lejos y pociones mágicas.",
+                listOf(
+                    Forged("blaze_rod", 1, e("knockback" to 20, "fire_aspect" to 5), "Varita", "light_purple", false, true),
+                    Forged("splash_potion", 6, name = "Bola de daño", color = "dark_purple", effects = listOf(Fx("instant_damage", 2, 1)), potionColor = 0x8800FF),
+                    Forged("splash_potion", 4, name = "Curación", color = "red", effects = listOf(Fx("instant_health", 3, 1)), potionColor = 0xFF3355),
+                    Forged("splash_potion", 4, name = "Lentitud", color = "gray", effects = listOf(Fx("slowness", 4, 8)), potionColor = 0x555555),
+                    Forged("ender_pearl", 16),
+                ),
+                listOf(Fx("regeneration", 1, 0)),
+            ),
+            Kit(
+                "bombardero", "Bombardero", "💣", "TNT, mechero y protección contra explosiones.",
+                listOf(Forged("tnt", 32), Forged("flint_and_steel", 1, unbreakable = true), Forged("end_crystal", 8), Forged("obsidian", 16)) +
+                    armor("diamond", 4, e("blast_protection" to 50), name = "Antiexplosiones", color = "red"),
+            ),
+            Kit(
+                "piedra", "Solo piedra", "🪨", "Todos con lo mínimo: espadas de piedra. Pura habilidad.",
+                listOf(Forged("stone_sword", 1), Forged("bow", 1), Forged("arrow", 16), Forged("bread", 8)) + armor("leather", 1, unbreakable = false),
+            ),
+            // ---------- Divertidos ----------
+            Kit(
+                "pollo", "Pollo de batalla", "🐔", "Un pollo crudo que pega como camión.",
+                listOf(Forged("chicken", 1, e("knockback" to 30), "Pollo legendario", "yellow", false, true, listOf(Attr("attack_damage", 30.0)))),
+                listOf(Fx("jump_boost", 4, 0), Fx("slow_falling", 1, 0)), group = "Divertidos",
+            ),
+            Kit(
+                "nieve", "Guerra de nieve", "❄️", "Bolas de nieve infinitas que empujan lejos.",
+                listOf(Forged("snowball", 64), Forged("snowball", 64), Forged("snowball", 64), Forged("diamond_shovel", 1, e("knockback" to 15), "Pala de nieve", "aqua", true, true)),
+                listOf(Fx("speed", 2, 0)), group = "Divertidos",
+            ),
+            Kit(
+                "gigante", "Gigante", "🗿", "Enorme, con mucha vida, pero lento.",
+                listOf(Forged("netherite_chestplate", 1, e("protection" to 10), "Cuerpo de gigante", "gray", true, attrs = listOf(Attr("scale", 1.5), Attr("max_health", 20.0), Attr("knockback_resistance", 1.0)))),
+                listOf(Fx("slowness", 1, 0)), group = "Divertidos",
+            ),
+            Kit(
+                "hormiga", "Hormiga", "🐜", "Diminuto y rápido: difícil de golpear.",
+                listOf(Forged("leather_boots", 1, name = "Patitas", color = "green", unbreakable = true, attrs = listOf(Attr("scale", -0.7), Attr("movement_speed", 0.05)))),
+                listOf(Fx("jump_boost", 2, 0)), group = "Divertidos",
+            ),
+            Kit(
+                "pescador", "Pescador loco", "🎣", "Caña que jala a los enemigos.",
+                listOf(Forged("fishing_rod", 1, e("luck_of_the_sea" to 10, "lure" to 5, "knockback" to 5), "Caña", "aqua", true, true), Forged("cod", 32)),
+                group = "Divertidos",
+            ),
+            // ---------- Trabajo ----------
+            Kit(
+                "minero", "Minero", "⛏️", "Pico súper rápido con fortuna, antorchas y visión nocturna.",
+                listOf(Forged("netherite_pickaxe", 1, e("efficiency" to 50, "fortune" to 10, "unbreaking" to 10), "Pico del minero", "aqua", true), Forged("torch", 64), Forged("cooked_beef", 32)),
+                listOf(Fx("night_vision", 1, 0), Fx("haste", 2, 0)), group = "Trabajo",
+            ),
+            Kit(
+                "constructor", "Constructor", "🧱", "Herramientas instantáneas, bloques y élitros para volar.",
+                listOf(
+                    Forged("netherite_pickaxe", 1, e("efficiency" to 255), "Pico instantáneo", "gold", true),
+                    Forged("netherite_axe", 1, e("efficiency" to 255), "Hacha instantánea", "gold", true),
+                    Forged("netherite_shovel", 1, e("efficiency" to 255), "Pala instantánea", "gold", true),
+                    Forged("elytra", 1, unbreakable = true), Forged("firework_rocket", 64), Forged("scaffolding", 64),
+                ),
+                group = "Trabajo",
+            ),
+            Kit(
+                "inicio", "Para empezar", "🎒", "Lo básico para sobrevivir la primera noche.",
+                listOf(Forged("stone_sword", 1), Forged("stone_pickaxe", 1), Forged("stone_axe", 1), Forged("bread", 16), Forged("torch", 32), Forged("oak_log", 32), Forged("white_bed", 1)),
+                group = "Trabajo",
+            ),
+            Kit(
+                "explorador", "Explorador", "🧭", "Élitros irrompibles, cohetes, brújula y comida.",
+                listOf(Forged("elytra", 1, unbreakable = true, name = "Alas", color = "aqua"), Forged("firework_rocket", 64), Forged("compass", 1), Forged("golden_carrot", 32), Forged("water_bucket", 1)),
+                listOf(Fx("slow_falling", 1, 120)), group = "Trabajo",
             ),
         )
     }
@@ -418,6 +550,7 @@ object ItemForge {
         .put("enchants", JSONObject(f.enchants as Map<*, *>))
         .put("attrs", JSONArray(f.attrs.map { JSONObject().put("id", it.id).put("amount", it.amount) }))
         .put("effects", JSONArray(f.effects.map { JSONObject().put("id", it.id).put("level", it.level).put("seconds", it.seconds) }))
+        .put("lore", JSONArray(f.lore)).put("hideEnchants", f.hideEnchants).put("rarity", f.rarity).put("fireproof", f.fireproof)
 
     private fun forgedFromJson(o: JSONObject): Forged {
         val en = o.optJSONObject("enchants")
@@ -430,6 +563,8 @@ object ItemForge {
             List(at.length()) { at.getJSONObject(it).let { a -> Attr(a.getString("id"), a.getDouble("amount")) } },
             List(fx.length()) { fx.getJSONObject(it).let { e -> Fx(e.getString("id"), e.getInt("level"), e.getInt("seconds")) } },
             o.optInt("potionColor", -1).takeIf { it >= 0 },
+            o.optJSONArray("lore")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
+            o.optBoolean("hideEnchants"), o.optString("rarity"), o.optBoolean("fireproof"),
         )
     }
 

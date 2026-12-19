@@ -33,6 +33,14 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
     LaunchedEffect(players) { if (players.none { it.name == host }) host = players.firstOrNull()?.name ?: "" }
     var kitId by remember { mutableStateOf("guerrero") }
     var arenaSize by remember { mutableIntStateOf(40) }
+    var elimination by remember { mutableStateOf(true) }
+    var shrink by remember { mutableStateOf(false) }
+    var prize by remember { mutableStateOf(true) }
+    var spread by remember { mutableStateOf(false) }
+    var minutes by remember { mutableIntStateOf(0) }
+    val round by com.lalocf.cubehost.tools.Arena.round.collectAsState()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(round) { while (round != null) { now = System.currentTimeMillis(); delay(1000) } }
     LaunchedEffect(Unit) { ItemForge.loadKits() }
     val customs by ItemForge.customKits.collectAsState()
     val kits = customs + ItemForge.BUILTIN_KITS
@@ -69,22 +77,56 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
                     kits.forEach { k -> FilterChip(kit.id == k.id, { kitId = k.id }, label = { Text("${k.emoji} ${k.name}") }) }
                 }
                 Text(kit.desc, style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 6.dp))
+                Spacer(Modifier.height(8.dp))
+                SettingSwitch("Eliminación", "Al morir pasas a espectador; el último en pie gana", elimination, { elimination = it }, icon = Icons.Rounded.PersonOff)
+                SettingSwitch("Zona que se cierra", "El borde se hace chico poco a poco", shrink, { shrink = it }, icon = Icons.Rounded.CloseFullscreen)
+                SettingSwitch("Premio al ganador", "5 diamantes", prize, { prize = it }, icon = Icons.Rounded.EmojiEvents)
+                SettingSwitch("Repartirlos por la arena", "Cada uno aparece en un lugar distinto (elige un jugador en Arena)", spread, { spread = it }, icon = Icons.Rounded.Shuffle)
+                Text("Tiempo de la ronda", style = MaterialTheme.typography.labelLarge, color = Palette.TextDim)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to "Sin límite", 2 to "2 min", 3 to "3 min", 5 to "5 min", 10 to "10 min").forEach { (m, l) ->
+                        FilterChip(minutes == m, { minutes = m }, label = { Text(l) })
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
-                GradientButton("Empezar ronda", Icons.Rounded.PlayArrow, {
+                val r = round
+                if (r != null) {
+                    val left = if (r.minutes > 0) r.minutes * 60 - ((now - r.startedAt) / 1000).toInt() else null
+                    GlassCard(padding = PaddingValues(12.dp), highlight = Palette.Warn) {
+                        Text("🔴 Ronda en curso", style = MaterialTheme.typography.titleSmall, color = Palette.Warn)
+                        Text(
+                            listOfNotNull(
+                                left?.let { "Quedan ${it.coerceAtLeast(0) / 60}:${"%02d".format(it.coerceAtLeast(0) % 60)}" },
+                                r.alive?.let { "$it en pie" },
+                                if (r.elimination) "Eliminación" else null,
+                            ).joinToString(" · ").ifEmpty { "Peleando…" },
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    GradientButton("Terminar ronda", Icons.Rounded.Stop, { com.lalocf.cubehost.tools.Arena.stop() }, Modifier.fillMaxWidth(), colors = listOf(Palette.Info, Palette.Bedrock))
+                } else GradientButton("Empezar ronda", Icons.Rounded.PlayArrow, {
+                    if (state != ServerState.RUNNING) { UiBus.toast("Enciende el servidor primero"); return@GradientButton }
                     CmdRunner.run(
                         listOf(
                             "gamemode survival @a", "effect clear @a", "effect give @a minecraft:instant_health 1 20 true",
                             "effect give @a minecraft:saturation 1 20 true", "xp set @a 0 levels",
-                        ) + ItemForge.kitCommands("@a", kit, clearFirst = true),
+                        ) + (if (spread && host.isNotBlank()) listOf("execute at $host run spreadplayers ~ ~ 4 ${(arenaSize / 2).coerceAtLeast(6)} false @a") else emptyList()) +
+                            ItemForge.kitCommands("@a", kit, clearFirst = true),
                         silent = true,
                     )
                     countdown()
+                    AppScope.launch {
+                        delay(3500)
+                        com.lalocf.cubehost.tools.Arena.start(elimination, minutes, shrink, prize, arenaSize)
+                    }
                 }, Modifier.fillMaxWidth(), colors = listOf(Palette.Bad, Palette.Warn))
                 Spacer(Modifier.height(8.dp))
                 ActionGroup("") {
                     SoftButton("Solo dar el kit", Icons.Rounded.CardGiftcard, { CmdRunner.run(ItemForge.kitCommands("@a", kit, clearFirst = false)) })
                     SoftButton("Cuenta 3, 2, 1", Icons.Rounded.Timer, { countdown() }, tint = Palette.Warn)
-                    SoftButton("Terminar ronda", Icons.Rounded.Flag, {
+                    SoftButton("Fin y limpiar todo", Icons.Rounded.Flag, {
+                        com.lalocf.cubehost.tools.Arena.stop(silent = true)
                         CmdRunner.run(
                             listOf(
                                 "title @a title ${com.lalocf.cubehost.tools.Texts.component(com.lalocf.cubehost.tools.Texts.endText.value, "aqua")}", "clear @a", "effect clear @a",
@@ -180,6 +222,13 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
                         )
                     })
                     SoftButton("Llevar a todos", Icons.Rounded.NearMe, { if (host.isNotBlank()) CmdRunner.run("tp @a $host") })
+                    SoftButton("Repartirlos", Icons.Rounded.Shuffle, { if (host.isNotBlank()) CmdRunner.run("execute at $host run spreadplayers ~ ~ 4 ${(arenaSize / 2).coerceAtLeast(6)} false @a") })
+                    SoftButton("Muro de cristal", Icons.Rounded.Window, {
+                        if (host.isNotBlank()) { val r = (arenaSize / 2).coerceAtMost(40); CmdRunner.run(listOf(
+                            "execute at $host run fill ~-$r ~-1 ~-$r ~$r ~6 ~-$r minecraft:glass", "execute at $host run fill ~-$r ~-1 ~$r ~$r ~6 ~$r minecraft:glass",
+                            "execute at $host run fill ~-$r ~-1 ~-$r ~-$r ~6 ~$r minecraft:glass", "execute at $host run fill ~$r ~-1 ~-$r ~$r ~6 ~$r minecraft:glass",
+                        )) }
+                    }, tint = Palette.Info)
                     SoftButton("Reaparecer aquí", Icons.Rounded.Home, { if (host.isNotBlank()) CmdRunner.run("execute at $host run spawnpoint @a ~ ~ ~") })
                     SoftButton("Quitar arena", Icons.Rounded.OpenInFull, { CmdRunner.run("worldborder set 59999968") }, tint = Palette.Bad)
                 }
