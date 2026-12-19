@@ -34,3 +34,13 @@ time query day
 locate structure #minecraft:village
 locate biome minecraft:cherry_grove
 mspt
+time set noon
+time set 6000
+time add 24000
+time query day
+weather rain 300s
+effect give @a minecraft:resistance infinite 4 true
+co lookup t:1h
+execute as @a run say hola
+summon minecraft:horse 0 100 0 {Tame:1b,Variant:2,equipment:{saddle:{id:"minecraft:saddle",count:1}}}
+spectate

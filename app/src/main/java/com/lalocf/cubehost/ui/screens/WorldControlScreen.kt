@@ -100,10 +100,16 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
             else -> 2
         }
         while (true) {
-            val out = ServerManager.sendAndCapture(listOf("time query daytime", "time query day"), 700)
-            val nums = out.mapNotNull { Regex("""time is (\d+)""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.toLongOrNull() }
-            nums.getOrNull(0)?.let { clock = mcClock(it); ticksNow = it }
-            nums.getOrNull(1)?.let { dayCount = it }
+            // 26.x usa líneas de tiempo ("Timeline minecraft:day is at N tick(s)"); antes era "The time is N"
+            val out = ServerManager.sendAndCapture(listOf("time query day", "time query daytime"), 800)
+            val timeline = out.firstNotNullOfOrNull { Regex("""Timeline minecraft:day is at (\d+)""").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+            if (timeline != null) {
+                clock = mcClock(timeline); ticksNow = timeline % 24000; dayCount = timeline / 24000
+            } else {
+                val nums = out.mapNotNull { Regex("""time is (\d+)""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.toLongOrNull() }
+                nums.getOrNull(0)?.let { dayCount = it }
+                nums.getOrNull(1)?.let { clock = mcClock(it); ticksNow = it }
+            }
             delay(10_000)
         }
     }
