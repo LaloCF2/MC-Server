@@ -86,6 +86,17 @@ private val FAQ = listOf(
     "¿Las descargas siguen si salgo de la app?" to
         "Sí. Mientras se descarga o instala algo sale una notificación con el progreso y la app sigue trabajando aunque la cierres o apagues la pantalla. " +
             "El servidor también sigue encendido en segundo plano con su propia notificación.",
+    "En un celular dice \"Unrecognized VM option\" y no enciende" to
+        "Algunos teléfonos (de 32 bits o con poca RAM) traen una Java más sencilla sin algunas opciones. La app ya pregunta a Java qué opciones tiene " +
+            "y quita las que no conoce; si aun así falla, la quita sola y vuelve a intentar. En teléfonos de 2 GB usa unos 1000 MB de RAM en Ajustes.",
+    "¿Cómo juego en otro mundo?" to
+        "Mundos → \"Jugar en este\" (con el servidor apagado). Puedes tener varios: crear uno nuevo, agregar uno desde un .zip, copiar o renombrar. " +
+            "Los demás se quedan guardados.",
+    "¿Cómo deshago lo que destruyó alguien?" to
+        "Más → Protección → instala CoreProtect. Desde ese momento guarda todo. Para deshacer elige al jugador y el tiempo y toca \"Todo lo que hizo\". " +
+            "También deshace explosiones de creeper, TNT y fuego.",
+    "¿Cómo protegen sus casas los jugadores?" to
+        "Instala GriefPrevention en Más → Protección. Cada jugador toca dos esquinas con una pala de oro y su terreno queda protegido; con /trust deja entrar a un amigo.",
     "¿Cómo actualizo CubeHost?" to
         "Ajustes → Acerca de → \"Buscar actualización de la app\". También te llega un aviso cuando sale una versión nueva. " +
             "Se descarga en segundo plano y al terminar tocas la notificación para instalarla encima (no se pierde nada).",

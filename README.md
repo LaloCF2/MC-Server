@@ -80,6 +80,20 @@ El flujo **Prueba de CubeHost Skins** comprueba que la extensión carga en el Ge
 Las descargas e instalaciones siguen aunque cierres la app (servicio con notificación de progreso). La app revisa los releases de
 este repositorio y baja la nueva versión con el administrador de descargas de Android.
 
+### Protección y administración
+Más → Protección instala y maneja CoreProtect (historial y deshacer), GriefPrevention (terrenos), EssentialsX (volar, modo dios,
+silenciar, ocultar), OpenInv, Grim (anti-trampas), AuthMe (contraseñas) y LuckPerms. La ficha de cada jugador está por pestañas
+(Rápido, Mover, Objetos, Control, Diversión, Skin y admin), muestra vida, comida, nivel y posición, y deja ver su inventario.
+
+### Mundos, reglas y control del mundo
+Varios mundos con "Jugar en este", agregar desde .zip, copiar y renombrar; respaldos con nombre, automáticos y límite; fechas en
+12 horas. Las 59 reglas del juego con estilos de una sola vez. Control del mundo con la hora real del mundo, clima por tiempo y
+búsqueda de aldeas, fortalezas, biomas y más.
+
+### Teléfonos con poca RAM o de 32 bits
+Antes de encender, la app pregunta a Java qué opciones `-XX` tiene y quita las que no conoce (por ejemplo las de G1); si Java aun así
+rechaza una, la quita sola y vuelve a intentar.
+
 ### Otras novedades
 Play Protect: se quitaron los permisos de arranque automático y de excepción directa de batería; la app muestra el SHA-256 de su APK
 y el formulario de Google, y el flujo de compilación lo publica en el resumen. Tema claro/oscuro/sistema, avisos en Inicio (batería, restricciones, red, temperatura, espacio), estado de la batería que se actualiza al volver a la app, reglas del juego, respaldos automáticos.
