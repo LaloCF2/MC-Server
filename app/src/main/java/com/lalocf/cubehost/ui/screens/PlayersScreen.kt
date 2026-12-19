@@ -63,6 +63,10 @@ import com.lalocf.cubehost.ui.components.CmdRunner
 import com.lalocf.cubehost.ui.components.CommandDialog
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.launch
 import com.lalocf.cubehost.ui.components.GlassCard
 import com.lalocf.cubehost.ui.components.InputDialog
@@ -319,7 +323,17 @@ private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit, onForge: (Int) -> 
     var javaSkin by remember { mutableStateOf(false) }
     var urlSkin by remember { mutableStateOf(false) }
     var pos by remember { mutableStateOf<String?>(null) }
+    var sheetTab by remember { mutableIntStateOf(0) }
+    var showInv by remember { mutableStateOf<String?>(null) }
+    var sayAs by remember { mutableStateOf(false) }
+    val stats = remember { mutableStateMapOf<String, String>() }
     val n = p.name
+    LaunchedEffect(n) {
+        if (ServerManager.state.value != ServerState.RUNNING) return@LaunchedEffect
+        val keys = listOf("Health", "foodLevel", "XpLevel", "playerGameType", "Dimension", "Pos")
+        val out = ServerManager.sendAndCapture(keys.map { "data get entity $n $it" }, 1500).filter { it.contains("entity data") }
+        out.forEachIndexed { i, line -> keys.getOrNull(i)?.let { stats[it] = line.substringAfter("entity data:").trim() } }
+    }
     val others = ServerManager.players.collectAsState().value.filter { it.name != n }
     fun run(vararg c: String) = CmdRunner.run(c.toList())
     fun lib(title: String) = com.lalocf.cubehost.tools.CommandLibrary.all.firstOrNull { it.second.title == title }?.second
@@ -343,115 +357,176 @@ private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit, onForge: (Int) -> 
                 }
             }
 
-            ActionGroup("Modo de juego") {
-                listOf("survival" to "Supervivencia", "creative" to "Creativo", "adventure" to "Aventura", "spectator" to "Espectador").forEach { (k, l) ->
-                    SoftButton(l, Icons.Rounded.SportsEsports, { run("gamemode $k $n") })
+            PlayerStats(n, stats)
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("⚡ Rápido", "🧭 Mover", "🎒 Objetos", "🛡️ Control", "🎉 Diversión", "👤 Skin y admin").forEachIndexed { i, l ->
+                    FilterChip(sheetTab == i, { sheetTab = i }, label = { Text(l) })
                 }
             }
-
-            ActionGroup("Rápidas") {
-                SoftButton("Curar", Icons.Rounded.Favorite, { run("effect give $n instant_health 1 10 true") }, tint = Palette.Ok)
-                SoftButton("Alimentar", Icons.Rounded.Restaurant, { run("effect give $n saturation 2 20 true") }, tint = Palette.Ok)
-                SoftButton("Visión nocturna", Icons.Rounded.Visibility, { run("effect give $n night_vision 600 0 true") }, tint = Palette.Info)
-                SoftButton("Velocidad", Icons.Rounded.DirectionsRun, { run("effect give $n speed 300 1 true") }, tint = Palette.Info)
-                SoftButton("Fuerza", Icons.Rounded.FitnessCenter, { run("effect give $n strength 300 1 true") }, tint = Palette.Warn)
-                SoftButton("Resistencia", Icons.Rounded.Shield, { run("effect give $n resistance 300 2 true") }, tint = Palette.Info)
-                SoftButton("Respirar bajo el agua", Icons.Rounded.WaterDrop, { run("effect give $n water_breathing 600 0 true") }, tint = Palette.Info)
-                SoftButton("Invisible", Icons.Rounded.VisibilityOff, { run("effect give $n invisibility 300 0 true") }, tint = Palette.TextDim)
-                SoftButton("Brillar", Icons.Rounded.AutoAwesome, { run("effect give $n glowing 120 0 true") }, tint = Palette.Warn)
-                SoftButton("Otro efecto…", Icons.Rounded.Science, { open("Dar efecto") })
-                SoftButton("Quitar efectos", Icons.Rounded.Block, { run("effect clear $n") }, tint = Palette.TextDim)
-                SoftButton("Ver posición", Icons.Rounded.MyLocation, {
-                    if (ServerManager.state.value == ServerState.RUNNING) com.lalocf.cubehost.core.AppScope.launch {
-                        val out = ServerManager.sendAndCapture(listOf("data get entity $n Pos"), 900)
-                        val nums = out.firstOrNull { it.contains("entity data") }?.let { Regex("""-?\d+(?:\.\d+)?""").findAll(it.substringAfter("data:")).map { m -> m.value.toDouble().toInt() }.toList() }
-                        pos = if (nums != null && nums.size >= 3) "X ${nums[0]}  Y ${nums[1]}  Z ${nums[2]}" else "No se pudo leer la posición"
+            when (sheetTab) {
+                0 -> {
+                    ActionGroup("Modo de juego") {
+                        listOf("survival" to "Supervivencia", "creative" to "Creativo", "adventure" to "Aventura", "spectator" to "Espectador").forEach { (k, l) ->
+                            SoftButton(l, Icons.Rounded.SportsEsports, { run("gamemode $k $n") })
+                        }
                     }
-                }, tint = Palette.Info)
-            }
-
-            ActionGroup("Teletransporte") {
-                SoftButton("Traer a todos aquí", Icons.Rounded.GroupAdd, { run("tp @a $n") }, tint = Palette.Bedrock)
-                others.take(6).forEach { o -> SoftButton("Ir con ${o.name}", Icons.Rounded.NearMe, { run("tp $n ${o.name}") }, tint = Palette.Bedrock) }
-                others.take(6).forEach { o -> SoftButton("Traer a ${o.name}", Icons.Rounded.PersonPinCircle, { run("tp ${o.name} $n") }, tint = Palette.TextDim) }
-                SoftButton("Coordenadas…", Icons.Rounded.Explore, { dialog = lib("Ir a coordenadas") })
-                SoftButton("Nether", Icons.Rounded.LocalFireDepartment, { run("execute in minecraft:the_nether run tp $n 0 100 0") }, tint = Palette.Bad)
-                SoftButton("End", Icons.Rounded.DarkMode, { run("execute in minecraft:the_end run tp $n 100 50 0") }, tint = Palette.Info)
-                SoftButton("Mundo normal", Icons.Rounded.Public, { run("execute in minecraft:overworld run tp $n 0 100 0") }, tint = Palette.Ok)
-                SoftButton("Su spawn aquí", Icons.Rounded.Bed, { run("spawnpoint $n") }, tint = Palette.TextDim)
-                SoftButton("Spawn del mundo aquí", Icons.Rounded.Flag, { run("execute at $n run setworldspawn ~ ~ ~") }, tint = Palette.TextDim)
-            }
-
-            ActionGroup("Forja") {
-                SoftButton("Forjar arma o armadura", Icons.Rounded.Construction, { onForge(0) }, tint = Palette.Warn)
-                SoftButton("Dar un kit", Icons.Rounded.Backpack, { onForge(1) }, tint = Palette.Ok)
-                SoftButton("Efectos a medida", Icons.Rounded.Science, { onForge(2) }, tint = Palette.Bedrock)
-                SoftButton("Encantar su mano al 255", Icons.Rounded.AutoAwesome, {
-                    run(com.lalocf.cubehost.tools.ItemForge.enchantHeld(n, mapOf("sharpness" to 255, "unbreaking" to 255, "fire_aspect" to 10, "looting" to 10)))
-                }, tint = Palette.Bad)
-            }
-
-            ActionGroup("Objetos y experiencia") {
-                SoftButton("Dar objeto…", Icons.Rounded.CardGiftcard, { open("Dar objeto") })
-                SoftButton("Kit de diamante", Icons.Rounded.Diamond, {
-                    run(
-                        "give $n diamond_sword", "give $n diamond_pickaxe", "give $n diamond_axe", "give $n diamond_helmet",
-                        "give $n diamond_chestplate", "give $n diamond_leggings", "give $n diamond_boots", "give $n cooked_beef 32", "give $n torch 64",
+                    ActionGroup("Rápidas") {
+                        SoftButton("Curar", Icons.Rounded.Favorite, { run("effect give $n instant_health 1 10 true") }, tint = Palette.Ok)
+                        SoftButton("Alimentar", Icons.Rounded.Restaurant, { run("effect give $n saturation 2 20 true") }, tint = Palette.Ok)
+                        SoftButton("Visión nocturna", Icons.Rounded.Visibility, { run("effect give $n night_vision 600 0 true") }, tint = Palette.Info)
+                        SoftButton("Velocidad", Icons.Rounded.DirectionsRun, { run("effect give $n speed 300 1 true") }, tint = Palette.Info)
+                        SoftButton("Fuerza", Icons.Rounded.FitnessCenter, { run("effect give $n strength 300 1 true") }, tint = Palette.Warn)
+                        SoftButton("Resistencia", Icons.Rounded.Shield, { run("effect give $n resistance 300 2 true") }, tint = Palette.Info)
+                        SoftButton("Respirar bajo el agua", Icons.Rounded.WaterDrop, { run("effect give $n water_breathing 600 0 true") }, tint = Palette.Info)
+                        SoftButton("Invisible", Icons.Rounded.VisibilityOff, { run("effect give $n invisibility 300 0 true") }, tint = Palette.TextDim)
+                        SoftButton("Brillar", Icons.Rounded.AutoAwesome, { run("effect give $n glowing 120 0 true") }, tint = Palette.Warn)
+                        SoftButton("Otro efecto…", Icons.Rounded.Science, { open("Dar efecto") })
+                        SoftButton("Quitar efectos", Icons.Rounded.Block, { run("effect clear $n") }, tint = Palette.TextDim)
+                        SoftButton("Ver posición", Icons.Rounded.MyLocation, {
+                            if (ServerManager.state.value == ServerState.RUNNING) com.lalocf.cubehost.core.AppScope.launch {
+                                val out = ServerManager.sendAndCapture(listOf("data get entity $n Pos"), 900)
+                                val nums = out.firstOrNull { it.contains("entity data") }?.let { Regex("""-?\d+(?:\.\d+)?""").findAll(it.substringAfter("data:")).map { m -> m.value.toDouble().toInt() }.toList() }
+                                pos = if (nums != null && nums.size >= 3) "X ${nums[0]}  Y ${nums[1]}  Z ${nums[2]}" else "No se pudo leer la posición"
+                            }
+                        }, tint = Palette.Info)
+                    }
+                }
+                1 -> {
+                    ActionGroup("Teletransporte") {
+                        SoftButton("Traer a todos aquí", Icons.Rounded.GroupAdd, { run("tp @a $n") }, tint = Palette.Bedrock)
+                        others.take(6).forEach { o -> SoftButton("Ir con ${o.name}", Icons.Rounded.NearMe, { run("tp $n ${o.name}") }, tint = Palette.Bedrock) }
+                        others.take(6).forEach { o -> SoftButton("Traer a ${o.name}", Icons.Rounded.PersonPinCircle, { run("tp ${o.name} $n") }, tint = Palette.TextDim) }
+                        SoftButton("Coordenadas…", Icons.Rounded.Explore, { dialog = lib("Ir a coordenadas") })
+                        SoftButton("Nether", Icons.Rounded.LocalFireDepartment, { run("execute in minecraft:the_nether run tp $n 0 100 0") }, tint = Palette.Bad)
+                        SoftButton("End", Icons.Rounded.DarkMode, { run("execute in minecraft:the_end run tp $n 100 50 0") }, tint = Palette.Info)
+                        SoftButton("Mundo normal", Icons.Rounded.Public, { run("execute in minecraft:overworld run tp $n 0 100 0") }, tint = Palette.Ok)
+                        SoftButton("Su spawn aquí", Icons.Rounded.Bed, { run("spawnpoint $n") }, tint = Palette.TextDim)
+                        SoftButton("Spawn del mundo aquí", Icons.Rounded.Flag, { run("execute at $n run setworldspawn ~ ~ ~") }, tint = Palette.TextDim)
+                    }
+                }
+                2 -> {
+                    ActionGroup("Inventario") {
+                        SoftButton("Ver inventario", Icons.Rounded.Inventory2, { showInv = "Inventory" }, tint = Palette.Info)
+                        SoftButton("Ver cofre de ender", Icons.Rounded.Inventory, { showInv = "EnderItems" }, tint = Palette.Bedrock)
+                        SoftButton("Quitar un objeto…", Icons.Rounded.RemoveCircle, { dialog = lib("Quitar un objeto") }, tint = Palette.Warn)
+                    }
+                    ActionGroup("Forja") {
+                        SoftButton("Forjar arma o armadura", Icons.Rounded.Construction, { onForge(0) }, tint = Palette.Warn)
+                        SoftButton("Dar un kit", Icons.Rounded.Backpack, { onForge(1) }, tint = Palette.Ok)
+                        SoftButton("Efectos a medida", Icons.Rounded.Science, { onForge(2) }, tint = Palette.Bedrock)
+                        SoftButton("Encantar su mano al 255", Icons.Rounded.AutoAwesome, {
+                            run(com.lalocf.cubehost.tools.ItemForge.enchantHeld(n, mapOf("sharpness" to 255, "unbreaking" to 255, "fire_aspect" to 10, "looting" to 10)))
+                        }, tint = Palette.Bad)
+                    }
+                    ActionGroup("Objetos y experiencia") {
+                        SoftButton("Dar objeto…", Icons.Rounded.CardGiftcard, { open("Dar objeto") })
+                        SoftButton("Kit de diamante", Icons.Rounded.Diamond, {
+                            run(
+                                "give $n diamond_sword", "give $n diamond_pickaxe", "give $n diamond_axe", "give $n diamond_helmet",
+                                "give $n diamond_chestplate", "give $n diamond_leggings", "give $n diamond_boots", "give $n cooked_beef 32", "give $n torch 64",
+                            )
+                        }, tint = Palette.Info)
+                        SoftButton("Kit de inicio", Icons.Rounded.Backpack, {
+                            run("give $n stone_sword", "give $n stone_pickaxe", "give $n stone_axe", "give $n bread 16", "give $n torch 32", "give $n oak_log 32", "give $n white_bed")
+                        }, tint = Palette.Ok)
+                        SoftButton("Elytra y cohetes", Icons.Rounded.FlightTakeoff, { run("give $n elytra", "give $n firework_rocket 64") }, tint = Palette.Bedrock)
+                        SoftButton("Tótem", Icons.Rounded.HealthAndSafety, { run("give $n totem_of_undying") }, tint = Palette.Warn)
+                        SoftButton("+10 niveles", Icons.Rounded.Star, { run("xp add $n 10 levels") }, tint = Palette.Ok)
+                        SoftButton("+30 niveles", Icons.Rounded.Stars, { run("xp add $n 30 levels") }, tint = Palette.Ok)
+                        SoftButton("Quitar experiencia", Icons.Rounded.StarBorder, { run("xp set $n 0 levels", "xp set $n 0 points") }, tint = Palette.TextDim)
+                        SoftButton("Encantar mano…", Icons.Rounded.AutoFixHigh, { open("Encantar lo que tiene en la mano") })
+                        SoftButton("Vaciar inventario", Icons.Rounded.DeleteSweep, { confirm = "¿Vaciar el inventario de $n?" to listOf("clear $n") }, tint = Palette.Bad)
+                    }
+                }
+                3 -> {
+                    ActionGroup("Controlar") {
+                        SoftButton("Congelar", Icons.Rounded.AcUnit, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("movement_speed")} base set 0", "attribute $n ${com.lalocf.cubehost.tools.Mc.attr("jump_strength")} base set 0") }, tint = Palette.Info)
+                        SoftButton("Descongelar", Icons.Rounded.DirectionsWalk, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("movement_speed")} base reset", "attribute $n ${com.lalocf.cubehost.tools.Mc.attr("jump_strength")} base reset") }, tint = Palette.Ok)
+                        SoftButton("Inmortal", Icons.Rounded.Shield, { run("effect give $n resistance infinite 4 true", "effect give $n saturation infinite 0 true", "effect give $n fire_resistance infinite 0 true") }, tint = Palette.Warn)
+                        SoftButton("Quitar inmortal", Icons.Rounded.ShieldMoon, { run("effect clear $n resistance", "effect clear $n saturation", "effect clear $n fire_resistance") }, tint = Palette.TextDim)
+                        SoftButton("Castigo 5 min", Icons.Rounded.Gavel, {
+                            run("gamemode adventure $n", "effect give $n slowness 300 3 true", "effect give $n mining_fatigue 300 4 true", "effect give $n weakness 300 4 true",
+                                "title $n title {\"text\":\"Castigado 5 min\",\"color\":\"red\"}")
+                        }, tint = Palette.Bad)
+                        SoftButton("Perdonar", Icons.Rounded.Handshake, { run("effect clear $n", "gamemode survival $n") }, tint = Palette.Ok)
+                        SoftButton("Reiniciar jugador", Icons.Rounded.RestartAlt, { confirm = "¿Dejar a $n como nuevo? Se borra su inventario, experiencia y efectos." to listOf("clear $n", "xp set $n 0 levels", "xp set $n 0 points", "effect clear $n", "gamemode survival $n") }, tint = Palette.Bad)
+                        SoftButton("Hacer que diga algo…", Icons.Rounded.RecordVoiceOver, { sayAs = true }, tint = Palette.Info)
+                        if (others.isNotEmpty()) others.take(4).forEach { o ->
+                            SoftButton("Que ${o.name} lo vigile", Icons.Rounded.Visibility, { run("gamemode spectator ${o.name}", "spectate $n ${o.name}") }, tint = Palette.TextDim)
+                        }
+                    }
+                    if (com.lalocf.cubehost.tools.Protection.essentials) ActionGroup("Con EssentialsX") {
+                        SoftButton("Volar sí/no", Icons.Rounded.FlightTakeoff, { run("fly $n") }, tint = Palette.Info)
+                        SoftButton("Modo dios sí/no", Icons.Rounded.Star, { run("god $n") }, tint = Palette.Warn)
+                        SoftButton("Silenciar sí/no", Icons.Rounded.VolumeOff, { run("mute $n") }, tint = Palette.Bad)
+                        SoftButton("Invisible para todos sí/no", Icons.Rounded.VisibilityOff, { run("vanish $n") }, tint = Palette.TextDim)
+                        SoftButton("Curar todo", Icons.Rounded.Healing, { run("heal $n") }, tint = Palette.Ok)
+                        SoftButton("Velocidad x3", Icons.Rounded.DirectionsRun, { run("speed walk 3 $n") }, tint = Palette.Info)
+                    } else Text(
+                        "Instala EssentialsX (Más → Protección) para volar, modo dios, silenciar y ocultar jugadores.",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 8.dp),
                     )
-                }, tint = Palette.Info)
-                SoftButton("Kit de inicio", Icons.Rounded.Backpack, {
-                    run("give $n stone_sword", "give $n stone_pickaxe", "give $n stone_axe", "give $n bread 16", "give $n torch 32", "give $n oak_log 32", "give $n white_bed")
-                }, tint = Palette.Ok)
-                SoftButton("Elytra y cohetes", Icons.Rounded.FlightTakeoff, { run("give $n elytra", "give $n firework_rocket 64") }, tint = Palette.Bedrock)
-                SoftButton("Tótem", Icons.Rounded.HealthAndSafety, { run("give $n totem_of_undying") }, tint = Palette.Warn)
-                SoftButton("+10 niveles", Icons.Rounded.Star, { run("xp add $n 10 levels") }, tint = Palette.Ok)
-                SoftButton("+30 niveles", Icons.Rounded.Stars, { run("xp add $n 30 levels") }, tint = Palette.Ok)
-                SoftButton("Quitar experiencia", Icons.Rounded.StarBorder, { run("xp set $n 0 levels", "xp set $n 0 points") }, tint = Palette.TextDim)
-                SoftButton("Encantar mano…", Icons.Rounded.AutoFixHigh, { open("Encantar lo que tiene en la mano") })
-                SoftButton("Vaciar inventario", Icons.Rounded.DeleteSweep, { confirm = "¿Vaciar el inventario de $n?" to listOf("clear $n") }, tint = Palette.Bad)
-            }
-
-            ActionGroup("Diversión") {
-                if (com.lalocf.cubehost.tools.Mc.hasScale) {
-                    SoftButton("Pequeñito", Icons.Rounded.ZoomOut, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("scale")} base set 0.4") })
-                    SoftButton("Normal", Icons.Rounded.Person, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("scale")} base set 1") }, tint = Palette.Ok)
-                    SoftButton("Gigante", Icons.Rounded.ZoomIn, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("scale")} base set 2.5") })
+                    if (com.lalocf.cubehost.tools.Protection.coreprotect) ActionGroup("Historial (CoreProtect)") {
+                        SoftButton("Qué rompió (1 día)", Icons.Rounded.History, { run("co lookup u:$n t:1d a:-block") }, tint = Palette.Info)
+                        SoftButton("Deshacer lo de 1 h", Icons.Rounded.Undo, { confirm = "¿Deshacer todo lo que hizo $n en la última hora?" to listOf("co rollback u:$n t:1h r:#global") }, tint = Palette.Warn)
+                        SoftButton("Deshacer lo de 1 día", Icons.Rounded.Undo, { confirm = "¿Deshacer todo lo que hizo $n en el último día?" to listOf("co rollback u:$n t:1d r:#global") }, tint = Palette.Bad)
+                    }
                 }
-                SoftButton("Congelar", Icons.Rounded.AcUnit, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("movement_speed")} base set 0") }, tint = Palette.Info)
-                SoftButton("Descongelar", Icons.Rounded.DirectionsWalk, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("movement_speed")} base set 0.1") }, tint = Palette.Ok)
-                SoftButton("Fuegos artificiales", Icons.Rounded.Celebration, { run("execute at $n run summon firework_rocket ~ ~1 ~ {LifeTime:20}") }, tint = Palette.Warn)
-                SoftButton("Rayo", Icons.Rounded.Bolt, { run("execute at $n run summon lightning_bolt ~ ~ ~") }, tint = Palette.Bad)
-                SoftButton("Invocar mob…", Icons.Rounded.Pets, { dialog = lib("Invocar") })
-                SoftButton("Saltar alto", Icons.Rounded.ArrowUpward, { run("effect give $n jump_boost 60 3 true") })
-                SoftButton("Flotar", Icons.Rounded.Air, { run("effect give $n levitation 5 1 true") }, tint = Palette.Info)
-                SoftButton("Caída lenta", Icons.Rounded.Paragliding, { run("effect give $n slow_falling 60 0 true") }, tint = Palette.Info)
-            }
-
-            ActionGroup("Skin") {
-                SoftButton("Ver y recargar skin", Icons.Rounded.Refresh, { skinDialog = true }, tint = Palette.Bedrock)
-                if (com.lalocf.cubehost.tools.Skins.skinsRestorerInstalled) {
-                    SoftButton("Skin de cuenta Java…", Icons.Rounded.Checkroom, { javaSkin = true })
-                    SoftButton("Skin desde imagen…", Icons.Rounded.Image, { urlSkin = true })
+                4 -> {
+                    ActionGroup("Diversión") {
+                        if (com.lalocf.cubehost.tools.Mc.hasScale) {
+                            SoftButton("Pequeñito", Icons.Rounded.ZoomOut, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("scale")} base set 0.4") })
+                            SoftButton("Normal", Icons.Rounded.Person, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("scale")} base set 1") }, tint = Palette.Ok)
+                            SoftButton("Gigante", Icons.Rounded.ZoomIn, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("scale")} base set 2.5") })
+                        }
+                        SoftButton("Congelar", Icons.Rounded.AcUnit, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("movement_speed")} base set 0") }, tint = Palette.Info)
+                        SoftButton("Descongelar", Icons.Rounded.DirectionsWalk, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("movement_speed")} base set 0.1") }, tint = Palette.Ok)
+                        SoftButton("Fuegos artificiales", Icons.Rounded.Celebration, { run("execute at $n run summon firework_rocket ~ ~1 ~ {LifeTime:20}") }, tint = Palette.Warn)
+                        SoftButton("Rayo", Icons.Rounded.Bolt, { run("execute at $n run summon lightning_bolt ~ ~ ~") }, tint = Palette.Bad)
+                        SoftButton("Invocar mob…", Icons.Rounded.Pets, { dialog = lib("Invocar") })
+                        SoftButton("Saltar alto", Icons.Rounded.ArrowUpward, { run("effect give $n jump_boost 60 3 true") })
+                        SoftButton("Flotar", Icons.Rounded.Air, { run("effect give $n levitation 5 1 true") }, tint = Palette.Info)
+                        SoftButton("Caída lenta", Icons.Rounded.Paragliding, { run("effect give $n slow_falling 60 0 true") }, tint = Palette.Info)
+                    }
+                    ActionGroup("Más diversión") {
+                        SoftButton("Darle un caballo", Icons.Rounded.Pets, { run("execute at $n run summon minecraft:horse ~ ~ ~ {Tame:1b,Variant:2,equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}") }, tint = Palette.Ok)
+                        SoftButton("Lobo mascota", Icons.Rounded.Pets, { run("execute at $n run summon minecraft:wolf ~ ~ ~ {Owner:[I;0,0,0,0]}", "execute at $n run data modify entity @e[type=minecraft:wolf,limit=1,sort=nearest] Owner set from entity $n UUID") }, tint = Palette.Info)
+                        SoftButton("Lluvia de diamantes", Icons.Rounded.Diamond, { run("execute at $n run summon minecraft:item ~ ~5 ~ {Item:{id:\"minecraft:diamond\",count:16}}") }, tint = Palette.Info)
+                        SoftButton("Lanzar al cielo", Icons.Rounded.RocketLaunch, { run("effect give $n levitation 2 30 true", "effect give $n slow_falling 15 0 true") }, tint = Palette.Warn)
+                        SoftButton("Jaula de cristal", Icons.Rounded.Window, { run("execute at $n run fill ~-1 ~-1 ~-1 ~1 ~2 ~1 minecraft:glass hollow") }, tint = Palette.TextDim)
+                        SoftButton("Quitar jaula", Icons.Rounded.Close, { run("execute at $n run fill ~-1 ~-1 ~-1 ~1 ~2 ~1 minecraft:air replace minecraft:glass") }, tint = Palette.TextDim)
+                    }
                 }
-            }
-
-            ActionGroup("Administración") {
-                SoftButton("Hacer admin", Icons.Rounded.AdminPanelSettings, { run("op $n") })
-                SoftButton("Quitar admin", Icons.Rounded.RemoveModerator, { run("deop $n") }, tint = Palette.TextDim)
-                SoftButton("Permitir en lista blanca", Icons.Rounded.VerifiedUser, {
-                    run(if (p.bedrock) "fwhitelist add ${n.removePrefix(".")}" else "whitelist add $n")
-                }, tint = Palette.Ok)
-                SoftButton("Mensaje", Icons.Rounded.ChatBubble, { dialog = lib("Mensaje privado") }, tint = Palette.Info)
-                SoftButton("Título en pantalla", Icons.Rounded.Title, { dialog = lib("Título en pantalla") }, tint = Palette.Info)
-                SoftButton("Expulsar", Icons.Rounded.Logout, { dialog = lib("Expulsar") }, tint = Palette.Warn)
-                SoftButton("Banear", Icons.Rounded.Block, { dialog = lib("Banear") }, tint = Palette.Bad)
-                SoftButton("Banear IP", Icons.Rounded.GppBad, { dialog = lib("Banear IP") }, tint = Palette.Bad)
-                SoftButton("Matar", Icons.Rounded.Dangerous, { confirm = "¿Matar a $n? Reaparecerá." to listOf("kill $n") }, tint = Palette.Bad)
+                else -> {
+                    ActionGroup("Skin") {
+                        SoftButton("Ver y recargar skin", Icons.Rounded.Refresh, { skinDialog = true }, tint = Palette.Bedrock)
+                        if (com.lalocf.cubehost.tools.Skins.skinsRestorerInstalled) {
+                            SoftButton("Skin de cuenta Java…", Icons.Rounded.Checkroom, { javaSkin = true })
+                            SoftButton("Skin desde imagen…", Icons.Rounded.Image, { urlSkin = true })
+                        }
+                    }
+                    ActionGroup("Administración") {
+                        SoftButton("Hacer admin", Icons.Rounded.AdminPanelSettings, { run("op $n") })
+                        SoftButton("Quitar admin", Icons.Rounded.RemoveModerator, { run("deop $n") }, tint = Palette.TextDim)
+                        SoftButton("Permitir en lista blanca", Icons.Rounded.VerifiedUser, {
+                            run(if (p.bedrock) "fwhitelist add ${n.removePrefix(".")}" else "whitelist add $n")
+                        }, tint = Palette.Ok)
+                        SoftButton("Mensaje", Icons.Rounded.ChatBubble, { dialog = lib("Mensaje privado") }, tint = Palette.Info)
+                        SoftButton("Título en pantalla", Icons.Rounded.Title, { dialog = lib("Título en pantalla") }, tint = Palette.Info)
+                        SoftButton("Expulsar", Icons.Rounded.Logout, { dialog = lib("Expulsar") }, tint = Palette.Warn)
+                        SoftButton("Banear", Icons.Rounded.Block, { dialog = lib("Banear") }, tint = Palette.Bad)
+                        SoftButton("Banear IP", Icons.Rounded.GppBad, { dialog = lib("Banear IP") }, tint = Palette.Bad)
+                        SoftButton("Matar", Icons.Rounded.Dangerous, { confirm = "¿Matar a $n? Reaparecerá." to listOf("kill $n") }, tint = Palette.Bad)
+                    }
+                }
             }
         }
     }
 
     dialog?.let { d -> CommandDialog(d, preset = mapOf("p" to n, "a" to n), onDismiss = { dialog = null }) }
+    showInv?.let { what -> InventoryDialog(n, what, onDismiss = { showInv = null }) }
+    if (sayAs) InputDialog("Que $n diga…", "Mensaje", confirm = "Decir", onConfirm = { CmdRunner.run("execute as $n run say $it") }, onDismiss = { sayAs = false })
     confirm?.let { (text, cmds) ->
         com.lalocf.cubehost.ui.components.ConfirmDialog("Confirmar", text, confirm = "Sí", danger = true, onConfirm = { CmdRunner.run(cmds) }, onDismiss = { confirm = null })
     }
@@ -560,5 +635,74 @@ private fun SkinFixDialog(onDismiss: () -> Unit) {
             }) { Text(if (working) "Instalando…" else "Arreglar", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cerrar") } },
+    )
+}
+
+/** Vida, comida, nivel, modo y lugar del jugador (leídos del servidor al abrir su ficha). */
+@Composable
+private fun PlayerStats(n: String, stats: Map<String, String>) {
+    if (stats.isEmpty()) return
+    fun num(k: String) = stats[k]?.let { Regex("""-?\d+(?:\.\d+)?""").find(it)?.value?.toDoubleOrNull() }
+    val health = num("Health")
+    val food = num("foodLevel")
+    val level = num("XpLevel")
+    val mode = when (num("playerGameType")?.toInt()) {
+        0 -> "Supervivencia"; 1 -> "Creativo"; 2 -> "Aventura"; 3 -> "Espectador"; else -> null
+    }
+    val dim = stats["Dimension"]?.let {
+        when {
+            it.contains("nether") -> "Nether"
+            it.contains("end") -> "End"
+            else -> "Mundo normal"
+        }
+    }
+    val pos = stats["Pos"]?.let { Regex("""-?\d+(?:\.\d+)?""").findAll(it).map { m -> m.value.toDouble().toInt() }.toList() }?.takeIf { it.size >= 3 }
+    Spacer(Modifier.height(10.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        health?.let { Pill("❤ ${"%.0f".format(it / 2)}/10", color = Palette.Bad) }
+        food?.let { Pill("🍗 ${it.toInt() / 2}/10", color = Palette.Warn) }
+        level?.let { Pill("⭐ Nivel ${it.toInt()}", color = Palette.Ok) }
+        mode?.let { Pill(it, color = Palette.Info) }
+        dim?.let { Pill(it, color = Palette.Bedrock) }
+        pos?.let { Pill("📍 ${it[0]}, ${it[1]}, ${it[2]}", color = Palette.TextDim) }
+    }
+}
+
+/** Lo que trae en el inventario o en el cofre de ender. */
+@Composable
+private fun InventoryDialog(n: String, what: String, onDismiss: () -> Unit) {
+    var items by remember { mutableStateOf<List<Pair<String, Int>>?>(null) }
+    LaunchedEffect(what) {
+        if (ServerManager.state.value != ServerState.RUNNING) { items = emptyList(); return@LaunchedEffect }
+        val raw = ServerManager.sendAndCapture(listOf("data get entity $n $what"), 1500).joinToString(" ")
+        val found = mutableListOf<Pair<String, Int>>()
+        Regex("""id: "minecraft:([a-z0-9_]+)"""").findAll(raw).forEach { m ->
+            val window = raw.substring(maxOf(0, m.range.first - 400), minOf(raw.length, m.range.last + 400))
+            val local = m.range.first - maxOf(0, m.range.first - 400)
+            val count = Regex("""count: (\d+)""").findAll(window).minByOrNull { kotlin.math.abs(it.range.first - local) }?.groupValues?.get(1)?.toIntOrNull() ?: 1
+            found += m.groupValues[1] to count
+        }
+        // Los encantamientos también traen "id": quedarse con objetos reales (los que tienen count cerca)
+        items = found.filter { !it.first.contains("enchant") || it.first == "enchanted_book" || it.first == "enchanted_golden_apple" || it.first == "enchanting_table" }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss, containerColor = Palette.CardHi,
+        title = { Text(if (what == "EnderItems") "Cofre de ender de $n" else "Inventario de $n") },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                when {
+                    items == null -> androidx.compose.material3.CircularProgressIndicator()
+                    items!!.isEmpty() -> Text("Está vacío (o el servidor está apagado).", color = Palette.TextDim)
+                    else -> items!!.forEach { (id, c) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${com.lalocf.cubehost.tools.ItemForge.name(id)}", Modifier.weight(1f))
+                            Text("x$c", color = Palette.TextDim)
+                            IconButton({ CmdRunner.run("clear $n minecraft:$id") }) { Icon(Icons.Rounded.Delete, "Quitar", tint = Palette.Bad) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cerrar") } },
     )
 }

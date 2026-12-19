@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.SportsMma
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -51,6 +52,7 @@ fun ToolsScreen(nav: Nav) {
     val tools = listOf(
         Tool("Comandos", "Escribe comandos o elige de la lista completa", Icons.Rounded.Terminal, primary, Route.Commands),
         Tool("Control del mundo", "Hora, clima, borde, velocidad y limpieza", Icons.Rounded.Landscape, Palette.Ok, Route.WorldControl),
+        Tool("Protección", "Deshacer destrozos, terrenos, admin y anti-trampas", Icons.Rounded.Security, Palette.Ok, Route.Protection),
         Tool("Webs y contenido", "Mapa de la semilla, terrenos, texturas y tus webs", Icons.Rounded.Language, Palette.Info, Route.Content()),
         Tool("Forja", "Encantamientos hasta 255, kits y efectos", Icons.Rounded.Construction, Palette.Warn, Route.Forge()),
         Tool("Arena PvP", "Rondas, marcador, equipos y arena", Icons.Rounded.SportsMma, Palette.Bad, Route.Pvp),

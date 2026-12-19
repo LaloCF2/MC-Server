@@ -115,6 +115,7 @@ sealed interface Route {
     data object Converter : Route
     data class Forge(val tab: Int = 0) : Route
     data object Pvp : Route
+    data object Protection : Route
     data class Content(val tab: Int = 0) : Route
     data class Browser(val url: String, val title: String, val seed: String? = null) : Route
 }
@@ -287,6 +288,7 @@ private fun MainScaffold() {
                         onBack = { nav.pop() }, onOpenUrl = { u, t, sd -> nav.push(Route.Browser(u, t, sd)) }, initialTab = r.tab,
                     )
                     is Route.Browser -> com.lalocf.cubehost.ui.screens.BrowserScreen(r.url, r.title, r.seed, onBack = { nav.pop() })
+                    Route.Protection -> com.lalocf.cubehost.ui.screens.ProtectionScreen(onBack = { nav.pop() })
                     Route.Pvp -> com.lalocf.cubehost.ui.screens.PvpScreen(onBack = { nav.pop() }, onForge = { nav.push(Route.Forge(0)) })
                 }
             }
