@@ -572,7 +572,7 @@ object ServerManager {
                     val worlds = com.lalocf.cubehost.tools.Backups.worlds().map { it.name }
                     if (worlds.isNotEmpty()) {
                         com.lalocf.cubehost.tools.Backups.create(worlds, "automatico")
-                        com.lalocf.cubehost.tools.Backups.prune(keep = 10)
+                        com.lalocf.cubehost.tools.Backups.prune(keep = st.backupKeep.takeIf { it > 0 } ?: 1000)
                         system("Respaldo automático creado")
                     }
                 } catch (e: Exception) {

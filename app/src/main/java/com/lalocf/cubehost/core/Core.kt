@@ -60,6 +60,8 @@ data class AppSettings(
     val duckToken: String = "",
     val duckUseLan: Boolean = true,
     val autoBackupHours: Int = 0,
+    /** Cuántos respaldos guardar como máximo (0 = todos). */
+    val backupKeep: Int = 10,
     val autoStartOnOpen: Boolean = false,
     val startOnBoot: Boolean = false,
     val autoStopIdleMin: Int = 0,
@@ -110,6 +112,7 @@ object Settings {
             duckToken = sp.getString("duckToken", d.duckToken) ?: "",
             duckUseLan = sp.getBoolean("duckUseLan", d.duckUseLan),
             autoBackupHours = sp.getInt("autoBackupHours", d.autoBackupHours),
+            backupKeep = sp.getInt("backupKeep", d.backupKeep),
             autoStartOnOpen = sp.getBoolean("autoStartOnOpen", d.autoStartOnOpen),
             startOnBoot = sp.getBoolean("startOnBoot", d.startOnBoot),
             autoStopIdleMin = sp.getInt("autoStopIdleMin", d.autoStopIdleMin),
@@ -155,6 +158,7 @@ object Settings {
             .putString("duckToken", n.duckToken)
             .putBoolean("duckUseLan", n.duckUseLan)
             .putInt("autoBackupHours", n.autoBackupHours)
+            .putInt("backupKeep", n.backupKeep)
             .putBoolean("autoStartOnOpen", n.autoStartOnOpen)
             .putBoolean("startOnBoot", n.startOnBoot)
             .putInt("autoStopIdleMin", n.autoStopIdleMin)
@@ -215,7 +219,10 @@ object Fmt {
         }
     }
 
-    fun date(time: Long): String = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("es", "MX")).format(Date(time))
+    /** Fecha con hora de 12 horas, por ejemplo "18 dic 2026, 7:32 p. m.". */
+    fun date(time: Long): String = SimpleDateFormat("d MMM yyyy, h:mm a", Locale("es", "MX")).format(Date(time))
+
+    fun time12(time: Long): String = SimpleDateFormat("h:mm a", Locale("es", "MX")).format(Date(time))
 
     fun dirSize(f: File): Long = if (f.isFile) f.length() else (f.listFiles()?.sumOf { dirSize(it) } ?: 0L)
 }

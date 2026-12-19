@@ -89,6 +89,47 @@ object Backups {
 
     fun delete(b: BackupInfo) = b.file.delete()
 
+    /** Mundos "principales" (sin las carpetas _nether y _the_end de Paper 1.x). */
+    fun mainWorlds(): List<WorldInfo> = worlds().filter { !it.name.endsWith("_nether") && !it.name.endsWith("_the_end") }
+
+    private fun companions(name: String) = listOf(name, "${name}_nether", "${name}_the_end").map { File(AppPaths.serverDir, it) }
+
+    suspend fun renameWorld(old: String, newRaw: String): String = withContext(Dispatchers.IO) {
+        if (ServerManager.isActive) throw IOException("Detén el servidor para renombrar")
+        val new = newRaw.trim().replace(Regex("[^A-Za-z0-9_-]"), "_")
+        if (new.isEmpty()) throw IOException("Nombre vacío")
+        if (File(AppPaths.serverDir, new).exists()) throw IOException("Ya existe un mundo llamado $new")
+        companions(old).zip(companions(new)).forEach { (a, b) -> if (a.exists()) a.renameTo(b) }
+        val props = com.lalocf.cubehost.server.PropertiesFile()
+        if (props["level-name"] == old) { props["level-name"] = new; props.save() }
+        new
+    }
+
+    suspend fun duplicateWorld(name: String, newRaw: String): String = withContext(Dispatchers.IO) {
+        val new = newRaw.trim().replace(Regex("[^A-Za-z0-9_-]"), "_")
+        if (new.isEmpty() || File(AppPaths.serverDir, new).exists()) throw IOException("Ese nombre ya existe")
+        busy.value = "Copiando $name…"
+        try {
+            if (ServerManager.state.value == ServerState.RUNNING) ServerManager.saveAllAndWait()
+            companions(name).zip(companions(new)).forEach { (a, b) -> if (a.exists()) a.copyRecursively(b, overwrite = true) }
+            File(AppPaths.serverDir, "$new/session.lock").delete()
+            File(AppPaths.serverDir, "$new/uid.dat").delete()
+        } finally {
+            busy.value = null
+        }
+        new
+    }
+
+    suspend fun deleteWorldAll(name: String) = withContext(Dispatchers.IO) {
+        if (ServerManager.isActive) throw IOException("Detén el servidor antes de borrar un mundo")
+        companions(name).forEach { it.deleteRecursively() }
+    }
+
+    fun pruneKeep(keep: Int) {
+        if (keep <= 0) return
+        list().drop(keep).forEach { it.file.delete() }
+    }
+
     /** Deja solo los [keep] respaldos automáticos más recientes. */
     fun prune(keep: Int) {
         list().filter { it.label.contains("automatico") }.drop(keep).forEach { it.file.delete() }
