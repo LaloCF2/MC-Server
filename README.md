@@ -3,7 +3,7 @@
 App para Android que convierte tu teléfono en un **servidor de Minecraft Java compatible con Bedrock**.
 No necesita Termux: la app instala su propio Java, descarga Paper, Geyser y Floodgate, y los mantiene actualizados.
 
-CubeHost • Hecho por LaloCF · [Telegram](https://t.me/lalo_cf_mods) · [Web](https://lalocf-ports.xubi.org)
+CubeHost • Hecho por LaloCF
 
 ---
 

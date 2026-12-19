@@ -161,6 +161,9 @@ object ServerManager {
         }
     }
 
+    /** Opciones -XX que esta Java rechazó (se quitan en el siguiente intento). */
+    private val badFlags = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     private fun jvmArgs(): List<String> {
         val s = Settings.current
         val args = mutableListOf(
@@ -195,6 +198,13 @@ object ServerManager {
             args.remove("-XX:+AlwaysPreTouch")
         }
         s.extraJvmArgs.split(Regex("\\s+")).filter { it.isNotBlank() }.forEach { args += it }
+        if (badFlags.isNotEmpty()) {
+            args.removeAll { a -> a.startsWith("-XX:") && a.removePrefix("-XX:").trimStart('+', '-').substringBefore('=') in badFlags }
+            if (badFlags.any { it.startsWith("G1") || it == "UseG1GC" }) {
+                args.removeAll { it.startsWith("-XX:G1") || it == "-XX:+UseG1GC" }
+                if (args.none { it.startsWith("-XX:+Use") && it.endsWith("GC") }) args += "-XX:+UseSerialGC"
+            }
+        }
         return args
     }
 
@@ -243,7 +253,7 @@ object ServerManager {
             }
         }
 
-        val args = jvmArgs() + listOf("-jar", AppPaths.paperJar.name, "--nogui")
+        val args = JavaRuntime.filterFlags(javaHome, rt.launchMode, jvmArgs()) { system(it) } + listOf("-jar", AppPaths.paperJar.name, "--nogui")
         com.lalocf.cubehost.runtime.WebRtcNatives.best.let { f ->
             if (f != null) system("WebRTC para Bedrock: ${f.absolutePath} (${f.length() / 1024} KB)")
             else if (GeyserConfig.geyserInstalled) system("WebRTC para Bedrock: NO disponible, Bedrock 26.60+ no podrá entrar", LogLevel.WARN)
@@ -430,6 +440,16 @@ object ServerManager {
         val crashed = !wasUser && code != 0
         state.value = if (crashed) ServerState.CRASHED else ServerState.STOPPED
         if (code == 137 || code == 9) events.tryEmit(ServerEvent.Killed(code))
+
+        // Java no conoce una opción: se quita sola y se vuelve a intentar
+        if (crashed) {
+            val bad = logs.value.takeLast(30).firstNotNullOfOrNull { Regex("""Unrecognized VM option '([^']+)'""").find(it.text)?.groupValues?.get(1) }
+            if (bad != null && badFlags.add(bad.substringBefore('=').trimStart('+', '-'))) {
+                system("Java de este teléfono no tiene la opción $bad: se quita y se intenta de nuevo…")
+                scope.launch { delay(1500); start() }
+                return
+            }
+        }
 
         if (crashed && Settings.current.autoRestart) {
             val now = System.currentTimeMillis()

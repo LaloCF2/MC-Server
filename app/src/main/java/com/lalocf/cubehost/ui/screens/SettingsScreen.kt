@@ -330,8 +330,6 @@ fun SettingsScreen(onBack: () -> Unit) {
                 AppUpdateRow()
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LinkButton("Telegram", "https://t.me/lalo_cf_mods")
-                    LinkButton("Web", "https://lalocf-ports.xubi.org")
                     LinkButton("Código", "https://github.com/LaloCF2/MC-Server")
                 }
                 Spacer(Modifier.height(10.dp))

@@ -373,6 +373,48 @@ object JavaRuntime {
         return out
     }
 
+    /**
+     * Las opciones -XX que tiene esta Java. Algunos teléfonos (32 bits o con Java "mínima") no traen el recolector G1
+     * y Java se niega a arrancar si le pasas una opción que no conoce. Se pregunta una vez y se guarda.
+     */
+    fun supportedFlags(javaHome: File, mode: String): Set<String>? {
+        val cache = File(AppPaths.runtimeDir, "flags-" + (javaHome.path + mode).hashCode() + ".txt")
+        if (cache.exists() && cache.length() > 100) return cache.readLines().toSet()
+        return try {
+            val pb = ProcessBuilder(command(javaHome, mode, listOf("-XX:+UnlockExperimentalVMOptions", "-XX:+UnlockDiagnosticVMOptions", "-XX:+PrintFlagsFinal", "-version")))
+                .redirectErrorStream(true).directory(AppPaths.tmpDir.apply { mkdirs() })
+            pb.environment().putAll(environment(javaHome))
+            val p = pb.start()
+            val out = p.inputStream.bufferedReader().readText()
+            p.waitFor(60, TimeUnit.SECONDS)
+            // Formato: "     bool UseG1GC          = true    {product} {default}"
+            val names = out.lineSequence().mapNotNull { Regex("""^\s*\S+\s+(\w+)\s+:?=""").find(it)?.groupValues?.get(1) }.toSet()
+            if (names.size < 100) null else {
+                cache.parentFile?.mkdirs(); cache.writeText(names.joinToString("\n")); names
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Quita las -XX que esta Java no conoce. Si no hay G1, usa el recolector en serie (el más ligero). */
+    fun filterFlags(javaHome: File, mode: String, args: List<String>, log: (String) -> Unit): List<String> {
+        val known = supportedFlags(javaHome, mode) ?: return args
+        val removed = mutableListOf<String>()
+        val out = args.filter { a ->
+            if (!a.startsWith("-XX:")) return@filter true
+            val name = a.removePrefix("-XX:").trimStart('+', '-').substringBefore('=')
+            (name in known).also { if (!it) removed += name }
+        }.toMutableList()
+        if (removed.isNotEmpty()) log("Esta Java no tiene: ${removed.joinToString()} (se quitaron para que arranque)")
+        val g1Gone = "UseG1GC" !in known || removed.any { it.startsWith("G1") }
+        if (g1Gone) {
+            out.removeAll { it.startsWith("-XX:G1") || it == "-XX:+UseG1GC" }
+            if ("UseSerialGC" in known && out.none { it.startsWith("-XX:+Use") && it.endsWith("GC") }) out += "-XX:+UseSerialGC"
+        }
+        return out
+    }
+
     /** Vuelve a probar Java instalado y devuelve la salida. */
     suspend fun selfTest(): String = withContext(Dispatchers.IO) {
         val i = info.value ?: throw IOException("Java no está instalado")

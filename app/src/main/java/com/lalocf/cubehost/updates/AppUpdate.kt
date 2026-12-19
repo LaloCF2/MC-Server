@@ -24,7 +24,11 @@ object AppUpdate {
     val current: String get() = BuildConfig.VERSION_NAME
 
     suspend fun check(): Release? {
-        val o = Http.json("https://api.github.com/repos/$REPO/releases/latest")
+        val o = try {
+            Http.json("https://api.github.com/repos/$REPO/releases/latest")
+        } catch (e: Exception) {
+            if (e.message?.contains("404") == true) { available.value = null; return null } else throw e
+        }
         val tag = o.optString("tag_name").removePrefix("v")
         val assets = o.optJSONArray("assets")
         var apk: Pair<String, Long>? = null
