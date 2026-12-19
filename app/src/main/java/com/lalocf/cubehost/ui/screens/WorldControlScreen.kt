@@ -104,7 +104,7 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
             val out = ServerManager.sendAndCapture(listOf("time query day", "time query daytime"), 800)
             val timeline = out.firstNotNullOfOrNull { Regex("""Timeline minecraft:day is at (\d+)""").find(it)?.groupValues?.get(1)?.toLongOrNull() }
             if (timeline != null) {
-                clock = mcClock(timeline); ticksNow = timeline % 24000; dayCount = timeline / 24000
+                clock = mcClock(timeline); ticksNow = timeline % 24000; dayCount = null
             } else {
                 val nums = out.mapNotNull { Regex("""time is (\d+)""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.toLongOrNull() }
                 nums.getOrNull(0)?.let { dayCount = it }
