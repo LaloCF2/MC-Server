@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [protection_test, memory_test]
+        script: [protection2_test, memory_test]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
