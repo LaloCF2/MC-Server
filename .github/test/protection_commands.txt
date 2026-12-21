@@ -1,0 +1,34 @@
+co lookup u:Nadie t:1h a:-block
+co lookup t:1h a:-container
+co lookup u:#creeper,#tnt t:1h
+co lookup u:#creeper t:1h
+co lookup u:#creeper t:1h r:#global
+co lookup u:#tnt t:1h
+co lookup t:1h a:chat
+co lookup t:1h
+co lookup t:1h a:block r:#global
+co rollback u:#creeper t:1h r:#global
+co rollback u:#tnt t:1h r:#global
+co rollback u:#creeper,#tnt t:1h r:#global
+co restore u:#creeper t:1h r:#global
+co undo
+co rollback u:#fire t:1h r:#global
+adjustbonusclaimblocks Nadie 1000
+claimslist Nadie
+deleteallclaims Nadie
+broadcast hola
+heal *
+fly Nadie
+god Nadie
+mute Nadie
+vanish Nadie
+speed walk 3 Nadie
+essentials reload
+essentials version
+authme register Prueba clave12345
+authme password Prueba clave54321
+authme unregister Prueba
+openinv Nadie
+grim version
+lp info
+list
