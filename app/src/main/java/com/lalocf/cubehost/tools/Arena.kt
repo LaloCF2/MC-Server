@@ -29,7 +29,7 @@ object Arena {
         stop(silent = true)
         val r = Round(elimination, minutes, shrink, prize)
         round.value = r
-        send("scoreboard objectives add cubehost_muertes deathCount {\"text\":\"☠ Muertes\",\"color\":\"red\"}")
+        send("scoreboard objectives add cubehost_muertes deathCount {\"text\":\"Muertes\",\"color\":\"red\"}")
         send("scoreboard players reset @a cubehost_muertes")
         if (minutes > 0) {
             send("bossbar add cubehost:ronda {\"text\":\"Tiempo de la ronda\",\"color\":\"gold\"}")
@@ -50,7 +50,7 @@ object Arena {
                 val left = if (cur.minutes > 0) cur.minutes * 60 - ((System.currentTimeMillis() - cur.startedAt) / 1000).toInt() else Int.MAX_VALUE
                 if (cur.minutes > 0) {
                     send("bossbar set cubehost:ronda value ${left.coerceAtLeast(0)}")
-                    send("bossbar set cubehost:ronda name {\"text\":\"⏱ ${left.coerceAtLeast(0) / 60}:${"%02d".format(left.coerceAtLeast(0) % 60)}\",\"color\":\"gold\"}")
+                    send("bossbar set cubehost:ronda name {\"text\":\"${left.coerceAtLeast(0) / 60}:${"%02d".format(left.coerceAtLeast(0) % 60)}\",\"color\":\"gold\"}")
                     if (left == 60) send("title @a actionbar {\"text\":\"¡Queda 1 minuto!\",\"color\":\"red\"}")
                     if (left in 1..5) send("title @a title {\"text\":\"$left\",\"color\":\"red\"}")
                 }

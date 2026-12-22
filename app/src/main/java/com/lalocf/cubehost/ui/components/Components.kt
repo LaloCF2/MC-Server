@@ -84,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.repeatOnLifecycle
 import com.lalocf.cubehost.server.ServerState
 import com.lalocf.cubehost.ui.theme.Palette
 import kotlinx.coroutines.delay
@@ -101,12 +102,25 @@ fun AuroraBackground(modifier: Modifier = Modifier, content: @Composable BoxScop
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
     val reduced = com.lalocf.cubehost.core.Settings.state.collectAsState().value.reduceMotion
-    val t = rememberInfiniteTransition(label = "aurora")
-    val a0 = t.animateFloat(0f, 1f, infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Reverse), label = "a")
-    val b0 = t.animateFloat(0f, 1f, infiniteRepeatable(tween(23000, easing = LinearEasing), RepeatMode.Reverse), label = "b")
-    val still = remember { mutableStateOf(0.5f) }
-    val a = if (reduced) still else a0
-    val b = if (reduced) still else b0
+    // Se redibuja 12 veces por segundo y no 60-120: como se mueve lento se ve igual y calienta mucho menos.
+    val a = remember { androidx.compose.runtime.mutableFloatStateOf(0.5f) }
+    val b = remember { androidx.compose.runtime.mutableFloatStateOf(0.5f) }
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    LaunchedEffect(reduced, owner) {
+        if (reduced) {
+            a.floatValue = 0.5f; b.floatValue = 0.5f
+            return@LaunchedEffect
+        }
+        // Con la app en segundo plano no se dibuja nada
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                val t = System.currentTimeMillis()
+                a.floatValue = (0.5 - 0.5 * kotlin.math.cos(t % 32_000L / 32_000.0 * 2 * Math.PI)).toFloat()
+                b.floatValue = (0.5 - 0.5 * kotlin.math.cos(t % 46_000L / 46_000.0 * 2 * Math.PI)).toFloat()
+                delay(83)
+            }
+        }
+    }
     // En modo claro las manchas de color son más suaves
     val k = if (Palette.isDark) 1f else 0.55f
     Box(
@@ -254,6 +268,9 @@ fun GradientButton(
 
 @Composable
 fun SoftButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, tint: Color = MaterialTheme.colorScheme.primary) {
+    if (LocalTiles.current) {
+        ActionTile(text, icon, onClick, modifier, enabled, tint); return
+    }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.94f else 1f, label = "soft")

@@ -7,7 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import com.lalocf.cubehost.ui.components.SoftChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -104,7 +104,7 @@ fun SkinRelayChooser() {
     Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("all" to "Todas", "persona" to "Solo con accesorios", "off" to "Apagado").forEach { (id, label) ->
-            FilterChip(mode == id, { mode = id; UiBus.toast(Skins.setRelayMode(id)) }, label = { Text(label) })
+            SoftChip(mode == id, { mode = id; UiBus.toast(Skins.setRelayMode(id)) }, label = { Text(label) })
         }
     }
 }

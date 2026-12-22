@@ -21,7 +21,7 @@ import com.lalocf.cubehost.server.ServerState
 enum class NoticeLevel { OK, INFO, WARN, BAD }
 
 /** Acción que se puede tocar desde un aviso. */
-enum class NoticeAction { BATTERY, BACKGROUND, APP_SETTINGS, NATIVES, CONNECTION, PLUGINS, RESTART, DIAGNOSTICS, WHITELIST_OFF, ALLOW_LAST, NONE }
+enum class NoticeAction { BATTERY, BACKGROUND, APP_SETTINGS, NATIVES, CONNECTION, PLUGINS, RESTART, DIAGNOSTICS, WHITELIST_OFF, ALLOW_LAST, PROBLEMS, NONE }
 
 data class Notice(
     val id: String,
@@ -70,8 +70,8 @@ object Notices {
         if (!p.ignoringOptimizations) {
             out += Notice(
                 "battery", NoticeLevel.WARN, "Optimización de batería activa",
-                "Android puede pausar o cerrar el servidor con la pantalla apagada. En CubeHost → Batería elige \"Sin restricciones\".",
-                NoticeAction.BATTERY, "Abrir ajustes",
+                "Android puede pausar o cerrar el servidor con la pantalla apagada. Toca Permitir y acepta.",
+                NoticeAction.BATTERY, "Permitir",
             )
         }
         if (p.backgroundRestricted) {
@@ -133,21 +133,33 @@ object Notices {
             out += Notice("net", NoticeLevel.WARN, "Sin red local", "Conéctate a un Wi-Fi o activa la zona Wi-Fi para que tus amigos entren.", NoticeAction.CONNECTION, "Ver opciones")
         }
         batteryTemp(ctx)?.let { t ->
-            if (t >= 43f) out += Notice("hot", NoticeLevel.WARN, "El teléfono está caliente (${t.toInt()} °C)", "Baja la distancia de visión o quita la funda; con mucho calor el sistema baja el rendimiento.")
+            if (t >= 43f) out += Notice("hot", NoticeLevel.WARN, "El teléfono está caliente (${t.toInt()} °C)", "Quita la funda o déjalo en un lugar fresco. El modo Fresco (Ajustes → Energía) ayuda mucho.")
         }
         val free = freeSpaceMb()
         if (free in 0..1500) {
             out += Notice("space", NoticeLevel.WARN, "Poco espacio libre (${free} MB)", "Borra respaldos viejos en Mundos para evitar que el mundo se dañe.")
         }
         if (ServerManager.state.value == ServerState.CRASHED) {
-            out += Notice("crash", NoticeLevel.BAD, "El servidor se cerró con error", "Revisa la consola para ver qué pasó.", NoticeAction.RESTART, "Reiniciar")
+            out += Notice("crash", NoticeLevel.BAD, "El servidor se cerró con error", "Mira Consola → Problemas: ahí dice la línea y cómo se arregla.", NoticeAction.PROBLEMS, "Ver por qué")
         }
         return out
+    }
+
+    /** Muestra la ventana de Android "¿Permitir que la app se ejecute en segundo plano?" con Permitir y Rechazar. */
+    @android.annotation.SuppressLint("BatteryLife")
+    fun askBattery(ctx: Context): Boolean = try {
+        ctx.startActivity(
+            Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        true
+    } catch (e: Exception) {
+        false
     }
 
     /** Abre la pantalla del sistema adecuada para la acción. */
     fun open(ctx: Context, action: NoticeAction) {
         val pkg = ctx.packageName
+        if (action == NoticeAction.BATTERY && askBattery(ctx)) return
         val intent = when (action) {
             NoticeAction.BATTERY, NoticeAction.APP_SETTINGS, NoticeAction.BACKGROUND -> Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
             else -> return

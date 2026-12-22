@@ -50,7 +50,7 @@ data class CmdDef(
     fun preview(values: Map<String, String>) = build(values).joinToString("\n") { "/$it" }
 }
 
-data class CmdCategory(val name: String, val emoji: String, val cmds: List<CmdDef>)
+data class CmdCategory(val name: String, val icon: String, val cmds: List<CmdDef>)
 
 object CommandLibrary {
     val ITEMS = listOf(
@@ -112,7 +112,7 @@ object CommandLibrary {
     val categories: List<CmdCategory> by lazy {
         listOf(
             CmdCategory(
-                "Mundo", "🌍", listOf(
+                "Mundo", "Earth", listOf(
                     cmd("Hacer de día", "Pone la mañana", "time set day"),
                     cmd("Mediodía", "El sol en lo más alto", "time set noon"),
                     cmd("Hacer de noche", "Pone la noche", "time set night"),
@@ -135,7 +135,7 @@ object CommandLibrary {
                 ),
             ),
             CmdCategory(
-                "Borde y velocidad", "⏱️", listOf(
+                "Borde y velocidad", "Speed", listOf(
                     cmd("Tamaño del borde", "Limita el mundo a un cuadrado", "worldborder set {n} {s}", n("n", "Bloques de lado", "5000"), n("s", "Segundos en cambiar", "0")),
                     cmd("Centrar borde aquí", "Centra el borde donde está un jugador", "execute at {p} run worldborder center ~ ~", p("p", "Jugador")),
                     cmd("Centrar borde en 0,0", "Centro del mundo", "worldborder center 0 0"),
@@ -150,7 +150,7 @@ object CommandLibrary {
                 ),
             ),
             CmdCategory(
-                "Jugadores", "🧑", listOf(
+                "Jugadores", "AccountGroup", listOf(
                     cmd("Modo de juego", "Cambia el modo de un jugador", "gamemode {m} {p}", c("m", "Modo", GAMEMODES), t("p", "Jugador")),
                     cmd("Ir hacia otro jugador", "Teletransporta a uno hacia otro", "tp {a} {b}", p("a", "Quién"), p("b", "Hacia")),
                     cmd("Traer a todos", "Todos van hacia un jugador", "tp @a {p}", p("p", "Hacia")),
@@ -175,7 +175,7 @@ object CommandLibrary {
                 ),
             ),
             CmdCategory(
-                "Admin", "🛡️", listOf(
+                "Admin", "ShieldHalf", listOf(
                     cmd("Dar admin (OP)", "Puede usar todos los comandos", "op {p}", p("p", "Jugador")),
                     cmd("Quitar admin", "", "deop {p}", p("p", "Jugador")),
                     cmd("Expulsar", "Lo saca del servidor", "kick {p} {r}", p("p", "Jugador"), txt("r", "Motivo", "Expulsado")),
@@ -196,7 +196,7 @@ object CommandLibrary {
                 ),
             ),
             CmdCategory(
-                "Chat y pantallas", "💬", listOf(
+                "Chat y pantallas", "Chat", listOf(
                     cmd("Anuncio", "Mensaje para todos", "say {m}", txt("m", "Mensaje")),
                     cmd("Mensaje privado", "", "msg {p} {m}", p("p", "Jugador"), txt("m", "Mensaje")),
                     cmd("Título en pantalla", "Texto grande en la pantalla", "title {p} title {\"text\":\"{m}\",\"color\":\"gold\"}", t("p", "A quién"), txt("m", "Texto")),
@@ -207,7 +207,7 @@ object CommandLibrary {
                 ),
             ),
             CmdCategory(
-                "Mobs y entidades", "🐄", listOf(
+                "Mobs y entidades", "Cow", listOf(
                     cmd("Invocar", "Aparece un mob junto a un jugador", "execute at {p} run summon minecraft:{m} ~ ~ ~", p("p", "Junto a"), c("m", "Mob", MOBS)),
                     cmd("Invocar varios", "Varios mobs a la vez", { "execute at {p} run summon minecraft:{m} ~ ~ ~\n".repeat(5) }, listOf(p("p", "Junto a"), c("m", "Mob", MOBS))),
                     cmd("Rayo", "Cae un rayo junto al jugador", "execute at {p} run summon lightning_bolt ~ ~ ~", p("p", "Jugador")),
@@ -219,7 +219,7 @@ object CommandLibrary {
                 ),
             ),
             CmdCategory(
-                "Construcción", "🧱", listOf(
+                "Construcción", "Brick", listOf(
                     cmd("Poner bloque", "Bajo los pies de un jugador", "execute at {p} run setblock ~ ~-1 ~ minecraft:{b}", p("p", "Jugador"), txt("b", "Bloque", "diamond_block")),
                     cmd("Rellenar zona", "Cubo alrededor de un jugador", "execute at {p} run fill ~-{r} ~-1 ~-{r} ~{r} ~-1 ~{r} minecraft:{b}", p("p", "Jugador"), n("r", "Radio", "3"), txt("b", "Bloque", "stone")),
                     cmd("Limpiar zona (aire)", "Borra bloques alrededor", "execute at {p} run fill ~-{r} ~ ~-{r} ~{r} ~{h} ~{r} air", p("p", "Jugador"), n("r", "Radio", "5"), n("h", "Alto", "5"), danger = true),
@@ -229,7 +229,7 @@ object CommandLibrary {
                 ),
             ),
             CmdCategory(
-                "Servidor", "🖥️", listOf(
+                "Servidor", "Server", listOf(
                     cmd("TPS (rendimiento)", "20 es perfecto", "tps"),
                     cmd("MSPT", "Milisegundos por tick (Paper)", "mspt"),
                     cmd("Versión", "", "version"),
@@ -249,7 +249,7 @@ object CommandLibrary {
                 ),
             ),
             CmdCategory(
-                "Skins", "🎨", listOf(
+                "Skins", "Palette", listOf(
                     cmd("Recargar skin (Bedrock)", "Con Bedrock Skin Restorer", "execute as {p} run bedrockskin", p("p", "Jugador"), needs = "bedrockskins"),
                     cmd("Recargar skin (SkinsRestorer)", "", "skin update {p}", p("p", "Jugador"), needs = "skinsrestorer"),
                     cmd("Volver a aplicar skin", "", "sr applyskin {p}", p("p", "Jugador"), needs = "skinsrestorer"),

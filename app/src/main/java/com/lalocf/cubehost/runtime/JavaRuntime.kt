@@ -346,6 +346,7 @@ object JavaRuntime {
         "TMPDIR" to AppPaths.tmpDir.path,
         "LANG" to "C.UTF-8",
         "TERM" to "dumb",
+        "PATH" to com.lalocf.cubehost.server.AndroidFixes.binPath(),
     )
 
     fun command(javaHome: File, mode: String, args: List<String>): List<String> {

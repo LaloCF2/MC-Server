@@ -70,6 +70,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import com.lalocf.cubehost.ui.components.ActionTile
+import com.lalocf.cubehost.ui.components.GameIcons
+import com.lalocf.cubehost.ui.components.TileGrid
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -132,6 +136,8 @@ fun DashboardScreen(nav: Nav) {
     val resume by UiBus.resumeTick.collectAsState()
     val bedrockProblem by ServerManager.bedrockProblem.collectAsState()
     val onlineAddress by ServerManager.onlineAddress.collectAsState()
+    val bootStage by ServerManager.bootStage.collectAsState()
+    val cooling by ServerManager.cooling.collectAsState()
     val natives by com.lalocf.cubehost.runtime.WebRtcNatives.state.collectAsState()
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -175,11 +181,12 @@ fun DashboardScreen(nav: Nav) {
                         }
                         val sub = when (state) {
                             ServerState.RUNNING, ServerState.STARTING -> if (startedAt > 0) "Encendido hace ${Fmt.duration(now - startedAt)}" else ""
-                            ServerState.CRASHED -> "Revisa la consola para ver el error"
+                            ServerState.CRASHED -> "Mira Consola → Problemas para saber por qué"
                             ServerState.STOPPED -> "Toca iniciar cuando estés listo"
                             ServerState.STOPPING -> "Guardando el mundo…"
                         }
                         Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (cooling) Text("Más lento para enfriar el teléfono", style = MaterialTheme.typography.bodySmall, color = Palette.Warn)
                         Spacer(Modifier.height(8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Pill("Java :$javaPort", color = if (javaReady) Palette.Java else Palette.TextDim)
@@ -194,6 +201,9 @@ fun DashboardScreen(nav: Nav) {
                             if (onlineAddress != null) Pill("En línea", color = Palette.Ok)
                         }
                     }
+                }
+                AnimatedVisibility(state == ServerState.STARTING, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                    BootProgress(bootStage, Modifier.padding(top = 14.dp))
                 }
                 Spacer(Modifier.height(18.dp))
                 val active = state == ServerState.RUNNING || state == ServerState.STARTING
@@ -250,7 +260,7 @@ fun DashboardScreen(nav: Nav) {
             AnimatedVisibility(ups > 0 || pending.isNotEmpty() || newerMc != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 GlassCard(
                     Modifier.fillMaxWidth().padding(top = 12.dp),
-                    onClick = { nav.pluginsSection = 1; nav.goTab(Tab.PLUGINS) },
+                    onClick = { nav.pluginsSection = 1; nav.openTab(Tab.PLUGINS) },
                     highlight = Palette.Warn,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -301,7 +311,7 @@ fun DashboardScreen(nav: Nav) {
                     Palette.Info, Modifier.weight(1f),
                 ) {
                     Spacer(Modifier.height(8.dp))
-                    Sparkline(samples.map { it.rssMb }, Palette.Info, Modifier.fillMaxWidth().height(34.dp), maxValue = settings.ramMb * 1.3f)
+                    Sparkline(samples.map { it.rssMb }, Palette.Info, Modifier.fillMaxWidth().height(34.dp), maxValue = settings.heapMb * 1.4f)
                 }
                 StatTile(
                     Icons.Rounded.Bolt, "CPU", last?.let { "${it.cpu.toInt()} %" } ?: "—",
@@ -340,7 +350,7 @@ fun DashboardScreen(nav: Nav) {
                     modifier = Modifier.padding(4.dp),
                 )
             }
-            GlassCard(Modifier.fillMaxWidth().enterAnim(7), onClick = { nav.goTab(Tab.TOOLS); nav.push(Route.Network) }) {
+            GlassCard(Modifier.fillMaxWidth().enterAnim(7), onClick = { nav.push(Route.Network) }) {
                 if (ips.isEmpty()) {
                     Text("No hay red. Conéctate a Wi-Fi o activa la zona Wi-Fi.", color = Palette.Warn, style = MaterialTheme.typography.bodySmall)
                 }
@@ -381,77 +391,62 @@ fun DashboardScreen(nav: Nav) {
             fun cmd(vararg c: String) = com.lalocf.cubehost.ui.components.CmdRunner.run(c.toList())
             // Atajos a pantallas
             SectionTitle("Atajos", Modifier.enterAnim(8))
-            val shortcuts = listOf(
-                Triple("Comandos", Icons.Rounded.Terminal, MaterialTheme.colorScheme.primary) to { nav.goTab(Tab.TOOLS); nav.push(Route.Commands) },
-                Triple("Mundo", Icons.Rounded.Landscape, Palette.Ok) to { nav.goTab(Tab.TOOLS); nav.push(Route.WorldControl) },
-                Triple("Convertir", Icons.Rounded.SwapHoriz, Palette.Bedrock) to { nav.goTab(Tab.TOOLS); nav.push(Route.Converter) },
-                Triple("Forja", Icons.Rounded.Construction, Palette.Warn) to { nav.goTab(Tab.TOOLS); nav.push(Route.Forge()) },
-                Triple("PvP", Icons.Rounded.SportsMma, Palette.Bad) to { nav.goTab(Tab.TOOLS); nav.push(Route.Pvp) },
-                Triple("Webs", Icons.Rounded.Public, Palette.Info) to { nav.goTab(Tab.TOOLS); nav.push(Route.Content()) },
-                Triple("Terrenos", Icons.Rounded.Landscape, Palette.Ok) to { nav.goTab(Tab.TOOLS); nav.push(Route.Content(1)) },
-                Triple("Conectar", Icons.Rounded.Router, Palette.Info) to { nav.goTab(Tab.TOOLS); nav.push(Route.Network) },
-                Triple("Jugadores", Icons.Rounded.Groups, Palette.Java) to { nav.goTab(Tab.PLAYERS) },
-                Triple("Reglas", Icons.Rounded.SportsEsports, Palette.Warn) to { nav.goTab(Tab.TOOLS); nav.push(Route.GameRules) },
-                Triple("Respaldos", Icons.Rounded.Public, MaterialTheme.colorScheme.secondary) to { nav.goTab(Tab.TOOLS); nav.push(Route.Worlds) },
-                Triple("Revisar", Icons.Rounded.MedicalServices, Palette.Bad) to { nav.goTab(Tab.TOOLS); nav.push(Route.Diagnostics) },
-            )
-            shortcuts.chunked(4).forEachIndexed { r, row ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEachIndexed { c, (t, go) ->
-                        GlassCard(
-                            Modifier.weight(1f).enterAnim(9 + r * 4 + c),
-                            onClick = go, padding = PaddingValues(vertical = 12.dp, horizontal = 4.dp),
-                        ) {
-                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                IconBadge(t.second, t.third, 38.dp)
-                                Spacer(Modifier.height(6.dp))
-                                Text(t.first, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                            }
-                        }
-                    }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
+            val primary = MaterialTheme.colorScheme.primary
+            val secondary = MaterialTheme.colorScheme.secondary
+            TileGrid(Modifier.enterAnim(9), minCell = 70.dp) {
+                @Composable
+                fun go(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, act: () -> Unit) = ActionTile(label, icon, act, tint = tint, raised = true, badge = 38.dp)
+                go("Comandos", Icons.Rounded.Terminal, primary) { nav.push(Route.Commands) }
+                go("Mundo", Icons.Rounded.Landscape, Palette.Ok) { nav.push(Route.WorldControl) }
+                go("Convertir", Icons.Rounded.SwapHoriz, Palette.Bedrock) { nav.push(Route.Converter) }
+                go("Forja", Icons.Rounded.Construction, Palette.Warn) { nav.push(Route.Forge()) }
+                go("PvP", Icons.Rounded.SportsMma, Palette.Bad) { nav.push(Route.Pvp) }
+                go("Protección", GameIcons.ShieldHalf, Palette.Ok) { nav.push(Route.Protection) }
+                go("Webs", Icons.Rounded.Public, Palette.Info) { nav.push(Route.Content()) }
+                go("Terrenos", GameIcons.Pine, Palette.Ok) { nav.push(Route.Content(1)) }
+                go("Conectar", Icons.Rounded.Router, Palette.Info) { nav.push(Route.Network) }
+                go("Jugadores", Icons.Rounded.Groups, Palette.Java) { nav.openTab(Tab.PLAYERS) }
+                go("Reglas", Icons.Rounded.SportsEsports, Palette.Warn) { nav.push(Route.GameRules) }
+                go("Respaldos", Icons.Rounded.Inventory2, secondary) { nav.push(Route.Worlds) }
+                go("Propiedades", Icons.Rounded.Tune, primary) { nav.push(Route.Properties) }
+                go("Archivos", Icons.Rounded.Folder, Palette.Java) { nav.push(Route.Files) }
+                go("Energía", GameIcons.Speed, Palette.Bedrock) { nav.push(Route.Settings("energia")) }
+                go("Revisar", Icons.Rounded.MedicalServices, Palette.Bad) { nav.push(Route.Diagnostics) }
             }
+            Spacer(Modifier.height(8.dp))
 
             SectionTitle("Acciones rápidas", Modifier.enterAnim(12))
-            FlowRow(
-                Modifier.fillMaxWidth().enterAnim(13),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SoftButton("Guardar", Icons.Rounded.Save, { cmd("save-all") }, enabled = running)
-                SoftButton("Día", Icons.Rounded.WbSunny, { cmd("time set day") }, enabled = running, tint = Palette.Warn)
-                SoftButton("Noche", Icons.Rounded.DarkMode, { cmd("time set night") }, enabled = running, tint = Palette.Info)
-                SoftButton("Despejar", Icons.Rounded.Cloud, { cmd("weather clear 999999") }, enabled = running, tint = Palette.Info)
-                SoftButton("Lluvia", Icons.Rounded.WaterDrop, { cmd("weather rain") }, enabled = running, tint = Palette.Info)
-                SoftButton("Curar a todos", Icons.Rounded.Favorite, { cmd("effect give @a instant_health 1 10 true", "effect give @a saturation 2 20 true") }, enabled = running, tint = Palette.Ok)
-                SoftButton("Recargar skins", Icons.Rounded.Refresh, { UiBus.toast(com.lalocf.cubehost.tools.Skins.refreshAll()) }, enabled = running, tint = Palette.Bedrock)
-                SoftButton("Conservar inventario", Icons.Rounded.Inventory2, {
-                    cmd("gamerule ${com.lalocf.cubehost.tools.Mc.rule("keep_inventory", "keepInventory")} true")
-                }, enabled = running, tint = Palette.Ok)
-                SoftButton("Borrar objetos tirados", Icons.Rounded.DeleteSweep, { cmd("kill @e[type=item]") }, enabled = running, tint = Palette.Warn)
-                SoftButton("Ver TPS", Icons.Rounded.Speed, { cmd("tps") }, enabled = running, tint = Palette.Info)
-                SoftButton("Quién está", Icons.Rounded.Groups, { cmd("list") }, enabled = running, tint = Palette.Java)
-                SoftButton(
-                    if (backupBusy != null) "Respaldando…" else "Respaldo", Icons.Rounded.Archive,
-                    {
-                        scope.launch {
-                            try {
-                                val worlds = Backups.worlds().map { it.name }
-                                if (worlds.isEmpty()) UiBus.toast("Aún no hay mundos para respaldar")
-                                else {
-                                    Backups.create(worlds, "rapido"); UiBus.toast("Respaldo creado")
-                                }
-                            } catch (e: Exception) {
-                                UiBus.toast("Error: ${e.message}")
-                            }
-                        }
-                    },
-                    enabled = backupBusy == null, tint = MaterialTheme.colorScheme.secondary,
+            TileGrid(Modifier.enterAnim(13), minCell = 70.dp) {
+                // Apagado: se ven atenuadas y al tocarlas dicen qué falta
+                @Composable
+                fun quick(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, act: () -> Unit) = ActionTile(
+                    label, icon, { if (running) act() else UiBus.toast("Enciende el servidor para usar \"$label\"") },
+                    if (running) Modifier else Modifier.alpha(0.55f), tint = tint, raised = true, badge = 38.dp,
                 )
-                if (state == ServerState.RUNNING) {
-                    SoftButton("Reiniciar", Icons.Rounded.RestartAlt, { ServerManager.restart() }, tint = Palette.Warn)
-                }
+                quick("Guardar", Icons.Rounded.Save, primary) { cmd("save-all") }
+                quick("Día", Icons.Rounded.WbSunny, Palette.Warn) { cmd("time set day") }
+                quick("Noche", GameIcons.Moon, Palette.Info) { cmd("time set night") }
+                quick("Despejar", Icons.Rounded.Cloud, Palette.Info) { cmd("weather clear 999999") }
+                quick("Lluvia", Icons.Rounded.WaterDrop, Palette.Bedrock) { cmd("weather rain") }
+                quick("Curar a todos", GameIcons.HeartPulse, Palette.Ok) { cmd("effect give @a instant_health 1 10 true", "effect give @a saturation 2 20 true") }
+                quick("Recargar skins", GameIcons.Hanger, Palette.Bedrock) { UiBus.toast(com.lalocf.cubehost.tools.Skins.refreshAll()) }
+                quick("No perder cosas", GameIcons.Backpack, Palette.Ok) { cmd("gamerule ${com.lalocf.cubehost.tools.Mc.rule("keep_inventory", "keepInventory")} true") }
+                quick("Limpiar suelo", Icons.Rounded.DeleteSweep, Palette.Warn) { cmd("kill @e[type=item]") }
+                quick("Ver TPS", GameIcons.Speed, Palette.Info) { cmd("tps") }
+                quick("Quién está", Icons.Rounded.Groups, Palette.Java) { cmd("list") }
+                ActionTile(if (backupBusy != null) "Respaldando" else "Respaldo", Icons.Rounded.Archive, {
+                    scope.launch {
+                        try {
+                            val worlds = Backups.worlds().map { it.name }
+                            if (worlds.isEmpty()) UiBus.toast("Aún no hay mundos para respaldar")
+                            else {
+                                Backups.create(worlds, "rapido"); UiBus.toast("Respaldo creado")
+                            }
+                        } catch (e: Exception) {
+                            UiBus.toast("Error: ${e.message}")
+                        }
+                    }
+                }, tint = secondary, raised = true, badge = 38.dp, busy = backupBusy != null)
             }
     }
 
@@ -472,7 +467,7 @@ fun DashboardScreen(nav: Nav) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = { nav.goTab(Tab.TOOLS); nav.push(Route.Settings) }) {
+            IconButton(onClick = { nav.push(Route.Settings()) }) {
                 Icon(Icons.Rounded.Tune, "Ajustes")
             }
         }

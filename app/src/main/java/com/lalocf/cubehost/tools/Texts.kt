@@ -31,8 +31,8 @@ object Texts {
 
     private val DEFAULTS = listOf(
         Phrase("d1", "¡Que gane el mejor!", "gold"),
-        Phrase("d2", "Último en pie gana 👑", "yellow"),
-        Phrase("d3", "⚔ MUERTE SÚBITA ⚔", "dark_red"),
+        Phrase("d2", "Último en pie gana", "yellow"),
+        Phrase("d3", "MUERTE SÚBITA", "dark_red"),
         Phrase("d4", "GG, buena pelea", "aqua", false),
         Phrase("d5", "Nadie sale de la arena", "red"),
     )

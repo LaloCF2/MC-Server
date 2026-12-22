@@ -33,6 +33,8 @@ object AppPaths {
     val trustStore get() = File(root, "cacerts.jks")
     val nativesDir get() = File(root, "natives")
     val installedState get() = File(root, "installed.json")
+    /** Programitas que el servidor espera encontrar en el sistema. */
+    val binDir get() = File(root, "bin")
 }
 
 data class AppSettings(
@@ -76,7 +78,21 @@ data class AppSettings(
     /** all = reenviar todas las skins de Bedrock tal cual (con accesorios), persona = solo las del Creador, off = como Geyser. */
     val skinRelay: String = "all",
     val converterMaps: Boolean = true,
-)
+    /** true = la app elige la RAM según el teléfono; false = la que puso el usuario. */
+    val autoRam: Boolean = true,
+    val powerMode: PowerMode = PowerMode.AUTO,
+    /** Con mucho calor el servidor baja el ritmo hasta que el teléfono se enfríe. */
+    val heatGuard: Boolean = true,
+    /** Sin jugadores el mundo se queda en pausa (casi no gasta batería). */
+    val pauseEmpty: Boolean = true,
+    /** Ya se le preguntó una vez por la batería al encender. */
+    val batteryAsked: Boolean = false,
+    /** Mezcla de cosas que ya se ajustaron en este teléfono al actualizar la app. */
+    val tuned: Int = 0,
+) {
+    /** La RAM que de verdad se le da al servidor. */
+    val heapMb: Int get() = if (autoRam) Device.recommendedRam else ramMb.coerceIn(Device.minRam, Device.maxRam)
+}
 
 object Settings {
     private lateinit var sp: SharedPreferences
@@ -126,7 +142,22 @@ object Settings {
             skinFixOnJoin = sp.getBoolean("skinFixOnJoin", d.skinFixOnJoin),
             skinRelay = sp.getString("skinRelay", d.skinRelay) ?: d.skinRelay,
             converterMaps = sp.getBoolean("converterMaps", d.converterMaps),
+            autoRam = sp.getBoolean("autoRam", d.autoRam),
+            powerMode = runCatching { PowerMode.valueOf(sp.getString("powerMode", "") ?: "") }.getOrDefault(d.powerMode),
+            heatGuard = sp.getBoolean("heatGuard", d.heatGuard),
+            pauseEmpty = sp.getBoolean("pauseEmpty", d.pauseEmpty),
+            batteryAsked = sp.getBoolean("batteryAsked", d.batteryAsked),
+            tuned = sp.getInt("tuned", d.tuned),
         )
+        // Una sola vez: en teléfonos de entrada el fondo se queda quieto para dejarle fuerza al servidor.
+        // Si el usuario ya había puesto otra cantidad de RAM en un teléfono con memoria de sobra, se respeta.
+        if (_state.value.tuned < 1) update {
+            it.copy(
+                tuned = 1,
+                reduceMotion = it.reduceMotion || Device.tier == Tier.LOW,
+                autoRam = !it.setupDone || Device.tier == Tier.LOW || it.ramMb == Device.recommendedRam,
+            )
+        }
     }
 
     @Synchronized
@@ -172,6 +203,12 @@ object Settings {
             .putString("skinRelay", n.skinRelay)
             .putBoolean("converterMaps", n.converterMaps)
             .putBoolean("protonPf", n.protonPf)
+            .putBoolean("autoRam", n.autoRam)
+            .putString("powerMode", n.powerMode.name)
+            .putBoolean("heatGuard", n.heatGuard)
+            .putBoolean("pauseEmpty", n.pauseEmpty)
+            .putBoolean("batteryAsked", n.batteryAsked)
+            .putInt("tuned", n.tuned)
             .apply()
     }
 }

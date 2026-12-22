@@ -28,8 +28,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import com.lalocf.cubehost.ui.components.SoftChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -218,13 +217,8 @@ private fun FieldEditor(f: PropField, value: String?, onChange: (String) -> Unit
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 f.options.forEach { (k, l) ->
-                    FilterChip(
+                    SoftChip(
                         selected = value == k, onClick = { onChange(k) }, label = { Text(l) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                            selectedLabelColor = MaterialTheme.colorScheme.primary,
-                        ),
                     )
                 }
             }

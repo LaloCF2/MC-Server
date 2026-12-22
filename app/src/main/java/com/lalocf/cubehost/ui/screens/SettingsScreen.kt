@@ -32,6 +32,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.PauseCircle
+import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -81,7 +86,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lalocf.cubehost.BuildConfig
+import androidx.compose.animation.AnimatedVisibility
 import com.lalocf.cubehost.core.AppScope
+import com.lalocf.cubehost.core.Device
+import com.lalocf.cubehost.core.PowerMode
+import com.lalocf.cubehost.core.PowerProfile
+import com.lalocf.cubehost.ui.Nav
+import com.lalocf.cubehost.ui.Route
+import com.lalocf.cubehost.ui.components.CardHeader
+import com.lalocf.cubehost.ui.components.GameIcons
+import com.lalocf.cubehost.ui.components.MenuRow
+import com.lalocf.cubehost.ui.components.ToggleRow
+import com.lalocf.cubehost.ui.components.enterAnim
 import com.lalocf.cubehost.core.Settings
 import com.lalocf.cubehost.core.UiBus
 import com.lalocf.cubehost.core.VersionCmp
@@ -103,21 +119,19 @@ import com.lalocf.cubehost.updates.UpdateRepository
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(nav: Nav, section: String?, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val s by Settings.state.collectAsState()
     val runtime by JavaRuntime.info.collectAsState()
     val paper by InstalledState.paper.collectAsState()
-    val totalRam = remember { deviceRamMb(ctx) }
-    var ram by remember { mutableFloatStateOf(s.ramMb.toFloat()) }
+    var ram by remember { mutableFloatStateOf(s.heapMb.toFloat()) }
     var extra by remember { mutableStateOf(s.extraJvmArgs) }
     var versionPicker by remember { mutableStateOf(false) }
     var javaDialog by remember { mutableStateOf(false) }
     var javaProgress by remember { mutableStateOf<String?>(null) }
     var javaFraction by remember { mutableFloatStateOf(-1f) }
     var testOutput by remember { mutableStateOf<String?>(null) }
-    val maxRam = (totalRam * 0.7f).toInt().coerceIn(1024, 12288)
 
     fun installJava(pkg: String) {
         if (ServerManager.isActive) {
@@ -139,54 +153,106 @@ fun SettingsScreen(onBack: () -> Unit) {
         }
     }
 
+    val sections = listOf(
+        Triple("energia", "Energía y RAM", "Calor, batería y memoria") to (GameIcons.Speed to Palette.Bedrock),
+        Triple("servidor", "Encendido y Bedrock", "Arranque, avisos, puerto y skins") to (GameIcons.Server to Palette.Ok),
+        Triple("version", "Minecraft y Java", "Cambiar de versión o reinstalar Java") to (GameIcons.CubeFull to Palette.Java),
+        Triple("actualizaciones", "Actualizaciones y respaldos", "Qué se descarga y se guarda solo") to (Icons.Rounded.SystemUpdate to Palette.Info),
+        Triple("apariencia", "Apariencia", "Tema, color y animaciones") to (GameIcons.Palette to MaterialTheme.colorScheme.secondary),
+        Triple("permisos", "Permisos del teléfono", "Batería y notificaciones") to (Icons.Rounded.VerifiedUser to Palette.Warn),
+        Triple("acerca", "Acerca de", "Versión, actualización y Play Protect") to (Icons.Rounded.Info to MaterialTheme.colorScheme.primary),
+    )
+    val current = sections.firstOrNull { it.first.first == section }
+
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Ajustes", onBack = onBack)
+        ScreenHeader(current?.first?.second ?: "Ajustes", subtitle = current?.first?.third ?: "Elige qué quieres cambiar", onBack = onBack)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 40.dp),
         ) {
-            SectionTitle("Servidor")
+            when (section) {
+                null -> sections.forEachIndexed { i, (info, look) ->
+                    GlassCard(Modifier.fillMaxWidth().padding(bottom = 10.dp).enterAnim(i), onClick = { nav.push(Route.Settings(info.first)) }, padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                        MenuRow(info.second, info.third, look.first, look.second, { nav.push(Route.Settings(info.first)) })
+                    }
+                }
+                "energia" -> {
+            GlassCard(Modifier.fillMaxWidth(), highlight = MaterialTheme.colorScheme.primary) {
+                CardHeader(Icons.Rounded.PhoneAndroid, "Tu teléfono", MaterialTheme.colorScheme.primary, Device.summary)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Ahora mismo hay ${Device.availableMb} MB de RAM libres. El servidor usa como máximo ${s.heapMb} MB más lo que ocupa Java.",
+                    style = MaterialTheme.typography.bodySmall, color = Palette.TextDim,
+                )
+            }
+            SectionTitle("Modo de energía")
+            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(12.dp)) {
+                val icons = mapOf(PowerMode.AUTO to GameIcons.Wand, PowerMode.SAVER to GameIcons.Snowflake, PowerMode.BALANCED to GameIcons.Scale, PowerMode.MAX to GameIcons.Flash)
+                val tints = mapOf(PowerMode.AUTO to MaterialTheme.colorScheme.primary, PowerMode.SAVER to Palette.Bedrock, PowerMode.BALANCED to Palette.Ok, PowerMode.MAX to Palette.Warn)
+                PowerMode.entries.forEach { m ->
+                    ToggleRow(
+                        m.label, m.desc + if (m == PowerMode.AUTO) " (${PowerProfile.of(PowerMode.AUTO).name})" else "", icons.getValue(m), s.powerMode == m,
+                        { com.lalocf.cubehost.server.Tuning.choose(m); if (ServerManager.isActive) UiBus.toast("Se aplica al reiniciar el servidor") }, tints.getValue(m),
+                    )
+                }
+                val p = PowerProfile.of(s.powerMode)
+                Text(
+                    "Con este modo: se ve a ${p.viewDistance} chunks, hasta ${p.monsters} monstruos por mundo y ${p.processors?.let { "$it núcleos" } ?: "todos los núcleos"}.",
+                    style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+                )
+            }
+            SectionTitle("Memoria RAM")
             GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                SettingSwitch("Elegir la RAM sola", "Recomendado para este teléfono: ${Device.recommendedRam} MB", s.autoRam, { v -> Settings.update { it.copy(autoRam = v, ramMb = it.heapMb) }; ram = Settings.current.heapMb.toFloat() }, Icons.Rounded.Memory)
+                AnimatedVisibility(!s.autoRam) {
+                    SettingSlider(
+                        "Memoria para el servidor", "${ram.toInt()} MB", ram.coerceIn(Device.minRam.toFloat(), Device.maxRam.toFloat()), Device.minRam.toFloat()..Device.maxRam.toFloat(),
+                        steps = ((Device.maxRam - Device.minRam) / 128 - 1).coerceAtLeast(0),
+                        onChange = { ram = it }, onDone = { Settings.update { it.copy(ramMb = ram.toInt()) } },
+                        subtitle = "Más no siempre es mejor: si Android se queda sin RAM, cierra el servidor.",
+                    )
+                }
+            }
+            SectionTitle("Cuidar el teléfono")
+            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                SettingSwitch("Bajar el ritmo si se calienta", "A 45 °C el juego va un poco más lento; a 41 °C vuelve a lo normal", s.heatGuard, { v -> Settings.update { it.copy(heatGuard = v) } }, Icons.Rounded.Thermostat)
+                SettingSwitch("Pausar el mundo si no hay nadie", "Después de un minuto vacío deja de gastar batería. Los cultivos se detienen", s.pauseEmpty, { v -> Settings.update { it.copy(pauseEmpty = v) } }, Icons.Rounded.PauseCircle)
                 SettingSlider(
-                    "Memoria RAM", "${ram.toInt()} MB", ram, 1024f..maxRam.toFloat(),
-                    steps = ((maxRam - 1024) / 256 - 1).coerceAtLeast(0),
-                    onChange = { ram = it }, onDone = { Settings.update { it.copy(ramMb = ram.toInt()) } },
-                    subtitle = "Total del teléfono: ${totalRam} MB. Se aplica al reiniciar.",
+                    "Apagar si nadie juega", if (s.autoStopIdleMin == 0) "Nunca" else "${s.autoStopIdleMin} min",
+                    s.autoStopIdleMin.toFloat(), 0f..120f, steps = 23,
+                    onChange = { v -> Settings.update { it.copy(autoStopIdleMin = (v / 5).toInt() * 5) } },
                 )
-                SettingSwitch("Reinicio automático", "Si el servidor se cae, vuelve a encenderlo", s.autoRestart, { v -> Settings.update { it.copy(autoRestart = v) } }, Icons.Rounded.RestartAlt)
-                SettingSwitch("Pantalla encendida", "No apagar la pantalla mientras corre el servidor", s.keepScreenOn, { v -> Settings.update { it.copy(keepScreenOn = v) } }, Icons.Rounded.ScreenLockPortrait)
-                SettingSwitch("Parámetros optimizados", "Recolector de basura G1 ajustado para Minecraft", s.optimizedFlags, { v -> Settings.update { it.copy(optimizedFlags = v) } }, Icons.Rounded.Speed)
-                SettingSwitch("Ajustar Geyser automáticamente", "Puerto, Floodgate y sugerencias de comandos", s.autoPatchGeyser, { v -> Settings.update { it.copy(autoPatchGeyser = v) } }, Icons.Rounded.Build)
-                PortField("Puerto de Bedrock (TCP y UDP)", s.bedrockPort) { v -> Settings.update { it.copy(bedrockPort = v) } }
-                SettingSlider(
-                    "Tamaño de letra de la consola", "${s.consoleFontSize}", s.consoleFontSize.toFloat(), 9f..18f, steps = 8,
-                    onChange = { v -> Settings.update { it.copy(consoleFontSize = v.toInt()) } },
-                )
+            }
+            SectionTitle("Avanzado")
+            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                SettingSwitch("Parámetros optimizados de Java", "Déjalo encendido salvo que algo falle", s.optimizedFlags, { v -> Settings.update { it.copy(optimizedFlags = v) } }, Icons.Rounded.Speed)
                 OutlinedTextField(
                     extra, { extra = it }, Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    label = { Text("Argumentos extra de Java (avanzado)") }, singleLine = true, shape = RoundedCornerShape(14.dp),
+                    label = { Text("Argumentos extra de Java") }, singleLine = true, shape = RoundedCornerShape(14.dp),
                     trailingIcon = {
                         if (extra != s.extraJvmArgs) TextButton(onClick = { Settings.update { it.copy(extraJvmArgs = extra.trim()) } }) { Text("Guardar") }
                     },
                 )
             }
-
-            SectionTitle("Automático")
+                }
+                "servidor" -> {
             GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
                 SettingSwitch("Encender al abrir la app", "El servidor arranca solo cuando abres CubeHost", s.autoStartOnOpen, { v -> Settings.update { it.copy(autoStartOnOpen = v) } }, Icons.Rounded.PlayCircle)
-                SettingSlider(
-                    "Apagar si nadie juega", if (s.autoStopIdleMin == 0) "Nunca" else "${s.autoStopIdleMin} min",
-                    s.autoStopIdleMin.toFloat(), 0f..120f, steps = 23,
-                    onChange = { v -> Settings.update { it.copy(autoStopIdleMin = (v / 5).toInt() * 5) } },
-                    subtitle = "Ahorra batería cuando el servidor se queda vacío",
-                )
+                SettingSwitch("Reinicio automático", "Si el servidor se cae, vuelve a encenderlo", s.autoRestart, { v -> Settings.update { it.copy(autoRestart = v) } }, Icons.Rounded.RestartAlt)
+                SettingSwitch("Pantalla encendida", "No apagar la pantalla mientras corre el servidor", s.keepScreenOn, { v -> Settings.update { it.copy(keepScreenOn = v) } }, Icons.Rounded.ScreenLockPortrait)
                 SettingSwitch("Avisar cuando alguien entra o sale", "Notificación con el nombre del jugador", s.notifyPlayers, { v -> Settings.update { it.copy(notifyPlayers = v) } }, Icons.Rounded.NotificationsActive)
+            }
+            SectionTitle("Bedrock")
+            GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                SettingSwitch("Ajustar Geyser automáticamente", "Puerto, Floodgate y sugerencias de comandos", s.autoPatchGeyser, { v -> Settings.update { it.copy(autoPatchGeyser = v) } }, Icons.Rounded.Build)
                 SettingSwitch(
-                    "Recargar skins de Bedrock al entrar", "Con un plugin de skins instalado, vuelve a pedir la skin unos segundos después de entrar",
+                    "Recargar skins al entrar", "Vuelve a pedir la skin unos segundos después de que alguien entra",
                     s.skinFixOnJoin, { v -> Settings.update { it.copy(skinFixOnJoin = v) } }, Icons.Rounded.Face,
                 )
+                PortField("Puerto de Bedrock (TCP y UDP)", s.bedrockPort) { v -> Settings.update { it.copy(bedrockPort = v) } }
             }
-
-            SectionTitle("Versión de Minecraft")
+                }
+                "version" -> {
+            SectionTitle("Minecraft")
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Layers, null, tint = MaterialTheme.colorScheme.primary)
@@ -234,7 +300,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
 
-            SectionTitle("Actualizaciones")
+                }
+                "actualizaciones" -> {
             GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
                 SettingSwitch("Buscar automáticamente", "Cada 6 horas, aunque la app esté cerrada", s.autoCheckUpdates, { v -> Settings.update { it.copy(autoCheckUpdates = v) } }, Icons.Rounded.SystemUpdate)
                 SettingSwitch("Descargar solas", "Paper, Geyser, Floodgate y plugins se descargan y aplican al reiniciar", s.autoDownloadUpdates, { v -> Settings.update { it.copy(autoDownloadUpdates = v) } }, Icons.Rounded.Download, enabled = s.autoCheckUpdates)
@@ -243,13 +310,18 @@ fun SettingsScreen(onBack: () -> Unit) {
                     "Respaldo automático", if (s.autoBackupHours == 0) "Apagado" else "Cada ${s.autoBackupHours} h",
                     s.autoBackupHours.toFloat(), 0f..24f, steps = 23,
                     onChange = { v -> Settings.update { it.copy(autoBackupHours = v.toInt()) } },
-                    subtitle = "Mientras el servidor está encendido. Se guardan los 10 más recientes.",
+                    subtitle = "Mientras el servidor está encendido. Cuántos se guardan se elige en Mundos.",
                 )
             }
 
-            SectionTitle("Apariencia")
+                }
+                "apariencia" -> {
             GlassCard(Modifier.fillMaxWidth()) {
                 SettingSwitch("Reducir animaciones", "Fondo quieto y sin animaciones de entrada (gasta menos batería)", s.reduceMotion, { v -> Settings.update { it.copy(reduceMotion = v) } }, Icons.Rounded.Animation)
+                SettingSlider(
+                    "Tamaño de letra de la consola", "${s.consoleFontSize}", s.consoleFontSize.toFloat(), 9f..18f, steps = 8,
+                    onChange = { v -> Settings.update { it.copy(consoleFontSize = v.toInt()) } },
+                )
                 Spacer(Modifier.height(8.dp))
                 Text("Tema", style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
@@ -284,7 +356,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
 
-            SectionTitle("Batería y permisos")
+                }
+                "permisos" -> {
             val resume by UiBus.resumeTick.collectAsState()
             val power = remember(resume) { com.lalocf.cubehost.tools.Notices.power(ctx) }
             GlassCard(Modifier.fillMaxWidth()) {
@@ -292,7 +365,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Icons.Rounded.BatteryAlert, "Optimización de batería",
                     if (power.ignoringOptimizations) "Quitada: Android no pausará el servidor" else "Activa: Android podría pausar o cerrar el servidor",
                     ok = power.ignoringOptimizations,
-                    action = if (power.ignoringOptimizations) null else "Quitar",
+                    action = if (power.ignoringOptimizations) null else "Permitir",
                 ) { com.lalocf.cubehost.tools.Notices.open(ctx, com.lalocf.cubehost.tools.NoticeAction.BATTERY) }
                 Spacer(Modifier.height(12.dp))
                 StatusRow(
@@ -315,10 +388,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 )
             }
 
-            SectionTitle("Play Protect")
-            PlayProtectCard()
-
-            SectionTitle("Acerca de")
+                }
+                else -> {
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("CubeHost v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -338,6 +409,10 @@ fun SettingsScreen(onBack: () -> Unit) {
                         "No es un producto oficial de Minecraft ni está afiliado con Mojang o Microsoft.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            SectionTitle("Play Protect")
+            PlayProtectCard()
+                }
             }
         }
     }
@@ -514,7 +589,7 @@ private fun PlayProtectCard() {
         Spacer(Modifier.height(4.dp))
         Text(
             "Play Protect revisa con inteligencia artificial las apps que no vienen de la Play Store. CubeHost descarga Java y lo ejecuta para correr el servidor, " +
-                "y eso a veces lo confunde. Esta versión ya no pide permisos sensibles (arranque automático ni excepción directa de batería) para parecer menos sospechosa.",
+                "y eso a veces lo confunde. El permiso para quitar el límite de batería con un toque también puede hacer que avise; es normal.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(6.dp))

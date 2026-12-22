@@ -18,13 +18,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -130,9 +130,9 @@ fun ParamField(p: CmdParam, value: String, onChange: (String) -> Unit) {
                 OutlinedTextField(value, onChange, label = { Text(p.label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (opts.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         opts.forEach { o ->
-                            FilterChip(
+                            SoftChip(
                                 selected = value == o, onClick = { onChange(o) },
                                 label = { Text(targetLabel(o)) },
                             )
@@ -181,12 +181,14 @@ fun ChoiceField(label: String, value: String, options: List<String>, onChange: (
     }
 }
 
-/** Fila de botones de acción rápida. */
+/** Grupo de acciones: los [SoftButton] de adentro se dibujan como cuadros con icono, en cuadrícula pareja. */
 @Composable
 fun ActionGroup(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    Column(Modifier.fillMaxWidth().padding(top = if (title.isEmpty()) 10.dp else 14.dp)) {
+        if (title.isNotEmpty()) {
+            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+        }
+        TileGrid { CompositionLocalProvider(LocalTiles provides true, content = content) }
     }
 }

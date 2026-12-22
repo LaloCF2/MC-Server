@@ -36,18 +36,18 @@ object Content {
 
     // ---------------- Datapacks ----------------
 
-    data class Pack(val slug: String, val name: String, val desc: String, val emoji: String, val worldgen: Boolean)
+    data class Pack(val slug: String, val name: String, val desc: String, val icon: String, val worldgen: Boolean)
 
     val TERRAINS = listOf(
-        Pack("terralith", "Terralith", "Casi 100 biomas nuevos con montañas, cañones y cuevas espectaculares. Solo bloques normales: se ve igual en Bedrock.", "🏔️", true),
-        Pack("tectonic", "Tectonic", "Montañas gigantes, valles y ríos más realistas.", "⛰️", true),
-        Pack("incendium", "Incendium", "Un Nether nuevo con biomas, estructuras y jefes.", "🔥", true),
-        Pack("nullscape", "Nullscape", "El End con islas y paisajes impresionantes.", "🌌", true),
-        Pack("dungeons-and-taverns", "Dungeons and Taverns", "Tabernas, mazmorras y estructuras nuevas por el mundo.", "🏰", false),
-        Pack("towns-and-towers", "Towns and Towers", "Aldeas y torres de saqueadores renovadas y variadas.", "🏘️", false),
-        Pack("explorify", "Explorify", "Más de 50 estructuras chicas para explorar.", "🧭", false),
-        Pack("structory", "Structory", "Ruinas, cabañas y detalles que hacen el mundo más vivo.", "🏚️", false),
-        Pack("repurposed-structures-datapack", "Repurposed Structures", "Versiones de estructuras para cada bioma.", "🗺️", false),
+        Pack("terralith", "Terralith", "Casi 100 biomas nuevos con montañas, cañones y cuevas espectaculares. Solo bloques normales: se ve igual en Bedrock.", "Terrain", true),
+        Pack("tectonic", "Tectonic", "Montañas gigantes, valles y ríos más realistas.", "Pine", true),
+        Pack("incendium", "Incendium", "Un Nether nuevo con biomas, estructuras y jefes.", "Fire", true),
+        Pack("nullscape", "Nullscape", "El End con islas y paisajes impresionantes.", "Star", true),
+        Pack("dungeons-and-taverns", "Dungeons and Taverns", "Tabernas, mazmorras y estructuras nuevas por el mundo.", "Castle", false),
+        Pack("towns-and-towers", "Towns and Towers", "Aldeas y torres de saqueadores renovadas y variadas.", "HomeGroup", false),
+        Pack("explorify", "Explorify", "Más de 50 estructuras chicas para explorar.", "Compass", false),
+        Pack("structory", "Structory", "Ruinas, cabañas y detalles que hacen el mundo más vivo.", "Home", false),
+        Pack("repurposed-structures-datapack", "Repurposed Structures", "Versiones de estructuras para cada bioma.", "MapLegend", false),
     )
 
     data class InstalledPack(val file: File, val name: String, val size: Long)
@@ -291,26 +291,26 @@ object Content {
 
     // ---------------- Webs ----------------
 
-    data class Site(val id: String, val name: String, val url: String, val desc: String, val emoji: String, val group: String, val custom: Boolean = false)
+    data class Site(val id: String, val name: String, val url: String, val desc: String, val icon: String, val group: String, val custom: Boolean = false)
 
     val BUILTIN_SITES = listOf(
-        Site("seedmap", "Mapa de la semilla", "https://www.chunkbase.com/apps/seed-map#seed={seed}", "Todo el mapa de tu mundo: biomas, aldeas, templos, fortalezas…", "🗺️", "Tu mundo"),
-        Site("slime", "Chunks de slime", "https://www.chunkbase.com/apps/slime-finder#seed={seed}", "Dónde aparecen los slimes (granjas).", "🟢", "Tu mundo"),
-        Site("stronghold", "Fortalezas", "https://www.chunkbase.com/apps/stronghold-finder#seed={seed}", "Dónde está el portal al End.", "🌀", "Tu mundo"),
-        Site("seedmapview", "Seed Map View", "https://seedmapview.com/", "Otro mapa de la semilla, más ligero. La semilla se copia sola: pégala arriba.", "🧭", "Tu mundo"),
-        Site("villages", "Aldeas", "https://www.chunkbase.com/apps/village-finder#seed={seed}", "Todas las aldeas cerca de ti.", "🏘️", "Tu mundo"),
-        Site("enchant", "Mesa de encantamientos", "https://enchantmenttable.com/", "Calcula qué encantamientos salen y cómo combinar libros en el yunque.", "✨", "Herramientas"),
-        Site("livemap", "Mapa en vivo del servidor", "http://127.0.0.1:8080", "Necesita el plugin squaremap (Plugins → Populares).", "📍", "Tu mundo"),
-        Site("modrinth", "Modrinth", "https://modrinth.com/plugins?g=categories:paper", "Plugins y datapacks. Lo que bajes se instala solo.", "🧩", "Descargar cosas"),
-        Site("pmc", "Planet Minecraft · Mapas", "https://www.planetminecraft.com/projects/?platform=1", "Mundos y mapas para bajar.", "🌍", "Descargar cosas"),
-        Site("mcpedl", "MCPEDL", "https://mcpedl.com", "Texturas y addons de Bedrock (las texturas sí funcionan con Geyser).", "📦", "Descargar cosas"),
-        Site("namemc", "NameMC · Skins", "https://namemc.com/minecraft-skins", "Skins para poner con SkinsRestorer.", "🧍", "Descargar cosas"),
-        Site("skindex", "The Skindex", "https://www.minecraftskins.com", "Miles de skins y un editor.", "🎨", "Descargar cosas"),
-        Site("mcstacker", "MCStacker", "https://mcstacker.net", "Arma comandos complicados (mobs, objetos, efectos).", "⚙️", "Herramientas"),
-        Site("gamergeeks", "Generadores de comandos", "https://www.gamergeeks.net/apps/minecraft", "Objetos, cartelitos, cohetes, cabezas…", "🧰", "Herramientas"),
-        Site("misode", "Misode", "https://misode.github.io", "Generadores de datapacks y terrenos.", "🧪", "Herramientas"),
-        Site("tellraw", "Textos de colores", "https://minecraft.tools/en/tellraw.php", "Mensajes con colores y botones para el chat.", "💬", "Herramientas"),
-        Site("wiki", "Minecraft Wiki", "https://minecraft.wiki", "Todo sobre el juego.", "📖", "Herramientas"),
+        Site("seedmap", "Mapa de la semilla", "https://www.chunkbase.com/apps/seed-map#seed={seed}", "Todo el mapa de tu mundo: biomas, aldeas, templos, fortalezas…", "MapLegend", "Tu mundo"),
+        Site("slime", "Chunks de slime", "https://www.chunkbase.com/apps/slime-finder#seed={seed}", "Dónde aparecen los slimes (granjas).", "Slime", "Tu mundo"),
+        Site("stronghold", "Fortalezas", "https://www.chunkbase.com/apps/stronghold-finder#seed={seed}", "Dónde está el portal al End.", "Portal", "Tu mundo"),
+        Site("seedmapview", "Seed Map View", "https://seedmapview.com/", "Otro mapa de la semilla, más ligero. La semilla se copia sola: pégala arriba.", "Compass", "Tu mundo"),
+        Site("villages", "Aldeas", "https://www.chunkbase.com/apps/village-finder#seed={seed}", "Todas las aldeas cerca de ti.", "HomeGroup", "Tu mundo"),
+        Site("enchant", "Mesa de encantamientos", "https://enchantmenttable.com/", "Calcula qué encantamientos salen y cómo combinar libros en el yunque.", "Wand", "Herramientas"),
+        Site("livemap", "Mapa en vivo del servidor", "http://127.0.0.1:8080", "Necesita el plugin squaremap (Plugins → Populares).", "Target", "Tu mundo"),
+        Site("modrinth", "Modrinth", "https://modrinth.com/plugins?g=categories:paper", "Plugins y datapacks. Lo que bajes se instala solo.", "Puzzle", "Descargar cosas"),
+        Site("pmc", "Planet Minecraft · Mapas", "https://www.planetminecraft.com/projects/?platform=1", "Mundos y mapas para bajar.", "Earth", "Descargar cosas"),
+        Site("mcpedl", "MCPEDL", "https://mcpedl.com", "Texturas y addons de Bedrock (las texturas sí funcionan con Geyser).", "Package", "Descargar cosas"),
+        Site("namemc", "NameMC · Skins", "https://namemc.com/minecraft-skins", "Skins para poner con SkinsRestorer.", "Account", "Descargar cosas"),
+        Site("skindex", "The Skindex", "https://www.minecraftskins.com", "Miles de skins y un editor.", "Palette", "Descargar cosas"),
+        Site("mcstacker", "MCStacker", "https://mcstacker.net", "Arma comandos complicados (mobs, objetos, efectos).", "Cog", "Herramientas"),
+        Site("gamergeeks", "Generadores de comandos", "https://www.gamergeeks.net/apps/minecraft", "Objetos, cartelitos, cohetes, cabezas…", "Toolbox", "Herramientas"),
+        Site("misode", "Misode", "https://misode.github.io", "Generadores de datapacks y terrenos.", "Flask", "Herramientas"),
+        Site("tellraw", "Textos de colores", "https://minecraft.tools/en/tellraw.php", "Mensajes con colores y botones para el chat.", "Chat", "Herramientas"),
+        Site("wiki", "Minecraft Wiki", "https://minecraft.wiki", "Todo sobre el juego.", "Book", "Herramientas"),
     )
 
     val customSites = MutableStateFlow<List<Site>>(emptyList())
@@ -321,7 +321,7 @@ object Content {
             val a = JSONArray(sitesFile.readText())
             List(a.length()) { i ->
                 val o = a.getJSONObject(i)
-                Site(o.getString("id"), o.getString("name"), o.getString("url"), o.optString("desc"), o.optString("emoji", "🔗"), "Mis webs", true)
+                Site(o.getString("id"), o.getString("name"), o.getString("url"), o.optString("desc"), o.optString("icon", "Link"), "Mis webs", true)
             }
         }.getOrDefault(emptyList())
     }
@@ -329,12 +329,12 @@ object Content {
     fun saveSite(site: Site) {
         val list = customSites.value.filter { it.id != site.id } + site.copy(custom = true, group = "Mis webs")
         customSites.value = list
-        sitesFile.writeText(JSONArray(list.map { JSONObject().put("id", it.id).put("name", it.name).put("url", it.url).put("desc", it.desc).put("emoji", it.emoji) }).toString())
+        sitesFile.writeText(JSONArray(list.map { JSONObject().put("id", it.id).put("name", it.name).put("url", it.url).put("desc", it.desc).put("icon", it.icon) }).toString())
     }
 
     fun deleteSite(id: String) {
         customSites.value = customSites.value.filter { it.id != id }
-        sitesFile.writeText(JSONArray(customSites.value.map { JSONObject().put("id", it.id).put("name", it.name).put("url", it.url).put("desc", it.desc).put("emoji", it.emoji) }).toString())
+        sitesFile.writeText(JSONArray(customSites.value.map { JSONObject().put("id", it.id).put("name", it.name).put("url", it.url).put("desc", it.desc).put("icon", it.icon) }).toString())
     }
 
     /** Cambia {seed}, {ip}, {port}, {bedrockport}, {version}, {world} por los datos reales. */

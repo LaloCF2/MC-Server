@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -31,7 +32,8 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
     val state by ServerManager.state.collectAsState()
     var host by remember { mutableStateOf(players.firstOrNull()?.name ?: "") }
     LaunchedEffect(players) { if (players.none { it.name == host }) host = players.firstOrNull()?.name ?: "" }
-    var kitId by remember { mutableStateOf("guerrero") }
+    var pickKit by remember { mutableStateOf(false) }
+    var kitId by rememberSaveable { mutableStateOf("guerrero") }
     var arenaSize by remember { mutableIntStateOf(40) }
     var elimination by remember { mutableStateOf(true) }
     var shrink by remember { mutableStateOf(false) }
@@ -45,6 +47,8 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
     val customs by ItemForge.customKits.collectAsState()
     val kits = customs + ItemForge.BUILTIN_KITS
     val kit = kits.firstOrNull { it.id == kitId } ?: kits.first()
+
+    if (pickKit) KitSheet(kit.id, { kitId = it.id }, { pickKit = false })
 
     fun countdown() {
         if (state != ServerState.RUNNING) { UiBus.toast("Enciende el servidor primero"); return }
@@ -66,17 +70,11 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            ServerOffBanner("Enciéndelo para empezar una ronda")
             GlassCard(Modifier.enterAnim(0), highlight = Palette.Bad) {
-                CardTitle(Icons.Rounded.SportsMma, "Ronda rápida", Palette.Bad)
-                Text(
-                    "1) Elige el kit · 2) Toca \"Empezar ronda\": vacía inventarios, cura, da el kit a todos y hace la cuenta 3, 2, 1.",
-                    style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 6.dp),
-                )
+                CardHeader(GameIcons.Swords, "Ronda rápida", Palette.Bad, "Elige el kit y toca Empezar: vacía inventarios, cura, da el kit y cuenta 3, 2, 1.")
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    kits.forEach { k -> FilterChip(kit.id == k.id, { kitId = k.id }, label = { Text("${k.emoji} ${k.name}") }) }
-                }
-                Text(kit.desc, style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 6.dp))
+                PickerField("Kit de la ronda", kit.name, GameIcons.of(kit.icon), { pickKit = true }, tint = Palette.Bad, detail = kit.desc)
                 Spacer(Modifier.height(8.dp))
                 SettingSwitch("Eliminación", "Al morir pasas a espectador; el último en pie gana", elimination, { elimination = it }, icon = Icons.Rounded.PersonOff)
                 SettingSwitch("Zona que se cierra", "El borde se hace chico poco a poco", shrink, { shrink = it }, icon = Icons.Rounded.CloseFullscreen)
@@ -85,7 +83,7 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
                 Text("Tiempo de la ronda", style = MaterialTheme.typography.labelLarge, color = Palette.TextDim)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0 to "Sin límite", 2 to "2 min", 3 to "3 min", 5 to "5 min", 10 to "10 min").forEach { (m, l) ->
-                        FilterChip(minutes == m, { minutes = m }, label = { Text(l) })
+                        SoftChip(minutes == m, { minutes = m }, label = { Text(l) })
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -93,7 +91,7 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
                 if (r != null) {
                     val left = if (r.minutes > 0) r.minutes * 60 - ((now - r.startedAt) / 1000).toInt() else null
                     GlassCard(padding = PaddingValues(12.dp), highlight = Palette.Warn) {
-                        Text("🔴 Ronda en curso", style = MaterialTheme.typography.titleSmall, color = Palette.Warn)
+                        Text("Ronda en curso", style = MaterialTheme.typography.titleSmall, color = Palette.Warn)
                         Text(
                             listOfNotNull(
                                 left?.let { "Quedan ${it.coerceAtLeast(0) / 60}:${"%02d".format(it.coerceAtLeast(0) % 60)}" },
@@ -145,7 +143,7 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
                     SoftButton("Mostrar bajas", Icons.Rounded.EmojiEvents, {
                         CmdRunner.run(
                             listOf(
-                                "scoreboard objectives add cubehost_bajas playerKillCount {\"text\":\"⚔ Bajas\",\"color\":\"gold\"}",
+                                "scoreboard objectives add cubehost_bajas playerKillCount {\"text\":\"Bajas\",\"color\":\"gold\"}",
                                 "scoreboard objectives setdisplay sidebar cubehost_bajas",
                             ),
                         )
@@ -153,7 +151,7 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
                     SoftButton("Mostrar muertes", Icons.Rounded.Dangerous, {
                         CmdRunner.run(
                             listOf(
-                                "scoreboard objectives add cubehost_muertes deathCount {\"text\":\"☠ Muertes\",\"color\":\"red\"}",
+                                "scoreboard objectives add cubehost_muertes deathCount {\"text\":\"Muertes\",\"color\":\"red\"}",
                                 "scoreboard objectives setdisplay sidebar cubehost_muertes",
                             ),
                         )
@@ -161,7 +159,7 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
                     SoftButton("Vida bajo el nombre", Icons.Rounded.Favorite, {
                         CmdRunner.run(
                             listOf(
-                                "scoreboard objectives add cubehost_vida health {\"text\":\"❤\",\"color\":\"red\"}",
+                                "scoreboard objectives add cubehost_vida health {\"text\":\"vida\",\"color\":\"red\"}",
                                 "scoreboard objectives setdisplay below_name cubehost_vida",
                                 "scoreboard objectives setdisplay list cubehost_vida",
                             ),
@@ -177,8 +175,7 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
             }
 
             GlassCard(Modifier.enterAnim(2)) {
-                CardTitle(Icons.Rounded.Groups, "Equipos", Palette.Bedrock)
-                Text("Reparte a los conectados en dos equipos. Los del mismo equipo no se pueden lastimar.", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+                CardHeader(Icons.Rounded.Groups, "Equipos", Palette.Bedrock, "Reparte a los conectados en dos equipos. Los del mismo equipo no se pueden lastimar.")
                 Spacer(Modifier.height(8.dp))
                 ActionGroup("") {
                     SoftButton("Rojo vs Azul", Icons.Rounded.Shuffle, {
@@ -202,18 +199,12 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
             }
 
             GlassCard(Modifier.enterAnim(3)) {
-                CardTitle(Icons.Rounded.CropFree, "Arena", Palette.Ok)
-                Text("Pon un borde alrededor de un jugador para que nadie escape y lleva a todos ahí.", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+                CardHeader(Icons.Rounded.CropFree, "Arena", Palette.Ok, "Pon un borde alrededor de un jugador para que nadie escape y lleva a todos ahí.")
                 Spacer(Modifier.height(8.dp))
-                if (players.isEmpty()) Text("No hay jugadores conectados.", style = MaterialTheme.typography.bodySmall, color = Palette.Warn)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    players.forEach { p -> FilterChip(host == p.name, { host = p.name }, label = { Text(p.name) }) }
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tamaño: $arenaSize bloques", Modifier.weight(1f))
-                    listOf(20, 40, 80, 150).forEach { s -> FilterChip(arenaSize == s, { arenaSize = s }, label = { Text("$s") }, modifier = Modifier.padding(start = 4.dp)) }
-                }
+                PlayerPicker(host.ifBlank { null }, { host = it }, label = "Alrededor de", onlineOnly = true, tint = Palette.Ok)
+                Spacer(Modifier.height(10.dp))
+                Text("Tamaño en bloques", style = MaterialTheme.typography.labelMedium, color = Palette.TextDim)
+                ChipRow { listOf(20, 40, 80, 150).forEach { s -> SoftChip(arenaSize == s, { arenaSize = s }, { Text("$s x $s") }, tint = Palette.Ok) } }
                 Spacer(Modifier.height(8.dp))
                 ActionGroup("") {
                     SoftButton("Arena aquí", Icons.Rounded.CropFree, {
@@ -288,11 +279,10 @@ private fun MyTextsCard() {
     var editEnd by remember { mutableStateOf(false) }
 
     GlassCard(Modifier.enterAnim(5)) {
-        CardTitle(Icons.Rounded.TextFields, "Mis textos", Palette.Info)
-        Text("Toca una frase para mostrarla a todos. Mantén las tuyas aquí para cada partida.", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+        CardHeader(Icons.Rounded.TextFields, "Mis textos", Palette.Info, "Toca una frase para mostrarla a todos. Mantén las tuyas aquí para cada partida.")
         Spacer(Modifier.height(8.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Texts.Where.entries.forEach { w -> FilterChip(where == w, { where = w }, label = { Text(w.label) }) }
+            Texts.Where.entries.forEach { w -> SoftChip(where == w, { where = w }, label = { Text(w.label) }) }
         }
         Spacer(Modifier.height(6.dp))
         phrases.forEach { p ->
@@ -314,7 +304,7 @@ private fun MyTextsCard() {
         )
         if (auto) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(2, 5, 10, 20, 30).forEach { m ->
-                FilterChip(minutes == m, { T.autoMinutes.value = m; T.save(); T.startAuto() }, label = { Text("$m min") })
+                SoftChip(minutes == m, { T.autoMinutes.value = m; T.save(); T.startAuto() }, label = { Text("$m min") })
             }
         }
     }
@@ -345,10 +335,10 @@ private fun PhraseDialog(p: com.lalocf.cubehost.tools.Texts.Phrase?, onDismiss: 
         title = { Text(if (p == null) "Nueva frase" else "Editar frase") },
         text = {
             Column {
-                OutlinedTextField(text, { text = it.take(80) }, label = { Text("Frase (puedes usar emojis)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(text, { text = it.take(80) }, label = { Text("Frase") }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ItemForge.COLORS.forEach { (id, n) -> FilterChip(color == id, { color = id }, label = { Text(n) }) }
+                    ItemForge.COLORS.forEach { (id, n) -> SoftChip(color == id, { color = id }, label = { Text(n) }) }
                 }
                 SettingSwitch("Negritas", "", bold, { bold = it })
             }

@@ -33,7 +33,8 @@ enum class ServerState(val label: String) {
 
 enum class LogLevel { INFO, WARN, ERROR, CMD, SYSTEM, BEDROCK }
 
-data class LogLine(val id: Long, val text: String, val level: LogLevel)
+/** [num] es el número de línea desde el último encendido (lo que se ve en la consola). */
+data class LogLine(val id: Long, val text: String, val level: LogLevel, val num: Int = 0, val time: Long = System.currentTimeMillis())
 
 data class OnlinePlayer(val name: String, val joinedAt: Long, val ip: String?) {
     val bedrock get() = name.startsWith(".") || name.startsWith("*")
@@ -56,7 +57,7 @@ data class WhitelistKick(val name: String, val bedrock: Boolean, val time: Long 
 data class StunMapping(val server: String, val ip: String, val port: Int)
 
 object ServerManager {
-    private const val MAX_LINES = 2500
+    private val maxLines get() = if (com.lalocf.cubehost.core.Device.tier == com.lalocf.cubehost.core.Tier.LOW) 1200 else 2500
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val state = MutableStateFlow(ServerState.STOPPED)
@@ -97,8 +98,22 @@ object ServerManager {
     private var monitorJob: Job? = null
     private val pending = ConcurrentLinkedQueue<LogLine>()
     private val ids = AtomicLong()
+    private val lineNum = java.util.concurrent.atomic.AtomicInteger()
+    /** Qué está haciendo mientras enciende ("Cargando plugins", "Preparando el mundo 40 %"). */
+    val bootStage = MutableStateFlow("")
+    /** El arranque lleva mucho rato sin avanzar. */
+    val bootStuck = MutableStateFlow(false)
+    /** true mientras el servidor va más lento a propósito para que el teléfono se enfríe. */
+    val cooling = MutableStateFlow(false)
+    @Volatile private var lastLineAt = 0L
+    /** Encendidos seguidos que no llegaron a "En línea". */
+    private var bootFails = 0
+    /** Cuánta RAM se le quitó porque Android lo cerró por falta de memoria. */
+    @Volatile private var heapCut = 0
+    private var stackLevel: LogLevel? = null
     private val crashTimes = ArrayDeque<Long>()
     private val lineListeners = mutableListOf<(String) -> Unit>()
+    private val muted = mutableListOf<(String) -> Boolean>()
 
     private val ansi = Regex("""\u001B\[[;\d?]*[A-Za-z]""")
     private val levelRx = Regex("""^\[\d{2}:\d{2}:\d{2} (INFO|WARN|ERROR|FATAL|DEBUG)]""")
@@ -120,7 +135,7 @@ object ServerManager {
                 val batch = ArrayList<LogLine>()
                 while (true) batch += pending.poll() ?: break
                 val merged = logs.value + batch
-                logs.value = if (merged.size > MAX_LINES) merged.takeLast(MAX_LINES) else merged
+                logs.value = if (merged.size > maxLines) merged.takeLast(maxLines) else merged
             }
         }
     }
@@ -128,11 +143,11 @@ object ServerManager {
     val isActive get() = state.value == ServerState.STARTING || state.value == ServerState.RUNNING || state.value == ServerState.STOPPING
 
     fun system(msg: String, level: LogLevel = LogLevel.SYSTEM) {
-        pending += LogLine(ids.incrementAndGet(), msg, level)
+        pending += LogLine(ids.incrementAndGet(), msg, level, lineNum.incrementAndGet())
     }
 
     fun clearLogs() {
-        pending.clear(); logs.value = emptyList()
+        pending.clear(); logs.value = emptyList(); LogDoctor.clear()
     }
 
     /** Revisa que todo esté listo para arrancar. Devuelve el problema o null. */
@@ -143,7 +158,13 @@ object ServerManager {
         else -> null
     }
 
+    /** Encender porque el usuario lo pidió: se olvidan los intentos fallidos anteriores. */
     fun start(ctx: Context = App.ctx) {
+        bootFails = 0
+        begin(ctx)
+    }
+
+    private fun begin(ctx: Context = App.ctx) {
         if (isActive) return
         val problem = readiness()
         if (problem != null) {
@@ -164,11 +185,12 @@ object ServerManager {
     /** Opciones -XX que esta Java rechazó (se quitan en el siguiente intento). */
     private val badFlags = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
+    /** RAM con la que se enciende: la elegida menos lo que se bajó porque Android cerró el servidor por falta de memoria. */
+    val heapNow: Int get() = (Settings.current.heapMb - heapCut).coerceAtLeast(minOf(512, Settings.current.heapMb))
+
     private fun jvmArgs(): List<String> {
         val s = Settings.current
         val args = mutableListOf(
-            "-Xms${minOf(1024, s.ramMb)}M",
-            "-Xmx${s.ramMb}M",
             "-Djava.io.tmpdir=${AppPaths.tmpDir.path}",
             "-Duser.home=${AppPaths.serverDir.path}",
             "-Dfile.encoding=UTF-8",
@@ -184,19 +206,8 @@ object ServerManager {
             "-Duser.country=US",
         )
         args += com.lalocf.cubehost.runtime.WebRtcNatives.jvmArgs()
-        if (s.optimizedFlags) {
-            args += listOf(
-                "-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200",
-                "-XX:+UnlockExperimentalVMOptions", "-XX:+DisableExplicitGC", "-XX:+AlwaysPreTouch",
-                "-XX:G1NewSizePercent=30", "-XX:G1MaxNewSizePercent=40", "-XX:G1HeapRegionSize=8M",
-                "-XX:G1ReservePercent=20", "-XX:G1HeapWastePercent=5", "-XX:G1MixedGCCountTarget=4",
-                "-XX:InitiatingHeapOccupancyPercent=15", "-XX:G1MixedGCLiveThresholdPercent=90",
-                "-XX:G1RSetUpdatingPauseTimePercent=5", "-XX:SurvivorRatio=32", "-XX:+PerfDisableSharedMem",
-                "-XX:MaxTenuringThreshold=1",
-            )
-            // AlwaysPreTouch tarda mucho en teléfonos con poca RAM libre
-            args.remove("-XX:+AlwaysPreTouch")
-        }
+        if (s.optimizedFlags) args += Tuning.jvmArgs(heapNow, Tuning.lightJava)
+        else args += listOf("-Xms${minOf(512, heapNow)}M", "-Xmx${heapNow}M")
         s.extraJvmArgs.split(Regex("\\s+")).filter { it.isNotBlank() }.forEach { args += it }
         if (badFlags.isNotEmpty()) {
             args.removeAll { a -> a.startsWith("-XX:") && a.removePrefix("-XX:").trimStart('+', '-').substringBefore('=') in badFlags }
@@ -219,7 +230,11 @@ object ServerManager {
         applied.forEach { system("Actualización aplicada: $it") }
 
         File(AppPaths.serverDir, "eula.txt").writeText("# Aceptado desde CubeHost\neula=true\n")
-        PropertiesFile.writeDefaults("§aServidor de CubeHost", 10)
+        PropertiesFile.writeDefaults("§aServidor de CubeHost", if (Tuning.lightJava) 5 else 10)
+        lineNum.set(0); LogDoctor.clear(); stackLevel = null
+        bootStage.value = "Preparando archivos"; bootStuck.value = false
+        AndroidFixes.apply().forEach { system(it) }
+        Tuning.apply().takeIf { it.isNotEmpty() }?.let { system("Optimizado para tu teléfono: ${it.joinToString()}") }
         val props = PropertiesFile()
         maxPlayers.value = props["max-players"]?.toIntOrNull() ?: 10
         // Proton VPN con puerto abierto: pedir el puerto y usarlo para Bedrock
@@ -265,7 +280,8 @@ object ServerManager {
             .redirectErrorStream(true)
             .also { it.environment().putAll(env) }
 
-        system("▶ Iniciando con Java ${rt.major} y ${Settings.current.ramMb} MB de RAM…")
+        system("Iniciando con Java ${rt.major} y $heapNow MB de RAM (modo ${com.lalocf.cubehost.core.PowerProfile.current.name})…")
+        if (com.lalocf.cubehost.core.Device.availableMb < 350) system("Android tiene poca RAM libre (${com.lalocf.cubehost.core.Device.availableMb} MB). Cierra otras apps para que encienda más rápido.", LogLevel.WARN)
         val p = try {
             build(rt.launchMode).start()
         } catch (e: IOException) {
@@ -275,6 +291,9 @@ object ServerManager {
         writer = BufferedWriter(OutputStreamWriter(p.outputStream, Charsets.UTF_8))
         userStop = false
         startedAt.value = System.currentTimeMillis()
+        lastLineAt = System.currentTimeMillis()
+        bootStage.value = "Abriendo Java"
+        cooling.value = false
         players.value = emptyList()
         javaReady.value = false
         bedrockReady.value = false
@@ -301,7 +320,72 @@ object ServerManager {
         }
         monitorJob?.cancel()
         monitorJob = scope.launch(Dispatchers.IO) { monitor(p) }
+        scope.launch { watchBoot(p) }
         if (Settings.current.protonPf) com.lalocf.cubehost.tools.ProtonPf.startRenewing { process === p }
+    }
+
+    /**
+     * Vigila el encendido. Si pasa mucho rato sin que la consola diga nada nuevo, es que se atoró (casi siempre por falta de
+     * RAM): se apaga y se intenta una vez más con menos memoria. Así nunca se queda "Iniciando…" para siempre.
+     */
+    private suspend fun watchBoot(p: Process) {
+        val slow = Tuning.lightJava
+        val quietLimit = (if (slow) 8 else 4) * 60_000L
+        val totalLimit = (if (slow) 25 else 12) * 60_000L
+        while (process === p && state.value == ServerState.STARTING) {
+            delay(5000)
+            if (process !== p || state.value != ServerState.STARTING) break
+            val now = System.currentTimeMillis()
+            val quiet = now - lastLineAt
+            val total = now - startedAt.value
+            bootStuck.value = quiet > quietLimit / 2 || total > totalLimit * 2 / 3
+            if (quiet > quietLimit || total > totalLimit) {
+                bootFails++
+                val again = bootFails < 2
+                if (again) heapCut = (heapCut + 128).coerceAtMost(384)
+                system(
+                    "El encendido se atoró en \"${bootStage.value}\" (${quiet / 60_000} min sin avanzar). " +
+                        if (again) "Se intenta otra vez con $heapNow MB de RAM…"
+                        else "Ya no se intenta solo. Cierra otras apps, quita plugins pesados o usa el modo Fresco en Ajustes.",
+                    LogLevel.ERROR,
+                )
+                userStop = true
+                restarting.value = again
+                p.destroyForcibly()
+                while (process === p) delay(200)
+                delay(600)
+                bootStuck.value = false
+                if (again) {
+                    delay(2500); restarting.value = false; begin()
+                } else {
+                    state.value = ServerState.CRASHED
+                    events.tryEmit(ServerEvent.Message("El servidor no pudo encender. Mira Consola → Problemas."))
+                }
+                return
+            }
+        }
+        bootStuck.value = false
+    }
+
+    private val spawnRx = Regex("""Preparing spawn area: (\d+)%""")
+
+    private fun trackBoot(line: String) {
+        val l = line
+        bootStage.value = when {
+            spawnRx.containsMatchIn(l) -> "Preparando el mundo ${spawnRx.find(l)!!.groupValues[1]} %"
+            l.contains("Downloading ") -> "Descargando archivos de Minecraft"
+            l.contains("Applying patches") || l.contains("Unpacking") -> "Preparando Paper (solo la primera vez)"
+            l.contains("Remapping") || l.contains("remapped") -> "Adaptando plugins (solo la primera vez)"
+            l.contains("Starting org.bukkit") || l.contains("Bootstrap") || l.contains("Loading libraries") -> "Abriendo Paper"
+            l.contains("Initializing plugins") || l.contains("Initialized ") -> "Buscando plugins"
+            l.contains("Loading server plugin") -> "Cargando " + l.substringAfter("plugin ").substringBefore(" v")
+            l.contains("Enabling ") -> "Encendiendo " + l.substringAfter("Enabling ").substringBefore(" v")
+            l.contains("Preparing level") -> "Abriendo el mundo"
+            l.contains("Preparing start region") || l.contains("Selecting spawn") || l.contains("Selecting global") -> "Preparando el mundo"
+            l.contains("Starting minecraft server") -> "Encendiendo Minecraft"
+            l.contains("Starting Geyser") || l.contains("Loading Geyser") -> "Encendiendo Geyser"
+            else -> bootStage.value
+        }
     }
 
     private fun withMain(block: () -> Unit) {
@@ -319,18 +403,30 @@ object ServerManager {
     private fun handleLine(rawLine: String) {
         val line = rawLine.replace(ansi, "").trimEnd()
         if (line.isEmpty()) return
+        lastLineAt = System.currentTimeMillis()
+        if (state.value == ServerState.STARTING) trackBoot(line)
         val lvl = levelRx.find(line)?.groupValues?.get(1)
+        // Las líneas de un error largo ("at com.…", "Caused by: …") no traen nivel: siguen siendo del mismo error
+        if (lvl != null) stackLevel = if (lvl == "WARN") LogLevel.WARN else if (lvl == "ERROR" || lvl == "FATAL") LogLevel.ERROR else null
         val level = when {
+            lvl == null && stackLevel != null && LogDoctor.isTrace(line) -> stackLevel!!
             lvl == "WARN" -> LogLevel.WARN
             lvl == "ERROR" || lvl == "FATAL" -> LogLevel.ERROR
             line.contains("[Geyser", true) || line.contains("[floodgate", true) -> LogLevel.BEDROCK
             else -> LogLevel.INFO
         }
-        pending += LogLine(ids.incrementAndGet(), line, level)
+        // Lo que la app pregunta por su cuenta (vida, plugins…) no llena la consola
+        if (synchronized(muted) { muted.none { it(line) } }) {
+            val entry = LogLine(ids.incrementAndGet(), line, level, lineNum.incrementAndGet())
+            pending += entry
+            LogDoctor.feed(entry)
+        }
 
         if (state.value == ServerState.STARTING && line.contains("Done (") && line.contains("help")) {
             state.value = ServerState.RUNNING
             javaReady.value = true
+            bootFails = 0
+            bootStage.value = ""
         }
         if (line.contains("Started Geyser on") || line.contains("Built-in signaling started")) bedrockReady.value = true
         if (line.contains("NetherNet will not start") || line.contains("Built-in signaling could not start")) {
@@ -402,7 +498,7 @@ object ServerManager {
     /** Manda comandos y devuelve lo que el servidor respondió en [ms] milisegundos (sin la hora ni el nivel). */
     suspend fun sendAndCapture(commands: List<String>, ms: Long = 1200): List<String> {
         val got = java.util.Collections.synchronizedList(ArrayList<String>())
-        val l: (String) -> Unit = { got += it.replace(Regex("""^\[[^\]]*]\s*(\[[^\]]*]:?\s*)?"""), "").removePrefix(": ").trim() }
+        val l: (String) -> Unit = { got += clean(it) }
         synchronized(lineListeners) { lineListeners += l }
         try {
             commands.forEach { send(it) }
@@ -412,6 +508,38 @@ object ServerManager {
         }
         return got.toList().filter { it.isNotBlank() }
     }
+
+    /**
+     * Manda un comando y espera hasta que el servidor termine de contestar: cuando sale una línea que cumple [done] y ya
+     * pasó [quietMs] sin más líneas, o al llegar a [timeoutMs]. Sirve para plugins que contestan tarde (CoreProtect).
+     */
+    suspend fun sendAndAwait(command: String, timeoutMs: Long = 20_000, quietMs: Long = 700, echo: Boolean = true, done: (String) -> Boolean): List<String> {
+        val got = java.util.Collections.synchronizedList(ArrayList<String>())
+        var last = System.currentTimeMillis()
+        var finished = false
+        val l: (String) -> Unit = {
+            got += clean(it); last = System.currentTimeMillis()
+            if (done(it)) finished = true
+        }
+        synchronized(lineListeners) { lineListeners += l }
+        if (!echo) synchronized(muted) { muted += done }
+        try {
+            send(command, echo)
+            val end = System.currentTimeMillis() + timeoutMs
+            while (System.currentTimeMillis() < end) {
+                delay(100)
+                if (finished && System.currentTimeMillis() - last > quietMs) break
+            }
+        } finally {
+            if (!echo) synchronized(muted) { muted -= done }
+            synchronized(lineListeners) { lineListeners -= l }
+        }
+        return got.toList().filter { it.isNotBlank() }
+    }
+
+    private val prefixRx = Regex("""^\[[^\]]*]\s*(\[[^\]]*]:?\s*)?""")
+    private val colorRx = Regex("§.")
+    private fun clean(s: String) = s.replace(prefixRx, "").removePrefix(": ").replace(colorRx, "").trim()
 
     /** Espera una línea de la consola que cumpla [predicate]. */
     suspend fun awaitLine(timeoutMs: Long, predicate: (String) -> Boolean): Boolean {
@@ -436,19 +564,34 @@ object ServerManager {
         javaReady.value = false
         bedrockReady.value = false
         tps.value = null
-        system("■ El servidor se cerró (código $code)", if (code == 0 || wasUser) LogLevel.SYSTEM else LogLevel.ERROR)
+        val diedStarting = state.value == ServerState.STARTING
+        cooling.value = false
+        system("El servidor se cerró (código $code)", if (code == 0 || wasUser) LogLevel.SYSTEM else LogLevel.ERROR)
         val crashed = !wasUser && code != 0
         state.value = if (crashed) ServerState.CRASHED else ServerState.STOPPED
-        if (code == 137 || code == 9) events.tryEmit(ServerEvent.Killed(code))
+        if ((code == 137 || code == 9) && !wasUser) {
+            events.tryEmit(ServerEvent.Killed(code))
+            // Android lo cerró, casi siempre por falta de RAM: la próxima vez pide menos
+            if (Settings.current.autoRam && heapCut < 384 && heapNow > 512) {
+                heapCut += 128
+                system("Android cerró el servidor. La próxima vez usará $heapNow MB de RAM para dejarle espacio.", LogLevel.WARN)
+            }
+        }
 
         // Java no conoce una opción: se quita sola y se vuelve a intentar
         if (crashed) {
             val bad = logs.value.takeLast(30).firstNotNullOfOrNull { Regex("""Unrecognized VM option '([^']+)'""").find(it.text)?.groupValues?.get(1) }
             if (bad != null && badFlags.add(bad.substringBefore('=').trimStart('+', '-'))) {
                 system("Java de este teléfono no tiene la opción $bad: se quita y se intenta de nuevo…")
-                scope.launch { delay(1500); start() }
+                scope.launch { delay(1500); begin() }
                 return
             }
+        }
+
+        // Si ni siquiera alcanzó a encender, repetir sin parar solo calienta el teléfono: dos intentos y ya
+        if (crashed && diedStarting && ++bootFails >= 2) {
+            system("No pudo encender $bootFails veces seguidas, así que ya no se intenta solo. Mira la pestaña Problemas de la consola.", LogLevel.ERROR)
+            return
         }
 
         if (crashed && Settings.current.autoRestart) {
@@ -461,7 +604,7 @@ object ServerManager {
                 scope.launch {
                     delay(5000)
                     restarting.value = false
-                    start()
+                    begin()
                 }
             } else {
                 system("Se cerró varias veces seguidas; no se reiniciará solo. Revisa la consola.", LogLevel.ERROR)
@@ -493,11 +636,13 @@ object ServerManager {
         }
         if (state.value == ServerState.STOPPING) return
         userStop = true
+        // Si apenas está encendiendo no hay nada que guardar: se cierra rápido
+        val grace = if (state.value == ServerState.STARTING) 6_000L else 60_000L
         state.value = ServerState.STOPPING
         send("stop", echo = false)
         system("Guardando mundos y deteniendo…")
         scope.launch(Dispatchers.IO) {
-            delay(60_000)
+            delay(grace)
             if (process === p) {
                 system("El servidor no respondió, forzando cierre…", LogLevel.WARN); p.destroy()
             }
@@ -544,6 +689,7 @@ object ServerManager {
         var lastCpu = -1L
         var lastTime = 0L
         var lastDuck = 0L
+        var lastHeat = 0L
         var lastBackup = System.currentTimeMillis()
         while (process === p) {
             val nowMs = System.currentTimeMillis()
@@ -553,6 +699,20 @@ object ServerManager {
                 lastDuck = nowMs
                 val r = com.lalocf.cubehost.tools.NetTools.updateDuckDns(st.duckDomain, st.duckToken, st.duckUseLan)
                 if (!r.first) system("Nombre personalizado: ${r.second}", LogLevel.WARN)
+            }
+            // Cuidar la temperatura: con mucho calor el juego va un poco más lento hasta que se enfríe
+            if (st.heatGuard && state.value == ServerState.RUNNING && nowMs - lastHeat > 20_000 && com.lalocf.cubehost.tools.Mc.hasTick) {
+                lastHeat = nowMs
+                val t = com.lalocf.cubehost.tools.Notices.batteryTemp(App.ctx) ?: 0f
+                if (!cooling.value && t >= 45f) {
+                    cooling.value = true
+                    send("tick rate 14", echo = false)
+                    system("El teléfono está a ${t.toInt()} °C: el juego va un poco más lento hasta que se enfríe.", LogLevel.WARN)
+                } else if (cooling.value && t <= 41f) {
+                    cooling.value = false
+                    send("tick rate 20", echo = false)
+                    system("Ya se enfrió (${t.toInt()} °C): velocidad normal otra vez.")
+                }
             }
             // Apagado automático si nadie juega
             if (st.autoStopIdleMin > 0 && state.value == ServerState.RUNNING) {

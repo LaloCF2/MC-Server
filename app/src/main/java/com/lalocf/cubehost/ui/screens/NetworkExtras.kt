@@ -242,7 +242,7 @@ fun ShareCard(lan: String, bedrockPort: Int, javaPort: Int, online: String?) {
         }
         Spacer(Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            options.forEachIndexed { i, (l, _) -> FilterChip(sel == i, { sel = i }, label = { Text(l) }) }
+            options.forEachIndexed { i, (l, _) -> SoftChip(sel == i, { sel = i }, label = { Text(l) }) }
         }
         Text("$addr · Bedrock $bedrockPort · Java $javaPort", style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

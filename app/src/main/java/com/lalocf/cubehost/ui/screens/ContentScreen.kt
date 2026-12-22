@@ -94,7 +94,7 @@ private fun SitesTab(onOpenUrl: (String, String, String?) -> Unit) {
                     Modifier.fillMaxWidth().clickable { open(site) }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(site.emoji, fontSize = 24.sp)
+                    IconBadge(GameIcons.of(site.icon), if (site.custom) MaterialTheme.colorScheme.primary else Palette.Info, 40.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(site.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -116,7 +116,7 @@ private fun SiteDialog(site: Content.Site?, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(site?.name ?: "") }
     var url by remember { mutableStateOf(site?.url ?: "https://") }
     var desc by remember { mutableStateOf(site?.desc ?: "") }
-    var emoji by remember { mutableStateOf(site?.emoji ?: "🔗") }
+    var icon by remember { mutableStateOf(site?.icon ?: "Link") }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Palette.CardHi,
@@ -129,9 +129,10 @@ private fun SiteDialog(site: Content.Site?, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(desc, { desc = it.take(120) }, label = { Text("Para qué sirve (opcional)") }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("🔗", "🗺️", "⭐", "🧩", "🎮", "📺", "🛠️", "🏠").forEach { e ->
-                        FilterChip(emoji == e, { emoji = e }, label = { Text(e) })
+                Text("Icono", style = MaterialTheme.typography.labelMedium, color = Palette.TextDim)
+                ChipRow {
+                    listOf("Link", "MapLegend", "StarFull", "Puzzle", "GamePad", "Television", "Toolbox", "Home", "Book", "Palette").forEach { e ->
+                        SoftChip(icon == e, { icon = e }, { Icon(GameIcons.of(e), null, Modifier.size(20.dp)) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -145,7 +146,7 @@ private fun SiteDialog(site: Content.Site?, onDismiss: () -> Unit) {
             TextButton({
                 if (name.isBlank() || url.length < 8) UiBus.toast("Pon nombre y dirección")
                 else {
-                    Content.saveSite(Content.Site(site?.id ?: ("w" + System.currentTimeMillis()), name.trim(), url, desc.trim(), emoji, "Mis webs", true))
+                    Content.saveSite(Content.Site(site?.id ?: ("w" + System.currentTimeMillis()), name.trim(), url, desc.trim(), icon, "Mis webs", true))
                     onDismiss()
                 }
             }) { Text("Guardar") }
@@ -181,17 +182,13 @@ private fun TerrainsTab() {
     }
 
     GlassCard(Modifier.enterAnim(0)) {
-        CardTitle(Icons.Rounded.Landscape, "Terrenos y estructuras", Palette.Ok)
-        Text(
-            "Son datapacks: solo usan bloques normales, así que los de Bedrock los ven perfecto. Los terrenos cambian solo las zonas que todavía no se han explorado; " +
-                "para verlos completos crea un mundo nuevo en Mundos.",
-            style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 6.dp),
-        )
+        CardHeader(Icons.Rounded.Landscape, "Terrenos y estructuras", Palette.Ok, "Son datapacks: solo usan bloques normales, así que los de Bedrock los ven perfecto. Los terrenos cambian solo las zonas que todavía no se han explorado; " +
+                "para verlos completos crea un mundo nuevo en Mundos.")
     }
     Content.TERRAINS.forEachIndexed { i, p ->
         GlassCard(Modifier.enterAnim(i + 1)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(p.emoji, fontSize = 28.sp)
+                IconBadge(GameIcons.of(p.icon), if (p.worldgen) Palette.Ok else Palette.Warn, 46.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -258,13 +255,9 @@ private fun TerrainsTab() {
 private fun TexturesTab(onOpenUrl: (String, String, String?) -> Unit) {
     val packs by Content.geyserPacks.collectAsState()
     GlassCard(Modifier.enterAnim(0)) {
-        CardTitle(Icons.Rounded.Palette, "Texturas para Bedrock", Palette.Bedrock)
-        Text(
-            "Geyser manda estos paquetes (.mcpack) a los jugadores de Bedrock cuando entran: cambian cómo se ven los bloques, objetos o la interfaz. " +
+        CardHeader(Icons.Rounded.Palette, "Texturas para Bedrock", Palette.Bedrock, "Geyser manda estos paquetes (.mcpack) a los jugadores de Bedrock cuando entran: cambian cómo se ven los bloques, objetos o la interfaz. " +
                 "Bájalos desde MCPEDL en el navegador y se instalan solos. Los addons que agregan mobs o bloques nuevos no funcionan, " +
-                "porque el servidor es de Java.",
-            style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 6.dp),
-        )
+                "porque el servidor es de Java.")
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton("Buscar en MCPEDL", Icons.Rounded.TravelExplore, { onOpenUrl("https://mcpedl.com/category/texture-packs/", "MCPEDL", null) })
@@ -294,8 +287,7 @@ private fun WorldsCard() {
     var current by remember { mutableStateOf(Content.levelName) }
     var creating by remember { mutableStateOf(false) }
     GlassCard {
-        CardTitle(Icons.Rounded.Public, "Tus mundos", Palette.Bedrock)
-        Text("Puedes tener varios mundos y cambiar entre ellos (con el servidor apagado).", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+        CardHeader(Icons.Rounded.Public, "Tus mundos", Palette.Bedrock, "Puedes tener varios mundos y cambiar entre ellos (con el servidor apagado).")
         Spacer(Modifier.height(6.dp))
         (worlds + current).distinct().forEach { w ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -139,8 +139,8 @@ fun CommandsScreen(onBack: () -> Unit) {
             )
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { FilterChip(cat < 0, { cat = -1 }, label = { Text("Todos") }) }
-                itemsIndexed(cats) { i, c -> FilterChip(cat == i, { cat = i }, label = { Text("${c.emoji} ${c.name}") }) }
+                item { SoftChip(cat < 0, { cat = -1 }, label = { Text("Todos") }) }
+                itemsIndexed(cats) { i, c -> SoftChip(cat == i, { cat = i }, label = { Text(c.name) }, leadingIcon = { Icon(com.lalocf.cubehost.ui.components.GameIcons.of(c.icon), null, Modifier.size(16.dp)) }) }
             }
         }
         LazyColumn(
@@ -155,7 +155,7 @@ fun CommandsScreen(onBack: () -> Unit) {
                     padding = PaddingValues(14.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(c.emoji, fontSize = 22.sp)
+                        com.lalocf.cubehost.ui.components.IconBadge(com.lalocf.cubehost.ui.components.GameIcons.of(c.icon), if (d.danger) Palette.Bad else MaterialTheme.colorScheme.primary, 40.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(d.title, style = MaterialTheme.typography.titleSmall)

@@ -106,7 +106,7 @@ sealed interface Route {
     data object Files : Route
     data class Editor(val path: String) : Route
     data object Network : Route
-    data object Settings : Route
+    data class Settings(val section: String? = null) : Route
     data object Help : Route
     data object Diagnostics : Route
     data object GameRules : Route
@@ -116,6 +116,7 @@ sealed interface Route {
     data class Forge(val tab: Int = 0) : Route
     data object Pvp : Route
     data object Protection : Route
+    data class Player(val name: String) : Route
     data class Content(val tab: Int = 0) : Route
     data class Browser(val url: String, val title: String, val seed: String? = null) : Route
 }
@@ -134,10 +135,11 @@ fun Nav.handleNotice(ctx: android.content.Context, action: com.lalocf.cubehost.t
                 UiBus.toast(e.message ?: "Error")
             }
         }
-        com.lalocf.cubehost.tools.NoticeAction.CONNECTION -> { goTab(Tab.TOOLS); push(Route.Network) }
-        com.lalocf.cubehost.tools.NoticeAction.PLUGINS -> { pluginsSection = 2; goTab(Tab.PLUGINS) }
+        com.lalocf.cubehost.tools.NoticeAction.CONNECTION -> push(Route.Network)
+        com.lalocf.cubehost.tools.NoticeAction.PLUGINS -> { pluginsSection = 2; openTab(Tab.PLUGINS) }
+        com.lalocf.cubehost.tools.NoticeAction.PROBLEMS -> { consoleTab = 1; openTab(Tab.CONSOLE) }
         com.lalocf.cubehost.tools.NoticeAction.RESTART -> ServerManager.restart()
-        com.lalocf.cubehost.tools.NoticeAction.DIAGNOSTICS -> { goTab(Tab.TOOLS); push(Route.Diagnostics) }
+        com.lalocf.cubehost.tools.NoticeAction.DIAGNOSTICS -> push(Route.Diagnostics)
         com.lalocf.cubehost.tools.NoticeAction.WHITELIST_OFF -> {
             com.lalocf.cubehost.server.Whitelist.disable()
             UiBus.toast("Lista blanca desactivada: ahora puede entrar cualquiera")
@@ -149,27 +151,56 @@ fun Nav.handleNotice(ctx: android.content.Context, action: com.lalocf.cubehost.t
     }
 }
 
-/** Navegación sencilla con animaciones: pestañas + pila de pantallas. */
-class Nav {
-    var tab by mutableStateOf(Tab.HOME)
-    val stack = mutableStateListOf<Route>()
-    var pluginsSection by mutableStateOf(0)
+/** Un lugar de la app: una pestaña, o una pantalla abierta desde esa pestaña. */
+data class Place(val tab: Tab, val route: Route?, val id: Int)
 
+/**
+ * Navegación con historial de verdad: "atrás" siempre regresa al lugar exacto desde donde se entró
+ * (Inicio, Jugadores, la ficha de alguien…) y cada lugar recuerda hasta dónde se había deslizado.
+ */
+class Nav {
+    private var ids = 0
+    val history = mutableStateListOf(Place(Tab.HOME, null, 0))
+    /** Lugares que ya se cerraron: su memoria se borra después de la animación. */
+    val closed = mutableStateListOf<Int>()
+    var pluginsSection by mutableStateOf(0)
+    /** 0 = en vivo, 1 = problemas. */
+    var consoleTab by mutableStateOf(0)
+
+    val current: Place get() = history.last()
+    val canGoBack get() = history.size > 1
+
+    /** Abre una pantalla encima de donde estás. */
     fun push(r: Route) {
-        stack.add(r)
+        // Un doble toque no debe abrir la misma pantalla dos veces
+        if (current.route == r) return
+        history.add(Place(current.tab, r, ++ids))
+    }
+
+    /** Pasa a otra pestaña desde un atajo; "atrás" regresa a donde estabas. */
+    fun openTab(t: Tab) {
+        if (current.tab == t && current.route == null) return
+        history.add(Place(t, null, ++ids))
+    }
+
+    /** Toque en el menú de abajo: empieza de cero en esa pestaña. */
+    fun selectTab(t: Tab) {
+        if (current.tab == t && current.route == null) return
+        while (history.size > 1) closed.add(history.removeAt(history.size - 1).id)
+        if (t != Tab.HOME) history.add(Place(t, null, ++ids))
     }
 
     fun pop(): Boolean {
-        if (stack.isEmpty()) return false
-        stack.removeAt(stack.size - 1); return true
-    }
-
-    fun goTab(t: Tab) {
-        stack.clear(); tab = t
+        if (history.size <= 1) return false
+        closed.add(history.removeAt(history.size - 1).id)
+        return true
     }
 }
 
-private data class Screen(val tab: Tab, val route: Route?, val depth: Int)
+private data class Screen(val place: Place, val depth: Int) {
+    val tab get() = place.tab
+    val route get() = place.route
+}
 
 @Composable
 fun AppRoot() {
@@ -199,9 +230,7 @@ private fun MainScaffold() {
     var killedDialog by remember { mutableStateOf<Int?>(null) }
     var wlDialog by remember { mutableStateOf<com.lalocf.cubehost.server.WhitelistKick?>(null)}
 
-    BackHandler(enabled = nav.stack.isNotEmpty() || nav.tab != Tab.HOME) {
-        if (!nav.pop()) nav.tab = Tab.HOME
-    }
+    BackHandler(enabled = nav.canGoBack) { nav.pop() }
 
     // Mantener pantalla encendida si el usuario lo pidió y el servidor está activo
     val view = LocalView.current
@@ -219,6 +248,13 @@ private fun MainScaffold() {
                 is ServerEvent.PlayerJoined -> snack.showSnackbar("${e.name} entró al servidor")
                 is ServerEvent.PlayerLeft -> {}
             }
+        }
+    }
+    // La primera vez que se enciende, preguntar directo por la batería (Permitir o Rechazar)
+    LaunchedEffect(state) {
+        if (state == ServerState.STARTING && !Settings.current.batteryAsked) {
+            Settings.update { it.copy(batteryAsked = true) }
+            if (!com.lalocf.cubehost.tools.Notices.power(view.context).ignoringOptimizations) com.lalocf.cubehost.tools.Notices.askBattery(view.context)
         }
     }
     // Encender al abrir la app (si el usuario lo activó)
@@ -243,31 +279,36 @@ private fun MainScaffold() {
         }
     }
 
-    val screen = Screen(nav.tab, nav.stack.lastOrNull(), nav.stack.size)
+    val screen = Screen(nav.current, nav.history.size)
+    // Guarda el estado (deslizamiento, pestaña, texto) de cada pantalla mientras hay otra encima
+    val memory = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    LaunchedEffect(nav.closed.size) {
+        if (nav.closed.isEmpty()) return@LaunchedEffect
+        kotlinx.coroutines.delay(900)
+        nav.closed.toList().forEach { memory.removeState(it) }
+        nav.closed.clear()
+    }
     // Tableta o teléfono en horizontal: menú lateral y pantallas en columnas
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     val playersCount = ServerManager.players.collectAsState().value.size
     val badges = mapOf(Tab.PLUGINS to (entries.count { it.hasUpdate } + pending.size), Tab.PLAYERS to playersCount)
     androidx.compose.runtime.CompositionLocalProvider(LocalWide provides wide) {
     Row(Modifier.fillMaxSize()) {
-    if (wide) SideRail(nav.tab, badges, state == ServerState.RUNNING) { nav.goTab(it) }
+    if (wide) SideRail(nav.current.tab, badges, state == ServerState.RUNNING) { nav.selectTab(it) }
     Box(Modifier.weight(1f).fillMaxSize()) {
         AnimatedContent(
             targetState = screen,
             transitionSpec = { transitionFor(initialState, targetState) },
-            contentKey = { "${it.tab}-${it.depth}-${it.route}" },
+            contentKey = { it.place.id },
             label = "nav",
             modifier = Modifier.fillMaxSize(),
         ) { s ->
-            Box(Modifier.fillMaxSize()) {
+            memory.SaveableStateProvider(s.place.id) { Box(Modifier.fillMaxSize()) {
                 when (val r = s.route) {
                     null -> when (s.tab) {
                         Tab.HOME -> DashboardScreen(nav)
-                        Tab.CONSOLE -> ConsoleScreen()
-                        Tab.PLAYERS -> PlayersScreen(onForge = { who, t ->
-                            com.lalocf.cubehost.tools.ItemForge.presetTarget.value = who
-                            nav.goTab(Tab.TOOLS); nav.push(Route.Forge(t))
-                        }, onPvp = { nav.goTab(Tab.TOOLS); nav.push(Route.Pvp) })
+                        Tab.CONSOLE -> ConsoleScreen(nav)
+                        Tab.PLAYERS -> PlayersScreen(nav)
                         Tab.PLUGINS -> PluginsScreen(nav)
                         Tab.TOOLS -> ToolsScreen(nav)
                     }
@@ -276,7 +317,7 @@ private fun MainScaffold() {
                     Route.Files -> FilesScreen(onBack = { nav.pop() }, onEdit = { nav.push(Route.Editor(it)) })
                     is Route.Editor -> EditorScreen(r.path, onBack = { nav.pop() })
                     Route.Network -> NetworkScreen(onBack = { nav.pop() })
-                    Route.Settings -> SettingsScreen(onBack = { nav.pop() })
+                    is Route.Settings -> SettingsScreen(nav, r.section, onBack = { nav.pop() })
                     Route.Help -> HelpScreen(onBack = { nav.pop() })
                     Route.Diagnostics -> com.lalocf.cubehost.ui.screens.DiagnosticsScreen(nav, onBack = { nav.pop() })
                     Route.GameRules -> com.lalocf.cubehost.ui.screens.GameRulesScreen(onBack = { nav.pop() })
@@ -290,21 +331,22 @@ private fun MainScaffold() {
                     is Route.Browser -> com.lalocf.cubehost.ui.screens.BrowserScreen(r.url, r.title, r.seed, onBack = { nav.pop() })
                     Route.Protection -> com.lalocf.cubehost.ui.screens.ProtectionScreen(onBack = { nav.pop() })
                     Route.Pvp -> com.lalocf.cubehost.ui.screens.PvpScreen(onBack = { nav.pop() }, onForge = { nav.push(Route.Forge(0)) })
+                    is Route.Player -> com.lalocf.cubehost.ui.screens.PlayerScreen(r.name, nav, onBack = { nav.pop() })
                 }
-            }
+            } }
         }
 
         androidx.compose.animation.AnimatedVisibility(
-            visible = nav.stack.isEmpty() && !wide,
+            visible = nav.current.route == null && !wide,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             BottomBar(
-                current = nav.tab,
+                current = nav.current.tab,
                 badges = badges,
                 running = state == ServerState.RUNNING,
-                onSelect = { nav.goTab(it) },
+                onSelect = { nav.selectTab(it) },
             )
         }
 
@@ -313,7 +355,7 @@ private fun MainScaffold() {
             Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = if (nav.stack.isEmpty() && !wide) 90.dp else 16.dp),
+                .padding(bottom = if (nav.current.route == null && !wide) 90.dp else 16.dp),
         ) { data ->
             Snackbar(data, containerColor = Palette.CardHi, contentColor = Palette.Text, shape = RoundedCornerShape(16.dp))
         }
@@ -357,8 +399,8 @@ private fun MainScaffold() {
             text = {
                 Text(
                     "El proceso terminó con código $code, que normalmente significa que Android lo mató " +
-                        "(límite de procesos o ahorro de batería).\n\n" +
-                        "1. En Ajustes del teléfono quita la optimización de batería a CubeHost.\n" +
+                        "(poca RAM libre, límite de procesos o ahorro de batería).\n\n" +
+                        "1. Toca \"Permitir batería\" aquí abajo y acepta.\n" +
                         "2. Android 12+: en Opciones de desarrollador activa \"Desactivar restricciones de procesos secundarios\".\n" +
                         "3. Si no aparece, conecta a una PC y ejecuta:\n" +
                         "adb shell settings put global settings_enable_monitor_phantom_procs false",
@@ -366,6 +408,11 @@ private fun MainScaffold() {
                 )
             },
             confirmButton = { TextButton(onClick = { killedDialog = null }) { Text("Entendido") } },
+            dismissButton = {
+                if (!com.lalocf.cubehost.tools.Notices.power(view.context).ignoringOptimizations) TextButton(onClick = {
+                    com.lalocf.cubehost.tools.Notices.askBattery(view.context); killedDialog = null
+                }) { Text("Permitir batería") }
+            },
         )
     }
 }

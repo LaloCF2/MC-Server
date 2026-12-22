@@ -58,8 +58,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import com.lalocf.cubehost.ui.components.SoftChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -131,8 +130,8 @@ fun SetupScreen() {
 
     var motd by remember { mutableStateOf("Servidor de mis amigos") }
     var mc by remember { mutableStateOf<String?>(null) }
-    var ram by remember { mutableStateOf((if (totalRam >= 7500) 3072 else if (totalRam >= 5500) 2048 else 1536).toFloat()) }
-    var maxPlayers by remember { mutableStateOf(8f) }
+    var ram by remember { mutableStateOf(com.lalocf.cubehost.core.Device.recommendedRam.toFloat()) }
+    var maxPlayers by remember { mutableStateOf(if (com.lalocf.cubehost.core.Device.tier == com.lalocf.cubehost.core.Tier.LOW) 5f else 8f) }
     var plugins by remember { mutableStateOf(Catalog.core.filter { it.recommended }.map { it.id }.toSet()) }
     var javaPkg by remember { mutableStateOf("openjdk-25") }
 
@@ -326,7 +325,8 @@ private fun ConfigPage(
         }
     }
     LaunchedEffect(Unit) { load() }
-    val maxRam = (totalRam * 0.65f).toInt().coerceIn(1024, 8192)
+    val minRam = com.lalocf.cubehost.core.Device.minRam
+    val maxRam = com.lalocf.cubehost.core.Device.maxRam
 
     Column(
         Modifier
@@ -374,9 +374,9 @@ private fun ConfigPage(
         SectionTitle("Rendimiento")
         GlassCard {
             SettingSlider(
-                "Memoria para el servidor", "${ram.toInt()} MB", ram, 1024f..maxRam.toFloat(),
-                steps = ((maxRam - 1024) / 256 - 1).coerceAtLeast(0), onChange = onRam,
-                subtitle = "Tu teléfono tiene " + String.format(java.util.Locale.US, "%.1f", totalRam / 1024f) + " GB. Deja RAM libre para el sistema.",
+                "Memoria para el servidor", "${ram.toInt()} MB", ram, minRam.toFloat()..maxRam.toFloat(),
+                steps = ((maxRam - minRam) / 128 - 1).coerceAtLeast(0), onChange = onRam,
+                subtitle = "Tu teléfono tiene " + String.format(java.util.Locale.US, "%.1f", totalRam / 1024f) + " GB. Ya está puesta la cantidad que le conviene: con más, Android podría cerrar el servidor.",
             )
             SettingSlider("Jugadores máximos", "${maxPlayers.toInt()}", maxPlayers, 2f..30f, steps = 27, onChange = onMaxPlayers)
         }
@@ -436,13 +436,8 @@ private fun ConfigPage(
 
 @Composable
 private fun VersionChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
+    SoftChip(
         selected = selected, onClick = onClick, label = { Text(label) },
-        shape = RoundedCornerShape(12.dp),
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-            selectedLabelColor = MaterialTheme.colorScheme.primary,
-        ),
     )
 }
 

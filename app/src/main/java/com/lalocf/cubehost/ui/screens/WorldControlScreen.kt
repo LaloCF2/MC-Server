@@ -53,18 +53,29 @@ fun mcClock(ticks: Long): String {
 
 private fun hourToTicks(h24: Int) = ((h24 - 6 + 24) % 24) * 1000
 
-private data class Place(val id: String, val name: String, val emoji: String, val biome: Boolean = false)
+private data class Place(val id: String, val name: String, val icon: String, val desc: String, val biome: Boolean = false)
 
 private val PLACES = listOf(
-    Place("#minecraft:village", "Aldea", "🏘️"), Place("minecraft:stronghold", "Fortaleza (portal al End)", "🌀"),
-    Place("minecraft:trial_chambers", "Cámaras de desafío", "🗝️"), Place("minecraft:ancient_city", "Ciudad antigua", "🦇"),
-    Place("minecraft:mansion", "Mansión del bosque", "🏚️"), Place("minecraft:monument", "Monumento oceánico", "🔱"),
-    Place("minecraft:desert_pyramid", "Templo del desierto", "🏜️"), Place("minecraft:jungle_pyramid", "Templo de la jungla", "🌴"),
-    Place("#minecraft:shipwreck", "Barco hundido", "🚢"), Place("#minecraft:ruined_portal", "Portal en ruinas", "🟪"),
-    Place("minecraft:pillager_outpost", "Puesto de saqueadores", "🏹"), Place("minecraft:igloo", "Iglú", "🧊"),
-    Place("minecraft:cherry_grove", "Bosque de cerezos", "🌸", true), Place("minecraft:mushroom_fields", "Isla de champiñones", "🍄", true),
-    Place("minecraft:pale_garden", "Jardín pálido", "🌫️", true), Place("minecraft:badlands", "Badlands", "🏜️", true),
-    Place("minecraft:ice_spikes", "Picos de hielo", "❄️", true), Place("minecraft:jungle", "Jungla", "🌿", true),
+    Place("#minecraft:village", "Aldea", "HomeGroup", "Aldeanos para comerciar"),
+    Place("minecraft:stronghold", "Fortaleza", "Portal", "Tiene el portal al End"),
+    Place("minecraft:trial_chambers", "Cámaras de desafío", "Key", "Retos con premios"),
+    Place("minecraft:ancient_city", "Ciudad antigua", "Bat", "Hogar del Warden"),
+    Place("minecraft:mansion", "Mansión del bosque", "Castle", "Tótems de la inmortalidad"),
+    Place("minecraft:monument", "Monumento oceánico", "Church", "Guardianes y esponjas"),
+    Place("minecraft:desert_pyramid", "Templo del desierto", "Pyramid", "Cofres con trampa"),
+    Place("minecraft:jungle_pyramid", "Templo de la jungla", "Leaf", "Palancas y flechas"),
+    Place("#minecraft:shipwreck", "Barco hundido", "Ship", "Mapas del tesoro"),
+    Place("#minecraft:ruined_portal", "Portal en ruinas", "NetherPortal", "Oro y obsidiana"),
+    Place("minecraft:pillager_outpost", "Puesto de saqueadores", "Tower", "Ballesteros"),
+    Place("minecraft:igloo", "Iglú", "IglooHouse", "A veces tiene sótano"),
+    Place("minecraft:cherry_grove", "Bosque de cerezos", "Flower", "", true),
+    Place("minecraft:mushroom_fields", "Isla de champiñones", "Mushroom", "", true),
+    Place("minecraft:pale_garden", "Jardín pálido", "Fog", "", true),
+    Place("minecraft:badlands", "Badlands", "Terrain", "", true),
+    Place("minecraft:ice_spikes", "Picos de hielo", "IcePeak", "", true),
+    Place("minecraft:jungle", "Jungla", "Palm", "", true),
+    Place("minecraft:desert", "Desierto", "Cactus", "", true),
+    Place("minecraft:dark_forest", "Bosque oscuro", "Pine", "", true),
 )
 
 @Composable
@@ -84,6 +95,7 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
     var who by remember { mutableStateOf<String?>(null) }
     var found by remember { mutableStateOf<Pair<String, String>?>(null) }
     var searching by remember { mutableStateOf<String?>(null) }
+    var pickPlace by remember { mutableStateOf(false) }
     LaunchedEffect(players) { if (who != null && players.none { it.name == who }) who = null }
 
     LaunchedEffect(running) {
@@ -118,28 +130,52 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
     val at = who?.let { "execute at $it run " } ?: ""
     val place = who ?: "el spawn"
 
+    fun search(p: Place) {
+        if (!running) { UiBus.toast("Enciende el servidor"); return }
+        searching = p.name; found = null
+        AppScope.launch {
+            val cmd = "${at}locate ${if (p.biome) "biome" else "structure"} ${p.id}"
+            val out = ServerManager.sendAndAwait(cmd, 25_000, 200) { it.contains("nearest", true) || it.contains("could not find", true) || it.contains("There is no", true) || it.contains("Unknown", true) }
+            val m = out.firstNotNullOfOrNull { Regex("""\[(-?\d+),\s*(~|-?\d+),\s*(-?\d+)]""").find(it) }
+            val dist = out.firstNotNullOfOrNull { Regex("""\((\d+) blocks? away\)""").find(it)?.groupValues?.get(1) }
+            found = if (m != null) p.name to "${m.groupValues[1]} ${m.groupValues[2]} ${m.groupValues[3]}" + (dist?.let { "|$it" } ?: "") else p.name to ""
+            searching = null
+        }
+    }
+
+    if (pickPlace) {
+        var biomes by remember { mutableStateOf(false) }
+        PickerSheet("Buscar lugares", { pickPlace = false }, "Se busca el más cercano a $place", Icons.Rounded.TravelExplore, Palette.Bedrock) {
+            SegmentedTabs(listOf("Estructuras", "Biomas"), if (biomes) 1 else 0, { biomes = it == 1 })
+            Spacer(Modifier.height(12.dp))
+            TileGrid { PLACES.filter { it.biome == biomes }.forEach { p -> ActionTile(p.name, GameIcons.of(p.icon), { pickPlace = false; search(p) }, tint = if (biomes) Palette.Ok else Palette.Bedrock) } }
+            if (!biomes) {
+                Spacer(Modifier.height(8.dp))
+                Text("Las estructuras del Nether y del End se buscan estando en esa dimensión.", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Control del mundo", subtitle = if (running) "Todo se aplica al momento" else "Enciende el servidor para usarlo", onBack = onBack)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (!running) Text("El servidor está apagado: enciéndelo para controlar el mundo.", color = Palette.Warn, style = MaterialTheme.typography.bodySmall)
+            ServerOffBanner("Enciéndelo para controlar el mundo")
 
             // ---------------- Ahora mismo ----------------
             GlassCard(Modifier.enterAnim(0), highlight = MaterialTheme.colorScheme.primary) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val h = ticksNow?.let { ((it % 24000) / 1000 + 6) % 24 }
-                    Text(
-                        when (h) {
-                            null -> "🌍"
-                            in 5..7 -> "🌅"
-                            in 8..16 -> "☀️"
-                            in 17..19 -> "🌇"
-                            else -> "🌙"
-                        },
-                        fontSize = 34.sp,
-                    )
+                    val (skyIcon, skyColor) = when (h) {
+                        null -> GameIcons.Earth to Palette.TextDim
+                        in 5..7 -> Icons.Rounded.WbTwilight to Palette.Warn
+                        in 8..16 -> Icons.Rounded.WbSunny to Palette.Warn
+                        in 17..19 -> Icons.Rounded.WbTwilight to Palette.Java
+                        else -> GameIcons.Moon to Palette.Info
+                    }
+                    IconBadge(skyIcon, skyColor, 56.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(clock ?: "--:--", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -150,17 +186,12 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("¿Dónde aplicar las acciones de lugar?", style = MaterialTheme.typography.labelLarge, color = Palette.TextDim)
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(who == null, { who = null }, label = { Text("Spawn") }, leadingIcon = { Icon(Icons.Rounded.Home, null, Modifier.size(16.dp)) })
-                    players.forEach { p -> FilterChip(who == p.name, { who = p.name }, label = { Text(p.name) }) }
-                }
+                PlayerPicker(who, { who = it.takeIf { n -> n != "@a" } }, label = "Aplicar las acciones de lugar en", onlineOnly = true, everyone = "El spawn del mundo", tint = MaterialTheme.colorScheme.primary)
             }
 
             // ---------------- Hora ----------------
             GlassCard(Modifier.enterAnim(1)) {
-                CardTitle(Icons.Rounded.Schedule, "Hora del día", Palette.Warn)
-                Text("Toca una hora o elige una exacta con la barra.", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+                CardHeader(Icons.Rounded.Schedule, "Hora del día", Palette.Warn, "Toca una hora o elige una exacta con la barra.")
                 ActionGroup("") {
                     SoftButton("Amanecer 6 a. m.", Icons.Rounded.WbTwilight, { run("time set 0") }, tint = Palette.Warn)
                     SoftButton("Mediodía 12 p. m.", Icons.Rounded.LightMode, { run("time set noon") }, tint = Palette.Warn)
@@ -184,7 +215,7 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
                 Text("¿Por cuánto tiempo?", style = MaterialTheme.typography.labelLarge, color = Palette.TextDim, modifier = Modifier.padding(top = 6.dp))
                 val durations = listOf("5 min" to 6000, "20 min" to 24000, "1 hora" to 72000, "Para siempre" to 0)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    durations.forEachIndexed { i, (label, _) -> FilterChip(weatherTime == i, { weatherTime = i }, label = { Text(label) }) }
+                    durations.forEachIndexed { i, (label, _) -> SoftChip(weatherTime == i, { weatherTime = i }, label = { Text(label) }) }
                 }
                 fun w(kind: String) {
                     val ticks = durations[weatherTime].second
@@ -229,34 +260,17 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
                         icon = r.icon, enabled = running,
                     )
                 }
-                TextButton(onClick = { nav.push(Route.GameRules) }) { Text("Ver las 59 reglas y estilos de juego") }
+                TextButton(onClick = { nav.push(Route.GameRules) }) { Text("Ver todas las reglas y estilos de juego") }
             }
 
             // ---------------- Buscar lugares ----------------
             GlassCard(Modifier.enterAnim(5).animateContentSize()) {
-                CardTitle(Icons.Rounded.TravelExplore, "Buscar lugares", Palette.Bedrock)
-                Text("Busca el más cercano a $place y teletranspórtate.", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
-                Spacer(Modifier.height(6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    PLACES.forEach { p ->
-                        AssistChip({
-                            if (!running) { UiBus.toast("Enciende el servidor"); return@AssistChip }
-                            searching = p.name; found = null
-                            AppScope.launch {
-                                val cmd = "${at}locate ${if (p.biome) "biome" else "structure"} ${p.id}"
-                                val out = ServerManager.sendAndCapture(listOf(cmd), 6000)
-                                val m = out.firstNotNullOfOrNull { Regex("""\[(-?\d+),\s*(~|-?\d+),\s*(-?\d+)]""").find(it) }
-                                val dist = out.firstNotNullOfOrNull { Regex("""\((\d+) blocks? away\)""").find(it)?.groupValues?.get(1) }
-                                found = if (m != null) {
-                                    val y = m.groupValues[2].let { if (it == "~") "~" else it }
-                                    p.name to "${m.groupValues[1]} $y ${m.groupValues[3]}" + (dist?.let { "|$it" } ?: "")
-                                } else p.name to ""
-                                searching = null
-                            }
-                        }, label = { Text("${p.emoji} ${p.name}") })
-                    }
-                }
-                searching?.let { Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("Buscando $it…") } }
+                CardHeader(Icons.Rounded.TravelExplore, "Buscar lugares", Palette.Bedrock, "Encuentra el más cercano a $place y ve ahí al instante")
+                Spacer(Modifier.height(12.dp))
+                PickerField(
+                    "¿Qué buscas?", searching ?: found?.first ?: "Aldeas, templos, biomas…", PLACES.firstOrNull { it.name == (searching ?: found?.first) }?.let { GameIcons.of(it.icon) } ?: GameIcons.Compass,
+                    { pickPlace = true }, tint = Palette.Bedrock, busy = searching != null,
+                )
                 found?.let { (name, coords) ->
                     Spacer(Modifier.height(8.dp))
                     if (coords.isEmpty()) Text("No se encontró $name cerca (o no existe en esta dimensión).", color = Palette.Warn, style = MaterialTheme.typography.bodySmall)
@@ -276,12 +290,12 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
 
             // ---------------- Spawn ----------------
             GlassCard(Modifier.enterAnim(6)) {
-                CardTitle(Icons.Rounded.Home, "Punto de aparición (spawn)", Palette.Ok)
+                CardHeader(Icons.Rounded.Home, "Punto de aparición (spawn)", Palette.Ok, if (who == null) "Primero elige un jugador arriba" else "Usa el lugar donde está $who")
                 ActionGroup("") {
-                    SoftButton("Poner spawn donde está ${who ?: "…"}", Icons.Rounded.PinDrop, {
+                    SoftButton(if (who == null) "Poner el spawn aquí" else "Poner el spawn donde está $who", Icons.Rounded.PinDrop, {
                         if (who == null) UiBus.toast("Elige un jugador arriba") else run("execute at $who run setworldspawn ~ ~ ~")
                     })
-                    SoftButton("Llevar a todos con ${who ?: "…"}", Icons.Rounded.Groups, {
+                    SoftButton(if (who == null) "Llevar a todos" else "Llevar a todos con $who", Icons.Rounded.Groups, {
                         if (who == null) UiBus.toast("Elige un jugador arriba") else run("tp @a $who")
                     }, tint = Palette.Info)
                     SoftButton("Que todos reaparezcan ahí", Icons.Rounded.Bed, {
@@ -293,8 +307,7 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
             // ---------------- Velocidad ----------------
             if (Mc.hasTick) {
                 GlassCard(Modifier.enterAnim(7)) {
-                    CardTitle(Icons.Rounded.Speed, "Velocidad del juego", Palette.Bedrock)
-                    Text("Todo va más rápido o más lento: plantas, mobs, día… 20 es lo normal.", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+                    CardHeader(Icons.Rounded.Speed, "Velocidad del juego", Palette.Bedrock, "Todo va más rápido o más lento: plantas, mobs, día… 20 es lo normal.")
                     SettingSlider(
                         "Velocidad", "${tick.toInt()}${if (tick.toInt() == 20) " (normal)" else " (x${"%.1f".format(tick / 20)})"}",
                         tick, 1f..100f, onChange = { tick = it },
@@ -311,8 +324,7 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
 
             // ---------------- Borde ----------------
             GlassCard(Modifier.enterAnim(8)) {
-                CardTitle(Icons.Rounded.CropFree, "Borde del mundo", Palette.Warn)
-                Text("Un muro invisible: nadie puede pasar de ahí. Útil para que el mundo no crezca y el teléfono no se llene.", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+                CardHeader(Icons.Rounded.CropFree, "Borde del mundo", Palette.Warn, "Un muro invisible: nadie puede pasar de ahí. Útil para que el mundo no crezca y el teléfono no se llene.")
                 SettingSlider(
                     "Tamaño", "${border.toInt()} bloques de lado", border, 100f..30000f, steps = 0,
                     onChange = { border = (it / 100).toInt() * 100f },
@@ -326,8 +338,7 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
 
             // ---------------- Limpieza ----------------
             GlassCard(Modifier.enterAnim(9)) {
-                CardTitle(Icons.Rounded.CleaningServices, "Limpieza y lag", Palette.Ok)
-                Text("Si el servidor va lento, borra cosas sueltas.", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+                CardHeader(Icons.Rounded.CleaningServices, "Limpieza y lag", Palette.Ok, "Si el servidor va lento, borra cosas sueltas.")
                 ActionGroup("") {
                     SoftButton("Objetos tirados", Icons.Rounded.DeleteSweep, { run("kill @e[type=item]") }, tint = Palette.Warn)
                     SoftButton("Orbes y flechas", Icons.Rounded.DeleteOutline, { run("kill @e[type=experience_orb]", "kill @e[type=arrow]", "kill @e[type=spectral_arrow]") }, tint = Palette.Warn)
@@ -348,7 +359,7 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
                     SoftButton("Mundos y respaldos", Icons.Rounded.Backup, { nav.push(Route.Worlds) }, tint = Palette.Ok)
                     SoftButton("Mapa de la semilla", Icons.Rounded.Map, { nav.push(Route.Content()) }, tint = Palette.Bedrock)
                     SoftButton("Todos los comandos", Icons.Rounded.Terminal, { nav.push(Route.Commands) })
-                    SoftButton("Convertir Java ⇄ Bedrock", Icons.Rounded.SwapHoriz, { nav.push(Route.Converter) }, tint = Palette.Bedrock)
+                    SoftButton("Convertir Java a Bedrock", Icons.Rounded.SwapHoriz, { nav.push(Route.Converter) }, tint = Palette.Bedrock)
                     SoftButton("Propiedades", Icons.Rounded.Tune, { nav.push(Route.Properties) }, tint = Palette.TextDim)
                 }
             }
@@ -358,9 +369,6 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
 
 @Composable
 fun CardTitle(icon: ImageVector, title: String, color: androidx.compose.ui.graphics.Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(icon, color, 36.dp)
-        Spacer(Modifier.width(12.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium)
-    }
+    CardHeader(icon, title, color)
+    Spacer(Modifier.height(4.dp))
 }

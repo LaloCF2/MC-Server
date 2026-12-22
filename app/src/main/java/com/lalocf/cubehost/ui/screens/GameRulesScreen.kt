@@ -30,7 +30,7 @@ private data class Rule(
 )
 
 private val RULES: List<Pair<String, List<Rule>>> = listOf(
-    "❤️ Jugadores" to listOf(
+    "Jugadores" to listOf(
         Rule("keep_inventory", "keepInventory", "Conservar inventario al morir", "No se tiran tus cosas ni la experiencia", "false"),
         Rule("pvp", "pvp", "PvP (pelear entre jugadores)", "Apágalo para que nadie se pueda lastimar", "true"),
         Rule("immediate_respawn", "doImmediateRespawn", "Reaparecer al instante", "Sin pantalla de muerte", "false"),
@@ -46,7 +46,7 @@ private val RULES: List<Pair<String, List<Rule>>> = listOf(
         Rule("locator_bar", "locatorBar", "Barra para ubicar jugadores", "Muestra hacia dónde están los demás", "true"),
         Rule("spectators_generate_chunks", "spectatorsGenerateChunks", "Espectadores cargan el mundo", "Apágalo para ahorrar en el teléfono", "true"),
     ),
-    "🧟 Mobs" to listOf(
+    "Mobs" to listOf(
         Rule("spawn_mobs", "doMobSpawning", "Aparecen mobs", "Animales y monstruos de forma natural", "true"),
         Rule("spawn_monsters", null, "Aparecen monstruos", "Solo los hostiles (zombis, creepers…)", "true"),
         Rule("mob_griefing", "mobGriefing", "Los mobs rompen o mueven bloques", "Creepers, Endermen, aldeanos…", "true"),
@@ -60,7 +60,7 @@ private val RULES: List<Pair<String, List<Rule>>> = listOf(
         Rule("universal_anger", "universalAnger", "Enojo contra todos", "Si atacas a un mob neutral, se enoja con todos", "false"),
         Rule("max_entity_cramming", "maxEntityCramming", "Mobs amontonados antes de asfixiarse", "Bájalo si hay lag con granjas", "24", number = true),
     ),
-    "🎁 Lo que se tira" to listOf(
+    "Lo que se tira" to listOf(
         Rule("block_drops", "doTileDrops", "Los bloques sueltan objetos", "Al romperlos", "true"),
         Rule("mob_drops", "doMobLoot", "Los mobs sueltan objetos", "Al morir", "true"),
         Rule("entity_drops", "doEntityDrops", "Barcos, carros y marcos sueltan objetos", "", "true"),
@@ -70,7 +70,7 @@ private val RULES: List<Pair<String, List<Rule>>> = listOf(
         Rule("tnt_explosion_drop_decay", "tntExplosionDropDecay", "Explosiones de TNT pierden objetos", "", "false"),
         Rule("projectiles_can_break_blocks", "projectilesCanBreakBlocks", "Los proyectiles rompen bloques", "", "true"),
     ),
-    "🌍 Mundo" to listOf(
+    "Mundo" to listOf(
         Rule("advance_time", "doDaylightCycle", "Ciclo de día y noche", "Apágalo para que siempre sea la misma hora", "true"),
         Rule("advance_weather", "doWeatherCycle", "El clima cambia", "", "true"),
         Rule("random_tick_speed", "randomTickSpeed", "Velocidad de crecimiento", "Plantas, árboles, hielo… (3 normal, 0 nada crece)", "3", number = true),
@@ -84,7 +84,7 @@ private val RULES: List<Pair<String, List<Rule>>> = listOf(
         Rule("max_minecart_speed", "minecartMaxSpeed", "Velocidad máxima de carritos", "", "8", number = true),
         Rule("global_sound_events", null, "Sonidos que se oyen en todo el mundo", "Wither, dragón…", "true"),
     ),
-    "💬 Chat y comandos" to listOf(
+    "Chat y comandos" to listOf(
         Rule("show_death_messages", "showDeathMessages", "Mensajes de muerte", "", "true"),
         Rule("show_advancement_messages", "announceAdvancements", "Anunciar logros", "", "true"),
         Rule("send_command_feedback", "sendCommandFeedback", "Mostrar respuesta de comandos", "", "true"),
@@ -93,7 +93,7 @@ private val RULES: List<Pair<String, List<Rule>>> = listOf(
         Rule("log_admin_commands", "logAdminCommands", "Avisar a los admins de comandos", "", "true"),
         Rule("reduced_debug_info", "reducedDebugInfo", "Ocultar coordenadas en F3", "Para Java", "false"),
     ),
-    "🛡️ Anti-trampas" to listOf(
+    "Anti-trampas" to listOf(
         Rule("player_movement_check", "disablePlayerMovementCheck", "Revisar movimiento de jugadores", "Apágalo si a alguien lo regresa el servidor", "true", inverted = true),
         Rule("elytra_movement_check", "disableElytraMovementCheck", "Revisar vuelo con élitros", "", "true", inverted = true),
     ),
@@ -101,22 +101,25 @@ private val RULES: List<Pair<String, List<Rule>>> = listOf(
 
 private data class Preset(val title: String, val desc: String, val values: Map<String, String>)
 
+private val SECTION_ICONS = mapOf("Jugadores" to "Heart", "Mobs" to "Skull", "Lo que se tira" to "Gift", "Mundo" to "Earth", "Chat y comandos" to "Chat", "Anti-trampas" to "Shield")
+private val PRESET_ICONS = mapOf("Normal" to "GamePad", "Entre amigos" to "Handshake", "Construir" to "Hammer", "Difícil" to "Skull", "PvP" to "Swords", "Ahorrar batería" to "Snail")
+
 private val PRESETS = listOf(
-    Preset("🎮 Normal", "Como el juego original", RULES.flatMap { it.second }.associate { it.name to it.default }),
+    Preset("Normal", "Como el juego original", RULES.flatMap { it.second }.associate { it.name to it.default }),
     Preset(
-        "🤝 Entre amigos", "No se pierde nada al morir, basta que uno duerma, sin phantoms",
+        "Entre amigos", "No se pierde nada al morir, basta que uno duerma, sin phantoms",
         mapOf("keep_inventory" to "true", "players_sleeping_percentage" to "1", "spawn_phantoms" to "false", "mob_griefing" to "false", "immediate_respawn" to "true"),
     ),
     Preset(
-        "🏗️ Construir", "Siempre de día, sin clima, sin monstruos ni fuego",
+        "Construir", "Siempre de día, sin clima, sin monstruos ni fuego",
         mapOf("advance_time" to "false", "advance_weather" to "false", "spawn_monsters" to "false", "spawn_phantoms" to "false", "fire_spread_radius_around_player" to "0", "mob_griefing" to "false", "fall_damage" to "false"),
     ),
     Preset(
-        "💀 Difícil", "Se pierde todo, sin regeneración natural",
+        "Difícil", "Se pierde todo, sin regeneración natural",
         mapOf("keep_inventory" to "false", "natural_health_regeneration" to "false", "players_sleeping_percentage" to "100", "spawn_phantoms" to "true"),
     ),
-    Preset("⚔️ PvP", "Peleas: reaparecer rápido y se cae todo", mapOf("pvp" to "true", "keep_inventory" to "false", "immediate_respawn" to "true", "show_death_messages" to "true")),
-    Preset("🐌 Ahorrar batería", "Menos cosas que procesar en el teléfono", mapOf("random_tick_speed" to "2", "max_entity_cramming" to "12", "spectators_generate_chunks" to "false", "spawn_patrols" to "false")),
+    Preset("PvP", "Peleas: reaparecer rápido y se cae todo", mapOf("pvp" to "true", "keep_inventory" to "false", "immediate_respawn" to "true", "show_death_messages" to "true")),
+    Preset("Ahorrar batería", "Menos cosas que procesar en el teléfono", mapOf("random_tick_speed" to "2", "max_entity_cramming" to "12", "spectators_generate_chunks" to "false", "spawn_patrols" to "false")),
 )
 
 private val ruleRx = Regex("""(?:Gamerule|Game rule)\s+(?:minecraft:)?(\w+)\s+is currently set to:?\s*(\S+)""", RegexOption.IGNORE_CASE)
@@ -130,6 +133,7 @@ fun GameRulesScreen(onBack: () -> Unit) {
     val legacy = mc.startsWith("1.") && VersionCmp.compare(mc, "1.21.11") < 0
     var query by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf<Preset?>(null) }
 
     fun cmdName(r: Rule) = if (legacy && r.legacy != null) r.legacy else r.name
     fun cmdValue(r: Rule, v: String) = if (legacy && r.inverted) (!v.toBoolean()).toString() else v
@@ -155,29 +159,26 @@ fun GameRulesScreen(onBack: () -> Unit) {
         ServerManager.send("gamerule ${cmdName(r)} ${cmdValue(r, v)}")
     }
 
+    asking?.let { p ->
+        ConfirmDialog("Estilo ${p.title}", p.desc + ".\n\nCambia ${p.values.size} reglas del mundo.", confirm = "Usar", onConfirm = {
+            val all = RULES.flatMap { it.second }
+            p.values.forEach { (k, v) -> all.firstOrNull { it.name == k }?.takeIf { visible(it) }?.let { apply(it, v) } }
+            if (running) UiBus.toast("Listo: ${p.title}")
+        }, onDismiss = { asking = null })
+    }
+
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Reglas del juego", subtitle = if (running) "Cambian al momento en el mundo" else "Enciende el servidor para cambiarlas", onBack = onBack)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (!running) Text("El servidor está apagado.", color = Palette.Warn, style = MaterialTheme.typography.bodySmall)
+            ServerOffBanner("Enciéndelo para cambiar las reglas")
             GlassCard(Modifier.enterAnim(0)) {
-                CardTitle(Icons.Rounded.AutoFixHigh, "Estilos de juego", MaterialTheme.colorScheme.primary)
-                Text("Cambia varias reglas de una vez.", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+                CardHeader(Icons.Rounded.AutoFixHigh, "Estilos de juego", MaterialTheme.colorScheme.primary, "Cambia varias reglas de una vez.")
                 Spacer(Modifier.height(8.dp))
-                PRESETS.forEach { p ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(p.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text(p.desc, style = MaterialTheme.typography.labelSmall, color = Palette.TextDim)
-                        }
-                        FilledTonalButton({
-                            val all = RULES.flatMap { it.second }
-                            p.values.forEach { (k, v) -> all.firstOrNull { it.name == k }?.takeIf { visible(it) }?.let { apply(it, v) } }
-                            if (running) UiBus.toast("Listo: ${p.title.drop(2).trim()}")
-                        }, enabled = running) { Text("Usar") }
-                    }
+                ActionGroup("") {
+                    PRESETS.forEach { p -> SoftButton(p.title, GameIcons.of(PRESET_ICONS[p.title] ?: ""), { asking = p }) }
                 }
             }
             OutlinedTextField(
@@ -189,7 +190,8 @@ fun GameRulesScreen(onBack: () -> Unit) {
                 val shown = rules.filter { visible(it) && (query.isBlank() || it.label.contains(query, true) || it.help.contains(query, true) || it.name.contains(query, true)) }
                 if (shown.isEmpty()) return@forEachIndexed
                 GlassCard(Modifier.enterAnim(i + 1).animateContentSize(), padding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
-                    Text(section, style = MaterialTheme.typography.titleMedium)
+                    CardHeader(GameIcons.of(SECTION_ICONS[section] ?: ""), section, MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(6.dp))
                     shown.forEach { r ->
                         val v = values[r.name] ?: r.default
                         val changed = v != r.default

@@ -161,20 +161,19 @@ fun WorldsScreen(onBack: () -> Unit) {
             item { SectionTitle("Respaldos") }
             item {
                 GlassCard {
-                    CardTitle(Icons.Rounded.Schedule, "Respaldos automáticos", Palette.Info)
-                    Text("Se hacen solos mientras el servidor está encendido.", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+                    CardHeader(Icons.Rounded.Schedule, "Respaldos automáticos", Palette.Info, "Se hacen solos mientras el servidor está encendido.")
                     Spacer(Modifier.height(6.dp))
                     Text("Cada:", style = MaterialTheme.typography.labelLarge)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0 to "Apagado", 1 to "1 h", 3 to "3 h", 6 to "6 h", 12 to "12 h", 24 to "1 día").forEach { (h, l) ->
-                            FilterChip(settings.autoBackupHours == h, { Settings.update { it.copy(autoBackupHours = h) } }, label = { Text(l) })
+                            SoftChip(settings.autoBackupHours == h, { Settings.update { it.copy(autoBackupHours = h) } }, label = { Text(l) })
                         }
                     }
                     Spacer(Modifier.height(6.dp))
                     Text("Guardar como máximo:", style = MaterialTheme.typography.labelLarge)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(3, 5, 10, 20, 0).forEach { k ->
-                            FilterChip(settings.backupKeep == k, { Settings.update { it.copy(backupKeep = k) } }, label = { Text(if (k == 0) "Todos" else "$k") })
+                            SoftChip(settings.backupKeep == k, { Settings.update { it.copy(backupKeep = k) } }, label = { Text(if (k == 0) "Todos" else "$k") })
                         }
                     }
                     Spacer(Modifier.height(8.dp))

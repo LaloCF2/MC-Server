@@ -57,25 +57,18 @@ import com.lalocf.cubehost.core.Fmt
 import com.lalocf.cubehost.server.OnlinePlayer
 import com.lalocf.cubehost.server.ServerManager
 import com.lalocf.cubehost.server.ServerState
-import com.lalocf.cubehost.ui.components.EmptyState
-import com.lalocf.cubehost.ui.components.ActionGroup
-import com.lalocf.cubehost.ui.components.CmdRunner
-import com.lalocf.cubehost.ui.components.CommandDialog
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.launch
-import com.lalocf.cubehost.ui.components.GlassCard
-import com.lalocf.cubehost.ui.components.InputDialog
-import com.lalocf.cubehost.ui.components.Pill
-import com.lalocf.cubehost.ui.components.ScreenHeader
-import com.lalocf.cubehost.ui.components.SegmentedTabs
-import com.lalocf.cubehost.ui.components.SettingSwitch
-import com.lalocf.cubehost.ui.components.SoftButton
+import com.lalocf.cubehost.ui.Nav
+import com.lalocf.cubehost.ui.Route
+import com.lalocf.cubehost.ui.components.*
 import com.lalocf.cubehost.ui.theme.Palette
+import androidx.compose.animation.animateContentSize
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import java.io.File
@@ -112,12 +105,15 @@ fun PlayerAvatar(name: String, size: Int = 44) {
 }
 
 @Composable
-fun PlayersScreen(onForge: (String, Int) -> Unit = { _, _ -> }, onPvp: () -> Unit = {}) {
+fun PlayersScreen(nav: Nav) {
+    fun onForge(who: String, t: Int) {
+        com.lalocf.cubehost.tools.ItemForge.presetTarget.value = who
+        nav.push(Route.Forge(t))
+    }
     val players by ServerManager.players.collectAsState()
     val state by ServerManager.state.collectAsState()
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var refresh by remember { mutableLongStateOf(0L) }
-    var selected by remember { mutableStateOf<OnlinePlayer?>(null) }
     var addDialog by remember { mutableStateOf<Int?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val running = state == ServerState.RUNNING
@@ -130,6 +126,7 @@ fun PlayersScreen(onForge: (String, Int) -> Unit = { _, _ -> }, onPvp: () -> Uni
             delay(5000); now = System.currentTimeMillis(); refresh++
         }
     }
+    val before = remember(refresh, players) { com.lalocf.cubehost.tools.KnownPlayers.all().filter { !it.online } }
     val ops = remember(refresh, tab) { readList("ops.json", "level") }
     val white = remember(refresh, tab) { readList("whitelist.json") }
     val banned = remember(refresh, tab) { readList("banned-players.json", "reason") }
@@ -144,51 +141,42 @@ fun PlayersScreen(onForge: (String, Int) -> Unit = { _, _ -> }, onPvp: () -> Uni
         Spacer(Modifier.height(10.dp))
         AnimatedContent(tab, label = "playersTab", modifier = Modifier.weight(1f)) { t ->
             when (t) {
-                0 -> if (players.isEmpty()) {
-                    EmptyState(
-                        Icons.Rounded.Groups, "Nadie conectado",
-                        if (running) "Comparte tu IP para que tus amigos entren." else "Inicia el servidor para ver jugadores aquí.",
-                    )
-                } else LazyColumn(
+                0 -> LazyColumn(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    item(key = "_all") {
+                    item(key = "_off") { ServerOffBanner("Enciéndelo para que entren tus amigos") }
+                    if (players.isEmpty()) item(key = "_none") {
+                        EmptyState(
+                            Icons.Rounded.Groups, "Nadie conectado",
+                            if (running) "Comparte tu dirección para que tus amigos entren." else "Los que entren aparecerán aquí.",
+                        )
+                    }
+                    items(players, key = { it.name }) { p ->
+                        PlayerRow(p.name, p.bedrock, "Conectado hace ${Fmt.duration(now - p.joinedAt)}", true, Modifier.animateItem()) { nav.push(Route.Player(p.name)) }
+                    }
+                    if (players.isNotEmpty()) item(key = "_all") {
                         val skinProblem by ServerManager.skinProblem.collectAsState()
-                        GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(12.dp), highlight = if (skinProblem != null) Palette.Warn else null) {
-                            if (skinProblem != null) {
-                                Text("Hubo un problema al cargar una skin", style = MaterialTheme.typography.titleSmall, color = Palette.Warn)
-                                Text(skinProblem ?: "", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, maxLines = 2)
-                                Spacer(Modifier.height(8.dp))
-                            }
-                            Text("Para todos", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.height(8.dp))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SoftButton("Arreglar skins", Icons.Rounded.Checkroom, { skinFix = true }, tint = Palette.Bedrock)
+                        GlassCard(Modifier.fillMaxWidth(), highlight = if (skinProblem != null) Palette.Warn else null) {
+                            CardHeader(GameIcons.AccountGroup, "Para todos", MaterialTheme.colorScheme.primary, if (skinProblem != null) "Una skin tuvo problemas: usa Arreglar skins" else "Se aplica a todos los conectados")
+                            ActionGroup("") {
+                                SoftButton("Curar", GameIcons.HeartPulse, { CmdRunner.run(listOf("effect give @a instant_health 1 10 true", "effect give @a saturation 2 20 true")) }, tint = Palette.Ok)
+                                SoftButton("Anuncio", GameIcons.BellRing, { announce = true }, tint = Palette.Info)
+                                SoftButton("Dar un kit", GameIcons.Backpack, { onForge("@a", 1) }, tint = Palette.Warn)
+                                SoftButton("Forjar algo", GameIcons.Anvil, { onForge("@a", 0) }, tint = Palette.Bedrock)
+                                SoftButton("Efectos", GameIcons.Flask, { onForge("@a", 2) }, tint = Palette.Ok)
+                                SoftButton("Arena PvP", GameIcons.Swords, { nav.push(Route.Pvp) }, tint = Palette.Bad)
+                                SoftButton("Supervivencia", GameIcons.Heart, { CmdRunner.run("gamemode survival @a") }, tint = Palette.Bad)
+                                SoftButton("Creativo", GameIcons.Hammer, { CmdRunner.run("gamemode creative @a") }, tint = Palette.Warn)
                                 SoftButton("Recargar skins", Icons.Rounded.Refresh, { com.lalocf.cubehost.core.UiBus.toast(com.lalocf.cubehost.tools.Skins.refreshAll()) }, tint = Palette.Bedrock)
-                                SoftButton("Curar a todos", Icons.Rounded.Favorite, { CmdRunner.run(listOf("effect give @a instant_health 1 10 true", "effect give @a saturation 2 20 true")) }, tint = Palette.Ok)
-                                SoftButton("Anuncio", Icons.Rounded.Campaign, { announce = true }, tint = Palette.Info)
-                                SoftButton("Supervivencia", Icons.Rounded.SportsEsports, { CmdRunner.run("gamemode survival @a") })
-                                SoftButton("Creativo", Icons.Rounded.Brush, { CmdRunner.run("gamemode creative @a") })
-                                SoftButton("Forja para todos", Icons.Rounded.Construction, { onForge("@a", 0) }, tint = Palette.Warn)
-                                SoftButton("Kit a todos", Icons.Rounded.Backpack, { onForge("@a", 1) }, tint = Palette.Ok)
-                                SoftButton("Efectos a todos", Icons.Rounded.Science, { onForge("@a", 2) }, tint = Palette.Bedrock)
-                                SoftButton("Arena PvP", Icons.Rounded.SportsMma, onPvp, tint = Palette.Bad)
+                                SoftButton("Arreglar skins", GameIcons.Hanger, { skinFix = true }, tint = Palette.Bedrock)
                             }
                         }
                     }
-                    items(players, key = { it.name }) { p ->
-                        GlassCard(Modifier.fillMaxWidth().animateItem(), onClick = { selected = p }) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                PlayerAvatar(p.name)
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(p.name, style = MaterialTheme.typography.titleMedium)
-                                    Text("Conectado hace ${Fmt.duration(now - p.joinedAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                if (p.bedrock) Pill("Bedrock", Icons.Rounded.PhoneAndroid, Palette.Bedrock)
-                                else Pill("Java", Icons.Rounded.Computer, Palette.Java)
-                            }
+                    if (before.isNotEmpty()) {
+                        item(key = "_before") { SectionTitle("Entraron antes") }
+                        items(before, key = { "b-" + it.name }) { k ->
+                            PlayerRow(k.name, k.bedrock, "No está conectado", false, Modifier.animateItem()) { nav.push(Route.Player(k.name)) }
                         }
                     }
                 }
@@ -309,66 +297,96 @@ fun PlayersScreen(onForge: (String, Int) -> Unit = { _, _ -> }, onPvp: () -> Uni
     }
 
     if (skinFix) SkinFixDialog(onDismiss = { skinFix = false })
-
-    selected?.let { p ->
-        PlayerSheet(p, onClose = { selected = null }, onForge = { t -> selected = null; onForge(p.name, t) })
-    }
 }
 
 @Composable
-private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit, onForge: (Int) -> Unit = {}) {
+private fun PlayerRow(name: String, bedrock: Boolean, status: String, online: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    GlassCard(modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                PlayerAvatar(name, 48)
+                if (online) Box(Modifier.align(Alignment.BottomEnd).size(13.dp).clip(RoundedCornerShape(7.dp)).background(Palette.Card).padding(2.dp).clip(RoundedCornerShape(5.dp)).background(Palette.Ok))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleMedium)
+                Text(status, style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+            }
+            if (bedrock) Pill("Bedrock", Icons.Rounded.PhoneAndroid, Palette.Bedrock) else Pill("Java", Icons.Rounded.Computer, Palette.Java)
+            Icon(Icons.Rounded.ChevronRight, null, tint = Palette.TextDim)
+        }
+    }
+}
+
+/** Ficha de un jugador: arriba cómo está, luego seis secciones con sus acciones. */
+@Composable
+fun PlayerScreen(name: String, nav: Nav, onBack: () -> Unit) {
+    val online by ServerManager.players.collectAsState()
+    val state by ServerManager.state.collectAsState()
+    val here = online.firstOrNull { it.name == name }
+    val p = here ?: OnlinePlayer(name, 0L, null)
+    fun onForge(t: Int) {
+        com.lalocf.cubehost.tools.ItemForge.presetTarget.value = name
+        nav.push(Route.Forge(t))
+    }
     var dialog by remember { mutableStateOf<com.lalocf.cubehost.tools.CmdDef?>(null) }
     var confirm by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     var skinDialog by remember { mutableStateOf(false) }
     var javaSkin by remember { mutableStateOf(false) }
     var urlSkin by remember { mutableStateOf(false) }
-    var pos by remember { mutableStateOf<String?>(null) }
-    var sheetTab by remember { mutableIntStateOf(0) }
+    var sheetTab by rememberSaveable { mutableIntStateOf(0) }
     var showInv by remember { mutableStateOf<String?>(null) }
     var sayAs by remember { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
     val stats = remember { mutableStateMapOf<String, String>() }
     val n = p.name
-    LaunchedEffect(n) {
-        if (ServerManager.state.value != ServerState.RUNNING) return@LaunchedEffect
-        val keys = listOf("Health", "foodLevel", "XpLevel", "playerGameType", "Dimension", "Pos")
-        val out = ServerManager.sendAndCapture(keys.map { "data get entity $n $it" }, 1500).filter { it.contains("entity data") }
-        out.forEachIndexed { i, line -> keys.getOrNull(i)?.let { stats[it] = line.substringAfter("entity data:").trim() } }
+    // Se lee al abrir y cada 15 s mientras la ficha está a la vista
+    LaunchedEffect(n, here != null, refresh) {
+        while (here != null && ServerManager.state.value == ServerState.RUNNING) {
+            for (k in listOf("Health", "foodLevel", "XpLevel", "playerGameType", "Dimension", "Pos")) {
+                val out = ServerManager.sendAndAwait("data get entity $n $k", 2500, 60, echo = false) { it.contains("entity data") || it.contains("No entity") }
+                out.firstOrNull { it.contains("entity data") }?.let { stats[k] = it.substringAfter("entity data:").trim() }
+            }
+            delay(15_000)
+        }
     }
-    val others = ServerManager.players.collectAsState().value.filter { it.name != n }
-    fun run(vararg c: String) = CmdRunner.run(c.toList())
+    val others = online.filter { it.name != n }
+    fun run(vararg c: String) = CmdRunner.run(c.toList()) { refresh++ }
     fun lib(title: String) = com.lalocf.cubehost.tools.CommandLibrary.all.firstOrNull { it.second.title == title }?.second
     fun open(title: String) { dialog = lib(title) }
 
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = Palette.CardHi) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(n, subtitle = (if (p.bedrock) "Bedrock" else "Java") + if (here != null) " · conectado" else " · no está conectado", onBack = onBack)
         Column(
-            Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()
-                .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 60.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PlayerAvatar(n, 56)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(n, style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        (if (p.bedrock) "Bedrock" else "Java") + (p.ip?.let { " · $it" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    pos?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Info) }
+            ServerOffBanner("Enciéndelo para usar estas acciones")
+            GlassCard(Modifier.fillMaxWidth().enterAnim(0), highlight = if (here != null) Palette.Ok else null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PlayerAvatar(n, 64)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(n, style = MaterialTheme.typography.titleLarge)
+                        Text(p.ip ?: if (here != null) "Conectado" else "Solo sirven el historial, los permisos y el baneo", style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
+                    }
+                    if (here != null) IconButton({ refresh++ }) { Icon(Icons.Rounded.Refresh, "Actualizar", tint = Palette.TextDim) }
                 }
+                if (here != null) PlayerStats(n, stats)
             }
-
-            PlayerStats(n, stats)
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("⚡ Rápido", "🧭 Mover", "🎒 Objetos", "🛡️ Control", "🎉 Diversión", "👤 Skin y admin").forEachIndexed { i, l ->
-                    FilterChip(sheetTab == i, { sheetTab = i }, label = { Text(l) })
-                }
+            TileGrid(Modifier.enterAnim(1)) {
+                listOf(
+                    Triple("Rápido", GameIcons.Flash, Palette.Warn), Triple("Mover", GameIcons.Compass, Palette.Bedrock), Triple("Objetos", GameIcons.Backpack, Palette.Ok),
+                    Triple("Control", GameIcons.Shield, Palette.Bad), Triple("Diversión", GameIcons.Balloon, MaterialTheme.colorScheme.secondary), Triple("Skin y admin", GameIcons.Crown, Palette.Info),
+                ).forEachIndexed { i, (l, ic, t) -> ActionTile(l, ic, { sheetTab = i }, selected = sheetTab == i, tint = t, raised = true) }
             }
-            when (sheetTab) {
+            GlassCard(Modifier.fillMaxWidth().animateContentSize(), padding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 16.dp)) {
+                when (sheetTab) {
                 0 -> {
                     ActionGroup("Modo de juego") {
-                        listOf("survival" to "Supervivencia", "creative" to "Creativo", "adventure" to "Aventura", "spectator" to "Espectador").forEach { (k, l) ->
-                            SoftButton(l, Icons.Rounded.SportsEsports, { run("gamemode $k $n") })
+                        val now = stats["playerGameType"]?.trim()?.take(1)?.toIntOrNull()
+                        listOf(Triple("survival", "Supervivencia", GameIcons.Heart), Triple("creative", "Creativo", GameIcons.Hammer), Triple("adventure", "Aventura", GameIcons.Compass), Triple("spectator", "Espectador", GameIcons.Ghost)).forEachIndexed { i, (k, l, ic) ->
+                            ActionTile(l, ic, { run("gamemode $k $n") }, selected = now == i, tint = Palette.Bedrock)
                         }
                     }
                     ActionGroup("Rápidas") {
@@ -383,13 +401,6 @@ private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit, onForge: (Int) -> 
                         SoftButton("Brillar", Icons.Rounded.AutoAwesome, { run("effect give $n glowing 120 0 true") }, tint = Palette.Warn)
                         SoftButton("Otro efecto…", Icons.Rounded.Science, { open("Dar efecto") })
                         SoftButton("Quitar efectos", Icons.Rounded.Block, { run("effect clear $n") }, tint = Palette.TextDim)
-                        SoftButton("Ver posición", Icons.Rounded.MyLocation, {
-                            if (ServerManager.state.value == ServerState.RUNNING) com.lalocf.cubehost.core.AppScope.launch {
-                                val out = ServerManager.sendAndCapture(listOf("data get entity $n Pos"), 900)
-                                val nums = out.firstOrNull { it.contains("entity data") }?.let { Regex("""-?\d+(?:\.\d+)?""").findAll(it.substringAfter("data:")).map { m -> m.value.toDouble().toInt() }.toList() }
-                                pos = if (nums != null && nums.size >= 3) "X ${nums[0]}  Y ${nums[1]}  Z ${nums[2]}" else "No se pudo leer la posición"
-                            }
-                        }, tint = Palette.Info)
                     }
                 }
                 1 -> {
@@ -467,10 +478,10 @@ private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit, onForge: (Int) -> 
                         "Instala EssentialsX (Más → Protección) para volar, modo dios, silenciar y ocultar jugadores.",
                         style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 8.dp),
                     )
-                    if (com.lalocf.cubehost.tools.Protection.coreprotect) ActionGroup("Historial (CoreProtect)") {
-                        SoftButton("Qué rompió (1 día)", Icons.Rounded.History, { run("co lookup u:$n t:1d a:-block") }, tint = Palette.Info)
-                        SoftButton("Deshacer lo de 1 h", Icons.Rounded.Undo, { confirm = "¿Deshacer todo lo que hizo $n en la última hora?" to listOf("co rollback u:$n t:1h r:#global") }, tint = Palette.Warn)
-                        SoftButton("Deshacer lo de 1 día", Icons.Rounded.Undo, { confirm = "¿Deshacer todo lo que hizo $n en el último día?" to listOf("co rollback u:$n t:1d r:#global") }, tint = Palette.Bad)
+                    if (com.lalocf.cubehost.tools.Protection.coreprotect) {
+                        Spacer(Modifier.height(18.dp))
+                        CardHeader(GameIcons.History, "Historial (CoreProtect)", Palette.Info, "Lo que hizo $n en el mundo")
+                        CoreProtectPanel(fixedPlayer = n)
                     }
                 }
                 4 -> {
@@ -480,8 +491,6 @@ private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit, onForge: (Int) -> 
                             SoftButton("Normal", Icons.Rounded.Person, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("scale")} base set 1") }, tint = Palette.Ok)
                             SoftButton("Gigante", Icons.Rounded.ZoomIn, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("scale")} base set 2.5") })
                         }
-                        SoftButton("Congelar", Icons.Rounded.AcUnit, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("movement_speed")} base set 0") }, tint = Palette.Info)
-                        SoftButton("Descongelar", Icons.Rounded.DirectionsWalk, { run("attribute $n ${com.lalocf.cubehost.tools.Mc.attr("movement_speed")} base set 0.1") }, tint = Palette.Ok)
                         SoftButton("Fuegos artificiales", Icons.Rounded.Celebration, { run("execute at $n run summon firework_rocket ~ ~1 ~ {LifeTime:20}") }, tint = Palette.Warn)
                         SoftButton("Rayo", Icons.Rounded.Bolt, { run("execute at $n run summon lightning_bolt ~ ~ ~") }, tint = Palette.Bad)
                         SoftButton("Invocar mob…", Icons.Rounded.Pets, { dialog = lib("Invocar") })
@@ -520,6 +529,7 @@ private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit, onForge: (Int) -> 
                         SoftButton("Matar", Icons.Rounded.Dangerous, { confirm = "¿Matar a $n? Reaparecerá." to listOf("kill $n") }, tint = Palette.Bad)
                     }
                 }
+                }
             }
         }
     }
@@ -557,7 +567,7 @@ private fun PlayerSheet(p: OnlinePlayer, onClose: () -> Unit, onForge: (Int) -> 
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     com.lalocf.cubehost.core.UiBus.toast(com.lalocf.cubehost.tools.Skins.refresh(p)); skinDialog = false
-                    if (!fix) onClose()
+                    
                 }) { Text("Recargar", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { skinDialog = false }) { Text("Cancelar") } },
@@ -659,12 +669,12 @@ private fun PlayerStats(n: String, stats: Map<String, String>) {
     val pos = stats["Pos"]?.let { Regex("""-?\d+(?:\.\d+)?""").findAll(it).map { m -> m.value.toDouble().toInt() }.toList() }?.takeIf { it.size >= 3 }
     Spacer(Modifier.height(10.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        health?.let { Pill("❤ ${"%.0f".format(it / 2)}/10", color = Palette.Bad) }
-        food?.let { Pill("🍗 ${it.toInt() / 2}/10", color = Palette.Warn) }
-        level?.let { Pill("⭐ Nivel ${it.toInt()}", color = Palette.Ok) }
-        mode?.let { Pill(it, color = Palette.Info) }
-        dim?.let { Pill(it, color = Palette.Bedrock) }
-        pos?.let { Pill("📍 ${it[0]}, ${it[1]}, ${it[2]}", color = Palette.TextDim) }
+        health?.let { Pill("${"%.0f".format(it / 2)} de 10", GameIcons.Heart, Palette.Bad) }
+        food?.let { Pill("${it.toInt() / 2} de 10", GameIcons.Drumstick, Palette.Warn) }
+        level?.let { Pill("Nivel ${it.toInt()}", GameIcons.StarFull, Palette.Ok) }
+        mode?.let { Pill(it, GameIcons.GamePad, Palette.Info) }
+        dim?.let { Pill(it, GameIcons.Earth, Palette.Bedrock) }
+        pos?.let { Pill("${it[0]}, ${it[1]}, ${it[2]}", Icons.Rounded.Place, Palette.TextDim) }
     }
 }
 
@@ -695,7 +705,9 @@ private fun InventoryDialog(n: String, what: String, onDismiss: () -> Unit) {
                     items!!.isEmpty() -> Text("Está vacío (o el servidor está apagado).", color = Palette.TextDim)
                     else -> items!!.forEach { (id, c) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${com.lalocf.cubehost.tools.ItemForge.name(id)}", Modifier.weight(1f))
+                            IconBadge(itemIcon(id), itemTint(id), 34.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text(com.lalocf.cubehost.tools.ItemForge.name(id), Modifier.weight(1f))
                             Text("x$c", color = Palette.TextDim)
                             IconButton({ CmdRunner.run("clear $n minecraft:$id") }) { Icon(Icons.Rounded.Delete, "Quitar", tint = Palette.Bad) }
                         }

@@ -179,7 +179,7 @@ fun ConverterScreen(onBack: () -> Unit) {
                     if (worlds.isEmpty()) Text("Aún no hay mundos en el servidor.", color = Palette.TextDim, style = MaterialTheme.typography.bodySmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         worlds.forEach { w ->
-                            FilterChip(serverWorld == w.name, { serverWorld = w.name }, label = { Text(w.name) }, leadingIcon = { Icon(Icons.Rounded.Public, null, Modifier.size(16.dp)) })
+                            SoftChip(serverWorld == w.name, { serverWorld = w.name }, label = { Text(w.name) }, leadingIcon = { Icon(Icons.Rounded.Public, null, Modifier.size(16.dp)) })
                         }
                     }
                     Text(
@@ -220,7 +220,7 @@ fun ConverterScreen(onBack: () -> Unit) {
                         val tooNew = target == Edition.JAVA && WorldConverter.newerThanServer(chosen)
                         Text(
                             when {
-                                tooNew -> "⚠️ Tu servidor es ${WorldConverter.serverMc()}. Un mundo de ${WorldConverter.label(chosen)} NO se podrá usar en él: Paper borraría el terreno y crearía uno nuevo. Úsala solo para llevar el mundo a otra PC."
+                                tooNew -> "Tu servidor es ${WorldConverter.serverMc()}. Un mundo de ${WorldConverter.label(chosen)} NO se podrá usar en él: Paper borraría el terreno y crearía uno nuevo. Úsala solo para llevar el mundo a otra PC."
                                 serverFmt != null -> "Se eligió ${WorldConverter.label(serverFmt)}, igual a tu servidor, para poder jugarlo en él con todo lo que construiste."
                                 else -> "Recomendado: la más reciente. Elige una más vieja solo si tu juego no está actualizado."
                             },
@@ -280,7 +280,7 @@ fun ConverterScreen(onBack: () -> Unit) {
                     val spot = remember(f) { if (ed == Edition.JAVA) WorldConverter.lastSpot(f) else null }
                     if (ed == Edition.JAVA && WorldConverter.version(f)?.let { v -> WorldConverter.newerThanServer("JAVA_" + v.replace('.', '_')) } == true) {
                         Text(
-                            "⚠️ Es más nuevo que tu servidor (${WorldConverter.serverMc()}): conviértelo otra vez con \"Igual que tu servidor\" para usarlo.",
+                            "Es más nuevo que tu servidor (${WorldConverter.serverMc()}): conviértelo otra vez con \"Igual que tu servidor\" para usarlo.",
                             style = MaterialTheme.typography.bodySmall, color = Palette.Warn, modifier = Modifier.padding(top = 8.dp),
                         )
                     }
@@ -291,7 +291,7 @@ fun ConverterScreen(onBack: () -> Unit) {
                             else -> "el mundo normal"
                         }
                         Text(
-                            "📍 Donde estabas: ${spot.x}, ${spot.y}, ${spot.z} en $dimName. Al entrar por primera vez apareces en el spawn; usa estos botones para ir a tus construcciones.",
+                            "Donde estabas: ${spot.x}, ${spot.y}, ${spot.z} en $dimName. Al entrar por primera vez apareces en el spawn; usa estos botones para ir a tus construcciones.",
                             style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 8.dp),
                         )
                         ActionGroup("") {

@@ -14,6 +14,7 @@ class App : Application() {
         super.onCreate()
         instance = this
         AppPaths.init(this)
+        com.lalocf.cubehost.core.Device.init(this)
         Settings.init(this)
         Notifications.createChannels(this)
         InstalledState.load()

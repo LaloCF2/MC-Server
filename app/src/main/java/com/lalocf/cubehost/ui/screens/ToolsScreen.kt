@@ -45,60 +45,66 @@ import com.lalocf.cubehost.ui.theme.Palette
 
 private data class Tool(val title: String, val subtitle: String, val icon: ImageVector, val color: Color, val route: Route)
 
+/** Todo lo que se puede hacer, agrupado por para qué sirve. */
 @Composable
 fun ToolsScreen(nav: Nav) {
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
-    val tools = listOf(
-        Tool("Comandos", "Escribe comandos o elige de la lista completa", Icons.Rounded.Terminal, primary, Route.Commands),
-        Tool("Control del mundo", "Hora, clima, borde, velocidad y limpieza", Icons.Rounded.Landscape, Palette.Ok, Route.WorldControl),
-        Tool("Protección", "Deshacer destrozos, terrenos, admin y anti-trampas", Icons.Rounded.Security, Palette.Ok, Route.Protection),
-        Tool("Webs y contenido", "Mapa de la semilla, terrenos, texturas y tus webs", Icons.Rounded.Language, Palette.Info, Route.Content()),
-        Tool("Forja", "Encantamientos hasta 255, kits y efectos", Icons.Rounded.Construction, Palette.Warn, Route.Forge()),
-        Tool("Arena PvP", "Rondas, marcador, equipos y arena", Icons.Rounded.SportsMma, Palette.Bad, Route.Pvp),
-        Tool("Convertidor", "Mundos de Java ⇄ Bedrock", Icons.Rounded.SwapHoriz, Palette.Bedrock, Route.Converter),
-        Tool("Propiedades", "Modo de juego, dificultad, distancia…", Icons.Rounded.Tune, primary, Route.Properties),
-        Tool("Mundos", "Respaldos, importar y exportar", Icons.Rounded.Public, Palette.Ok, Route.Worlds),
-        Tool("Archivos", "Explorar y editar configuraciones", Icons.Rounded.Folder, Palette.Warn, Route.Files),
-        Tool("Formas de jugar", "Wi-Fi, en línea, VPN y nombre propio", Icons.Rounded.Router, Palette.Bedrock, Route.Network),
-        Tool("Diagnóstico", "Encuentra y arregla por qué no entran", Icons.Rounded.MedicalServices, Palette.Bad, Route.Diagnostics),
-        Tool("Reglas del juego", "Inventario, ciclo de día, mobs…", Icons.Rounded.SportsEsports, Palette.Ok, Route.GameRules),
-        Tool("Ajustes", "RAM, Java, versión y apariencia", Icons.Rounded.Settings, secondary, Route.Settings),
-        Tool("Ayuda", "Soluciones a problemas comunes", Icons.AutoMirrored.Rounded.HelpOutline, Palette.Info, Route.Help),
+    val groups = listOf(
+        "Jugar" to listOf(
+            Tool("Forja", "Encantamientos, kits y efectos", Icons.Rounded.Construction, Palette.Warn, Route.Forge()),
+            Tool("Arena PvP", "Rondas, marcador y equipos", Icons.Rounded.SportsMma, Palette.Bad, Route.Pvp),
+            Tool("Reglas del juego", "Inventario, día y noche, mobs", Icons.Rounded.SportsEsports, Palette.Ok, Route.GameRules),
+            Tool("Comandos", "Escríbelos o elige de la lista", Icons.Rounded.Terminal, primary, Route.Commands),
+        ),
+        "Mundo" to listOf(
+            Tool("Control del mundo", "Hora, clima, lugares y lag", Icons.Rounded.Landscape, Palette.Ok, Route.WorldControl),
+            Tool("Mundos", "Cambiar, respaldar y exportar", Icons.Rounded.Public, Palette.Info, Route.Worlds),
+            Tool("Webs y contenido", "Semilla, terrenos y texturas", Icons.Rounded.Language, Palette.Bedrock, Route.Content()),
+            Tool("Convertidor", "Mundos de Java a Bedrock y al revés", Icons.Rounded.SwapHoriz, secondary, Route.Converter),
+        ),
+        "Amigos y seguridad" to listOf(
+            Tool("Formas de jugar", "Wi-Fi, en línea, VPN y nombre", Icons.Rounded.Router, Palette.Info, Route.Network),
+            Tool("Protección", "Deshacer destrozos y terrenos", Icons.Rounded.Security, Palette.Ok, Route.Protection),
+        ),
+        "Servidor" to listOf(
+            Tool("Ajustes", "Energía, RAM, Java y tema", Icons.Rounded.Settings, secondary, Route.Settings()),
+            Tool("Propiedades", "Modo, dificultad y distancia", Icons.Rounded.Tune, primary, Route.Properties),
+            Tool("Archivos", "Ver y editar configuraciones", Icons.Rounded.Folder, Palette.Warn, Route.Files),
+            Tool("Diagnóstico", "Por qué no entran y cómo arreglarlo", Icons.Rounded.MedicalServices, Palette.Bad, Route.Diagnostics),
+        ),
     )
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Herramientas", subtitle = "Todo para administrar tu servidor")
+        ScreenHeader("Más", subtitle = "Todo para administrar tu servidor")
         Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             val cols = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 210).coerceIn(2, 4)
-            tools.chunked(cols).forEachIndexed { row, pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    pair.forEachIndexed { col, t ->
-                        GlassCard(
-                            Modifier.weight(1f).height(150.dp).enterAnim(row * cols + col),
-                            onClick = { nav.push(t.route) },
-                            padding = PaddingValues(16.dp),
-                        ) {
-                            IconBadge(t.icon, t.color, 46.dp)
-                            Spacer(Modifier.weight(1f))
-                            Text(t.title, style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                t.subtitle, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            )
+            var n = 0
+            groups.forEach { (name, tools) ->
+                com.lalocf.cubehost.ui.components.SectionTitle(name)
+                tools.chunked(cols).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { t ->
+                            GlassCard(Modifier.weight(1f).height(142.dp).enterAnim(n++), onClick = { nav.push(t.route) }, padding = PaddingValues(14.dp)) {
+                                IconBadge(t.icon, t.color, 44.dp)
+                                Spacer(Modifier.weight(1f))
+                                Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    t.subtitle, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
+                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(cols - pair.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            GlassCard(Modifier.fillMaxWidth().padding(top = 8.dp), onClick = { nav.push(Route.Help) }, padding = PaddingValues(14.dp)) {
+                com.lalocf.cubehost.ui.components.CardHeader(Icons.AutoMirrored.Rounded.HelpOutline, "Ayuda", Palette.Info, "Soluciones a problemas comunes")
+            }
             Text(
                 "CubeHost • Hecho por LaloCF",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

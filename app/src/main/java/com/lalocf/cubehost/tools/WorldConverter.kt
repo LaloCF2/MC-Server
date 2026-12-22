@@ -90,7 +90,7 @@ object WorldConverter {
     private fun javaCmd(args: List<String>): ProcessBuilder {
         val rt = JavaRuntime.info.value ?: throw IOException("Java no está instalado")
         val home = File(rt.javaHome)
-        val ram = minOf(Settings.current.ramMb, 3072)
+        val ram = minOf(Settings.current.heapMb, 3072)
         val full = listOf(
             "-Xmx${ram}M", "-Djava.awt.headless=true", "-Djava.io.tmpdir=${AppPaths.tmpDir.path}",
             "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-jar", jar.path,

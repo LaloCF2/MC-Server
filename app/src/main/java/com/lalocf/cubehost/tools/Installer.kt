@@ -62,7 +62,7 @@ object Installer {
         if (running.value) return@withContext false
         running.value = true
         try {
-            Settings.update { it.copy(ramMb = c.ramMb, javaPackage = c.javaPackage, mcVersion = c.mcVersion ?: "") }
+            Settings.update { it.copy(ramMb = c.ramMb, autoRam = c.ramMb == com.lalocf.cubehost.core.Device.recommendedRam, javaPackage = c.javaPackage, mcVersion = c.mcVersion ?: "") }
             for (step in steps.value.toList()) {
                 if (step.status == StepStatus.DONE || step.status == StepStatus.SKIPPED) continue
                 upd(step.id) { it.copy(status = StepStatus.RUNNING, detail = "", progress = -1f) }
