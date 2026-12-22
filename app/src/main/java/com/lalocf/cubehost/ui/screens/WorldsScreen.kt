@@ -164,14 +164,14 @@ fun WorldsScreen(onBack: () -> Unit) {
                     CardHeader(Icons.Rounded.Schedule, "Respaldos automáticos", Palette.Info, "Se hacen solos mientras el servidor está encendido.")
                     Spacer(Modifier.height(6.dp))
                     Text("Cada:", style = MaterialTheme.typography.labelLarge)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0 to "Apagado", 1 to "1 h", 3 to "3 h", 6 to "6 h", 12 to "12 h", 24 to "1 día").forEach { (h, l) ->
                             SoftChip(settings.autoBackupHours == h, { Settings.update { it.copy(autoBackupHours = h) } }, label = { Text(l) })
                         }
                     }
                     Spacer(Modifier.height(6.dp))
                     Text("Guardar como máximo:", style = MaterialTheme.typography.labelLarge)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(3, 5, 10, 20, 0).forEach { k ->
                             SoftChip(settings.backupKeep == k, { Settings.update { it.copy(backupKeep = k) } }, label = { Text(if (k == 0) "Todos" else "$k") })
                         }

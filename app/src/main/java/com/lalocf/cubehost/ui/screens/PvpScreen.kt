@@ -74,6 +74,7 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
             GlassCard(Modifier.enterAnim(0), highlight = Palette.Bad) {
                 CardHeader(GameIcons.Swords, "Ronda rápida", Palette.Bad, "Elige el kit y toca Empezar: vacía inventarios, cura, da el kit y cuenta 3, 2, 1.")
                 Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 PickerField("Kit de la ronda", kit.name, GameIcons.of(kit.icon), { pickKit = true }, tint = Palette.Bad, detail = kit.desc)
                 Spacer(Modifier.height(8.dp))
                 SettingSwitch("Eliminación", "Al morir pasas a espectador; el último en pie gana", elimination, { elimination = it }, icon = Icons.Rounded.PersonOff)
@@ -81,7 +82,7 @@ fun PvpScreen(onBack: () -> Unit, onForge: () -> Unit) {
                 SettingSwitch("Premio al ganador", "5 diamantes", prize, { prize = it }, icon = Icons.Rounded.EmojiEvents)
                 SettingSwitch("Repartirlos por la arena", "Cada uno aparece en un lugar distinto (elige un jugador en Arena)", spread, { spread = it }, icon = Icons.Rounded.Shuffle)
                 Text("Tiempo de la ronda", style = MaterialTheme.typography.labelLarge, color = Palette.TextDim)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0 to "Sin límite", 2 to "2 min", 3 to "3 min", 5 to "5 min", 10 to "10 min").forEach { (m, l) ->
                         SoftChip(minutes == m, { minutes = m }, label = { Text(l) })
                     }
@@ -281,7 +282,7 @@ private fun MyTextsCard() {
     GlassCard(Modifier.enterAnim(5)) {
         CardHeader(Icons.Rounded.TextFields, "Mis textos", Palette.Info, "Toca una frase para mostrarla a todos. Mantén las tuyas aquí para cada partida.")
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Texts.Where.entries.forEach { w -> SoftChip(where == w, { where = w }, label = { Text(w.label) }) }
         }
         Spacer(Modifier.height(6.dp))
@@ -337,7 +338,7 @@ private fun PhraseDialog(p: com.lalocf.cubehost.tools.Texts.Phrase?, onDismiss: 
             Column {
                 OutlinedTextField(text, { text = it.take(80) }, label = { Text("Frase") }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ItemForge.COLORS.forEach { (id, n) -> SoftChip(color == id, { color = id }, label = { Text(n) }) }
                 }
                 SettingSwitch("Negritas", "", bold, { bold = it })

@@ -302,12 +302,11 @@ private fun ItemSheet(item: String, count: Int, fullSet: Boolean, onItem: (Strin
         Column {
             if (ItemForge.armorSet(item) != null) SettingSwitch("Dar las 4 piezas", "Casco, peto, pantalones y botas iguales", fullSet, onSet, icon = GameIcons.Chestplate)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Cantidad", style = MaterialTheme.typography.labelMedium, color = Palette.TextDim)
-                    Stepper("$count", { onCount((count - 1).coerceAtLeast(1)) }, { onCount((count + 1).coerceAtMost(6400)) })
-                }
-                GradientButton("Usar ${ItemForge.name(item)}", Icons.Rounded.Check, onDismiss)
+                Text("Cantidad", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                Stepper("$count", { onCount((count - 1).coerceAtLeast(1)) }, { onCount((count + 1).coerceAtMost(6400)) })
             }
+            Spacer(Modifier.height(10.dp))
+            GradientButton("Usar ${ItemForge.name(item)}", Icons.Rounded.Check, onDismiss, Modifier.fillMaxWidth())
         }
     }) {
         if (query.isBlank()) {

@@ -89,8 +89,10 @@ object LogDoctor {
             "Falló al atender el evento {1}. Puede que algo de ese plugin no haga nada.", "Busca una actualización del plugin.", IssueFix.UPDATES),
         r("""Can't keep up! .*Running (\d+)ms or (\d+) ticks behind""", IssueLevel.WARN, "El servidor va con lag",
             "Se atrasó {1} ms: hay más cosas que hacer de las que alcanza el teléfono.", "Es normal al encender o explorar. Si pasa seguido, usa el modo Fresco o baja la distancia de visión.", IssueFix.RAM),
-        r("""The server has stopped responding|has not responded for (\d+) seconds|Watchdog""", IssueLevel.FATAL, "El servidor se congeló",
-            "Pasó demasiado tiempo sin avanzar.", "Suele ser falta de RAM o un plugin pesado. Prueba el modo Fresco.", IssueFix.RAM),
+        r("""has stopped responding""", IssueLevel.FATAL, "El servidor se congeló",
+            "Pasó un minuto sin avanzar y Paper lo cerró.", "Suele ser falta de RAM o un plugin pesado. Prueba el modo Fresco.", IssueFix.RAM),
+        r("""has not responded for (\d+) seconds""", IssueLevel.WARN, "El servidor se trabó unos segundos",
+            "Estuvo {1} segundos sin avanzar y luego siguió.", "Es normal justo al encender o al explorar lejos. Si pasa jugando, usa el modo Fresco o quita plugins pesados.", IssueFix.RAM),
         r("""NetherNet will not start|signaling could not start""", IssueLevel.ERROR, "Bedrock no puede entrar",
             "Geyser no encontró la librería WebRTC para Android.", "Abre Diagnóstico y toca \"Arreglar todo automáticamente\".", IssueFix.DIAGNOSE),
         r("""STUN.*(?:fail|no answer|timed out|could not)|Failed to discover""", IssueLevel.WARN, "Internet no dejó revisar la conexión",
@@ -116,6 +118,7 @@ object LogDoctor {
     )
 
     private val sourceRx = Regex("""^\[[^\]]+]:?\s*\[([A-Za-z][\w .$\-]{1,90})]""")
+    private val dumpRx = Regex("""^\s*-{3,}|^\s*Current Thread:|^\s*PID: |^\s*(?:Stack|Monitors?|Thread is waiting|Locked on):|^\s+\S|thread dump|DO NOT REPORT THIS TO PAPER|\((?:[\w$]+\.java:\d+|Native Method|Unknown Source)\)\s*$""")
     private val headRx = Regex("""^\[[^\]]*]:?\s*""")
     private val exRx = Regex("""([A-Za-z_][\w$]*(?:Exception|Error))\b:?\s*(.*)""")
 
@@ -133,6 +136,8 @@ object LogDoctor {
     fun feed(l: LogLine) {
         val text = l.text
         synchronized(map) {
+            // Cuando se traba, Paper escribe cientos de líneas técnicas: son parte del mismo problema
+            if (l.level == LogLevel.ERROR && dumpRx.containsMatchIn(text.replace(headRx, ""))) return
             // Líneas que siguen a un error: se guardan como detalle
             if (lastKey != null && isTrace(text)) {
                 val cur = map[lastKey]

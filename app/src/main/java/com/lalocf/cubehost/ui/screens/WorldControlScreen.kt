@@ -145,7 +145,7 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
 
     if (pickPlace) {
         var biomes by remember { mutableStateOf(false) }
-        PickerSheet("Buscar lugares", { pickPlace = false }, "Se busca el más cercano a $place", Icons.Rounded.TravelExplore, Palette.Bedrock) {
+        PickerSheet("Buscar lugares", { pickPlace = false }, "Se busca el más cercano ${who?.let { "a $it" } ?: "al spawn"}", Icons.Rounded.TravelExplore, Palette.Bedrock) {
             SegmentedTabs(listOf("Estructuras", "Biomas"), if (biomes) 1 else 0, { biomes = it == 1 })
             Spacer(Modifier.height(12.dp))
             TileGrid { PLACES.filter { it.biome == biomes }.forEach { p -> ActionTile(p.name, GameIcons.of(p.icon), { pickPlace = false; search(p) }, tint = if (biomes) Palette.Ok else Palette.Bedrock) } }
@@ -193,11 +193,11 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
             GlassCard(Modifier.enterAnim(1)) {
                 CardHeader(Icons.Rounded.Schedule, "Hora del día", Palette.Warn, "Toca una hora o elige una exacta con la barra.")
                 ActionGroup("") {
-                    SoftButton("Amanecer 6 a. m.", Icons.Rounded.WbTwilight, { run("time set 0") }, tint = Palette.Warn)
-                    SoftButton("Mediodía 12 p. m.", Icons.Rounded.LightMode, { run("time set noon") }, tint = Palette.Warn)
-                    SoftButton("Atardecer 6 p. m.", Icons.Rounded.WbTwilight, { run("time set 12000") }, tint = Palette.Bedrock)
-                    SoftButton("Noche 7 p. m.", Icons.Rounded.DarkMode, { run("time set night") }, tint = Palette.Info)
-                    SoftButton("Medianoche 12 a. m.", Icons.Rounded.NightsStay, { run("time set midnight") }, tint = Palette.Info)
+                    SoftButton("Amanecer\n6 a.\u00a0m.", Icons.Rounded.WbTwilight, { run("time set 0") }, tint = Palette.Warn)
+                    SoftButton("Mediodía\n12 p.\u00a0m.", Icons.Rounded.LightMode, { run("time set noon") }, tint = Palette.Warn)
+                    SoftButton("Atardecer\n6 p.\u00a0m.", Icons.Rounded.WbTwilight, { run("time set 12000") }, tint = Palette.Bedrock)
+                    SoftButton("Noche\n7 p.\u00a0m.", Icons.Rounded.DarkMode, { run("time set night") }, tint = Palette.Info)
+                    SoftButton("Medianoche\n12 a.\u00a0m.", Icons.Rounded.NightsStay, { run("time set midnight") }, tint = Palette.Info)
                 }
                 SettingSlider("Hora exacta", mcClock(hourToTicks(hour.toInt()).toLong()), hour, 0f..23f, steps = 22, onChange = { hour = it })
                 ActionGroup("") {
@@ -214,7 +214,7 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
                 CardTitle(Icons.Rounded.Cloud, "Clima", Palette.Info)
                 Text("¿Por cuánto tiempo?", style = MaterialTheme.typography.labelLarge, color = Palette.TextDim, modifier = Modifier.padding(top = 6.dp))
                 val durations = listOf("5 min" to 6000, "20 min" to 24000, "1 hora" to 72000, "Para siempre" to 0)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     durations.forEachIndexed { i, (label, _) -> SoftChip(weatherTime == i, { weatherTime = i }, label = { Text(label) }) }
                 }
                 fun w(kind: String) {
@@ -265,7 +265,7 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
 
             // ---------------- Buscar lugares ----------------
             GlassCard(Modifier.enterAnim(5).animateContentSize()) {
-                CardHeader(Icons.Rounded.TravelExplore, "Buscar lugares", Palette.Bedrock, "Encuentra el más cercano a $place y ve ahí al instante")
+                CardHeader(Icons.Rounded.TravelExplore, "Buscar lugares", Palette.Bedrock, "Encuentra el más cercano ${who?.let { "a $it" } ?: "al spawn"} y ve ahí al instante")
                 Spacer(Modifier.height(12.dp))
                 PickerField(
                     "¿Qué buscas?", searching ?: found?.first ?: "Aldeas, templos, biomas…", PLACES.firstOrNull { it.name == (searching ?: found?.first) }?.let { GameIcons.of(it.icon) } ?: GameIcons.Compass,
@@ -276,7 +276,8 @@ fun WorldControlScreen(nav: Nav, onBack: () -> Unit) {
                     if (coords.isEmpty()) Text("No se encontró $name cerca (o no existe en esta dimensión).", color = Palette.Warn, style = MaterialTheme.typography.bodySmall)
                     else {
                         val (xyz, dist) = coords.split('|').let { it[0] to it.getOrNull(1) }
-                        Text("$name en $xyz" + (dist?.let { " · a $it bloques" } ?: ""), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text("$name" + (dist?.let { " a $it bloques" } ?: ""), style = MaterialTheme.typography.titleSmall)
+                        Text(xyz.split(' ').let { "X ${it[0]} · Z ${it[2]}" + if (it[1] != "~") " · altura ${it[1]}" else "" }, style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
                         val parts = xyz.split(' ')
                         val tpY = if (parts[1] == "~") "~" else parts[1]
                         ActionGroup("") {

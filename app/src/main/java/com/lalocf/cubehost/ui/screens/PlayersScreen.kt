@@ -468,10 +468,10 @@ fun PlayerScreen(name: String, nav: Nav, onBack: () -> Unit) {
                         }
                     }
                     if (com.lalocf.cubehost.tools.Protection.essentials) ActionGroup("Con EssentialsX") {
-                        SoftButton("Volar sí/no", Icons.Rounded.FlightTakeoff, { run("fly $n") }, tint = Palette.Info)
-                        SoftButton("Modo dios sí/no", Icons.Rounded.Star, { run("god $n") }, tint = Palette.Warn)
-                        SoftButton("Silenciar sí/no", Icons.Rounded.VolumeOff, { run("mute $n") }, tint = Palette.Bad)
-                        SoftButton("Invisible para todos sí/no", Icons.Rounded.VisibilityOff, { run("vanish $n") }, tint = Palette.TextDim)
+                        SoftButton("Volar sí o no", Icons.Rounded.FlightTakeoff, { run("fly $n") }, tint = Palette.Info)
+                        SoftButton("Modo dios sí o no", Icons.Rounded.Star, { run("god $n") }, tint = Palette.Warn)
+                        SoftButton("Silenciar sí o no", Icons.Rounded.VolumeOff, { run("mute $n") }, tint = Palette.Bad)
+                        SoftButton("Invisible para todos sí o no", Icons.Rounded.VisibilityOff, { run("vanish $n") }, tint = Palette.TextDim)
                         SoftButton("Curar todo", Icons.Rounded.Healing, { run("heal $n") }, tint = Palette.Ok)
                         SoftButton("Velocidad x3", Icons.Rounded.DirectionsRun, { run("speed walk 3 $n") }, tint = Palette.Info)
                     } else Text(

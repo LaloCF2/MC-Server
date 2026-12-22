@@ -95,7 +95,8 @@ fun TileGrid(modifier: Modifier = Modifier, minCell: Dp = 86.dp, gap: Dp = 8.dp,
         val g = gap.roundToPx()
         val width = constraints.maxWidth
         val fit = ((width + g) / (minCell.roundToPx() + g)).coerceIn(2, 8)
-        val cols = minOf(fit, maxOf(measurables.size, 2))
+        // 4 botones se ven mejor en 2 x 2 que con uno suelto abajo
+        val cols = if (measurables.size == 4 && fit == 3) 2 else minOf(fit, maxOf(measurables.size, 2))
         val cell = (width - g * (cols - 1)) / cols
         val rows = measurables.chunked(cols).map { row ->
             val h = row.maxOf { it.maxIntrinsicHeight(cell) }
