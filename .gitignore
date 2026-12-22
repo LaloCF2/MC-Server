@@ -11,3 +11,4 @@ build/
 !keystore/
 app/src/main/jniLibs/
 app/src/main/assets/cubehost-skins.jar
+__pycache__/

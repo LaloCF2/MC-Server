@@ -1,0 +1,208 @@
+"""Usa la app de verdad en un emulador: la instala, enciende el servidor, entra a todas las pantallas y guarda capturas."""
+import os, re, subprocess, sys, time
+import uiautomator2 as u2
+
+OUT = os.environ.get("OUT", "capturas"); os.makedirs(OUT, exist_ok=True)
+MODE = os.environ.get("MODE", "full")
+PKG = "com.lalocf.cubehost"
+fails = []
+
+def sh(c, t=60):
+    return subprocess.run(["adb", "shell", c], capture_output=True, text=True, timeout=t).stdout
+
+subprocess.run(["adb", "root"]); time.sleep(4); subprocess.run(["adb", "wait-for-device"])
+d = u2.connect()
+d.jsonrpc.setConfigurator({"waitForIdleTimeout": 0, "waitForSelectorTimeout": 0})
+W, H = d.window_size()
+n = 0
+
+def shot(name):
+    global n
+    n += 1
+    time.sleep(1.0)
+    d.screenshot(f"{OUT}/{n:02d}_{name}.png")
+    print("captura", n, name, flush=True)
+
+def has(t, exact=False):
+    return d(text=t).exists or (not exact and d(textContains=t).exists)
+
+def wait(t, sec=15):
+    end = time.time() + sec
+    while time.time() < end:
+        if has(t): return True
+        time.sleep(0.5)
+    return False
+
+def el(t):
+    e = d(text=t)
+    return e if e.exists else d(textContains=t)
+
+def swipe(up=True, frac=0.45):
+    x = W // 2
+    a, b = int(H * 0.72), int(H * (0.72 - frac))
+    d.swipe(x, a, x, b, 0.35) if up else d.swipe(x, b, x, a, 0.35)
+    time.sleep(0.7)
+
+def top():
+    for _ in range(9): d.swipe(W // 2, int(H * 0.35), W // 2, int(H * 0.85), 0.08)
+    time.sleep(0.6)
+
+def find(t, tries=12):
+    for _ in range(tries):
+        e = el(t)
+        if e.exists:
+            b = e.info["bounds"]; y = (b["top"] + b["bottom"]) // 2
+            if H * 0.09 < y < H * 0.86: return e
+        swipe()
+    return None
+
+def tap(t, tries=12, must=True):
+    e = find(t, tries)
+    if e is None:
+        if must: fails.append(f"no se encontró: {t}"); print("FALLA no se encontró", t, flush=True); shot("falla_" + re.sub(r"\W+", "_", t))
+        return False
+    e.click(); time.sleep(1.2)
+    return True
+
+def check(ok, what):
+    print(("OK    " if ok else "FALLA ") + what, flush=True)
+    if not ok: fails.append(what); shot("falla")
+
+def back():
+    d.press("back"); time.sleep(1.2)
+
+def alive():
+    return PKG in sh("pidof " + PKG + " >/dev/null && echo " + PKG)
+
+def home():
+    for _ in range(6):
+        if d(text="Inicio").exists and (d(text="Iniciar servidor").exists or d(text="Detener").exists or has("CubeHost", True)): break
+        back()
+    top()
+
+# ---------- Instalar ----------
+sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+d.app_start(PKG); time.sleep(5)
+check(wait("Empezar", 40), "abre la app"); shot("bienvenida")
+tap("Empezar"); tap("Leí y acepto"); tap("Continuar")
+wait("Versión de Minecraft", 20); time.sleep(8); shot("configurar")
+tap("Instalar todo", 14); time.sleep(20); shot("instalando")
+ok = wait("Iniciar servidor", 900)
+check(ok, "instala Java, Paper y Geyser")
+if not ok: print(sh("logcat -d -t 200")); sys.exit(1)
+print("dispositivo:", sh("cat /proc/meminfo | head -2"), flush=True)
+root = sh(f"pm dump {PKG} | grep dataDir | head -1").split("=")[-1].strip() or f"/data/data/{PKG}"
+srv = f"{root}/files/server"
+uid = sh(f"stat -c %u {root}").strip()
+
+def start_server(limit):
+    home(); tap("Iniciar servidor"); t0 = time.time(); time.sleep(4)
+    if d(textMatches="(?i)allow|permitir").exists:
+        shot("permiso_bateria"); d(textMatches="(?i)allow|permitir").click(); time.sleep(1.5)
+    shot("encendiendo")
+    seen = set()
+    while time.time() - t0 < limit:
+        if d(text="En línea").exists: break
+        m = sh(f"ps -A -o PID,RSS,NAME | grep -w java")
+        for x in d.xpath("//*[contains(@text,'Cargando') or contains(@text,'Preparando') or contains(@text,'Encendiendo') or contains(@text,'Abriendo') or contains(@text,'Descargando') or contains(@text,'atoró')]").all():
+            if x.text not in seen: seen.add(x.text); print(f"  {int(time.time()-t0):4d}s {x.text} | java {m.strip()}", flush=True)
+        time.sleep(3)
+    ok = d(text="En línea").exists
+    check(ok, f"el servidor enciende ({int(time.time()-t0)} s)")
+    print("memoria de Java:", sh("ps -A -o PID,RSS,NAME | grep -w java"), sh("cat /proc/meminfo | head -3"), flush=True)
+    return ok
+
+if MODE == "low":
+    start_server(1500); shot("en_linea")
+    tap("Consola", 1, False); d(description="Consola").click_exists(2); time.sleep(2); shot("consola")
+    print(sh(f"cat {srv}/logs/latest.log | tail -60"))
+    print(sh(f"cat {srv}/server.properties | grep -E 'distance|pause|max-players'"))
+    print("\n".join(["FALLAS:"] + fails)); sys.exit(1 if fails else 0)
+
+# ---------- Con el servidor apagado ----------
+home(); shot("inicio"); swipe(); shot("inicio_2"); swipe(); swipe(); shot("inicio_atajos")
+for name, title in [("Forja", "Objetos, encantamientos"), ("Mundo", "Control del mundo"), ("Reglas", "Reglas del juego"), ("Conectar", "Formas"), ("Protección", "Anti-destrozos")]:
+    home(); tap(name)
+    inside = wait(title, 6)
+    back()
+    check(inside and has("ACCIONES RÁPIDAS") or has("ATAJOS"), f"atrás desde {name} regresa a Inicio donde estaba")
+
+# ---------- Instalar plugins de protección ----------
+home(); tap("Protección"); time.sleep(1); shot("proteccion_antes")
+for plug in ["Historial y deshacer", "Comandos de admin"]:
+    top(); tap(plug); time.sleep(1)
+    if plug.startswith("Historial"): shot("proteccion_ventana")
+    d(textStartsWith="Instalar").click_exists(3); time.sleep(25); back(); time.sleep(1)
+shot("proteccion_instalado"); back()
+
+# Jugadores que "entraron antes"
+sh(f"""echo '[{{"name":".LaloCF","uuid":"00000000-0000-0000-0009-01f1a2b3c4d5","expiresOn":"2027-01-01 00:00:00 +0000"}},{{"name":"Steve_Prueba","uuid":"8667ba71-b85a-4004-af54-457a9734eed7","expiresOn":"2027-01-01 00:00:00 +0000"}}]' > {srv}/usercache.json; chown {uid}:{uid} {srv}/usercache.json""")
+
+if not start_server(900): print(sh(f"tail -80 {srv}/logs/latest.log"))
+shot("en_linea")
+print(sh(f"grep -iE 'coreprotect|sqlite|duckdb|WARN|ERROR' {srv}/logs/latest.log | head -40"))
+
+# ---------- Consola ----------
+def go_tab(name):
+    home(); d(description=name).click_exists(3); time.sleep(1.5)
+
+def cmd(c, w=2.0):
+    e = d(className="android.widget.EditText")
+    e.click(); time.sleep(0.3); e.set_text(c); time.sleep(0.3)
+    d(description="Enviar").click(); time.sleep(w)
+
+go_tab("Consola"); shot("consola")
+for c in ["forceload add 0 0 64 64", "fill 20 100 20 28 106 28 minecraft:stone", "fill 23 102 23 25 104 25 minecraft:air",
+          "summon minecraft:creeper 24 102 24 {ignited:1b,Fuse:5s,ExplosionRadius:4b}", "comando_que_no_existe", "geyser version"]:
+    cmd(c)
+d.press("back"); time.sleep(1)
+if not has("Problemas"): go_tab("Consola")
+shot("consola_comandos"); tap("Problemas", 1); shot("problemas")
+for t in ["comando no se entendió", "Se aceptan", "Advertencia", "error"]:
+    if d(textContains=t).exists: d(textContains=t).click(); time.sleep(1); shot("problema_abierto"); d(text="Ver en la consola").click_exists(2); time.sleep(1.5); shot("linea_marcada"); break
+
+# ---------- Protección funcionando ----------
+home(); tap("Protección"); time.sleep(6); shot("proteccion_encendido")
+check(has("Funcionando"), "CoreProtect sale como Funcionando")
+tap("Historial y deshacer"); time.sleep(1.5); shot("coreprotect")
+tap("Explosiones", 6); time.sleep(8); shot("coreprotect_explosiones")
+check(has("Creeper"), "CoreProtect contesta quién explotó")
+back(); time.sleep(1); back()
+
+# ---------- Todas las pantallas ----------
+def tour(name, extra=0, tag=None):
+    shot(tag or re.sub(r"\W+", "_", name.lower()))
+    for i in range(extra): swipe(); shot(f"{tag or name}_{i+2}")
+
+home(); swipe(); swipe(); swipe(); shot("acciones_encendido")
+home(); tap("Mundo"); tour("mundo", 6)
+top(); tap("¿Qué buscas?"); shot("mundo_lugares"); tap("Aldea", 2); time.sleep(12)
+shot("mundo_aldea"); check(has("bloques") or has("No se encontró"), "Buscar lugares contesta"); back()
+home(); tap("Forja"); tour("forja", 2); top()
+for f, k in [("1. El objeto", "objeto"), ("2. Encantamientos", "encantamientos"), ("3. Poderes extra", "poderes"), ("4. Nombre", "nombre")]:
+    tap(f); shot("forja_" + k)
+    if k == "encantamientos": tap("Todos los que van", 2); time.sleep(0.5); shot("forja_encantados")
+    d(description="Cerrar").click_exists(2); time.sleep(1); top()
+shot("forja_lista"); tap("Kits", 1); shot("forja_kits"); tap("Dios roto", 3, False); shot("forja_kit"); back(); tap("Efectos", 1); shot("forja_efectos"); back()
+home(); tap("PvP"); tour("pvp", 4); top(); tap("Kit de la ronda"); shot("pvp_kits"); back(); back()
+for t, x in [("Comandos", 1), ("Reglas", 2), ("Webs", 1), ("Terrenos", 1), ("Convertir", 1), ("Respaldos", 1), ("Propiedades", 2), ("Archivos", 0), ("Conectar", 2), ("Revisar", 1)]:
+    home(); tap(t); time.sleep(1.5); tour(t, x)
+home(); tap("Energía"); tour("energia", 2)
+go_tab("Más"); tour("mas", 2); top(); swipe(); swipe(); tap("Ajustes"); shot("ajustes")
+for t in ["Encendido y Bedrock", "Minecraft y Java", "Actualizaciones y respaldos", "Permisos del teléfono", "Acerca de", "Apariencia"]:
+    tap(t); tour("ajustes_" + t, 0); back()
+check(has("Elige qué quieres cambiar"), "atrás dentro de Ajustes regresa a Ajustes")
+go_tab("Plugins"); shot("plugins")
+go_tab("Jugadores"); shot("jugadores"); tap(".LaloCF"); time.sleep(1.5); shot("ficha")
+for t in ["Mover", "Objetos", "Control", "Diversión", "Skin y admin"]:
+    top(); tap(t, 2); time.sleep(0.8); shot("ficha_" + t)
+top(); tap("Objetos", 2); tap("Dar un kit"); inside = wait("Forja", 5); back()
+check(inside and d(textContains="no está conectado").exists, "atrás desde la Forja regresa a la ficha del jugador")
+back(); check(has("Entraron antes".upper()) or has("Nadie conectado"), "atrás desde la ficha regresa a Jugadores")
+# Tema claro
+home(); go_tab("Más"); swipe(); swipe(); tap("Ajustes"); tap("Apariencia"); tap("Claro", 3); shot("claro_apariencia")
+home(); shot("claro_inicio"); swipe(); swipe(); shot("claro_atajos"); home(); tap("Forja"); shot("claro_forja")
+crash = sh("logcat -d -b crash | tail -40")
+check("com.lalocf.cubehost" not in crash, "la app no se cerró sola"); print(crash[-3000:])
+print("\n".join(["FALLAS:"] + fails))
+sys.exit(1 if fails else 0)

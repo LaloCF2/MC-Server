@@ -33,6 +33,7 @@ import com.lalocf.cubehost.ui.components.CmdRunner
 import com.lalocf.cubehost.ui.components.CommandDialog
 import com.lalocf.cubehost.ui.components.GlassCard
 import com.lalocf.cubehost.ui.components.Pill
+import com.lalocf.cubehost.ui.components.SoftChip
 import com.lalocf.cubehost.ui.components.ScreenHeader
 import com.lalocf.cubehost.ui.components.enterAnim
 import com.lalocf.cubehost.ui.theme.Palette

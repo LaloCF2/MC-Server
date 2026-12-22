@@ -297,7 +297,10 @@ fun CoreProtectPanel(fixedPlayer: String? = null) {
 private fun ask(command: String, onAnswer: (String) -> Unit) {
     if (ServerManager.state.value != ServerState.RUNNING) { UiBus.toast("Enciende el servidor primero"); return }
     AppScope.launch {
-        val out = ServerManager.sendAndAwait(command, 4000, 700, echo = !command.startsWith("authme")) { it.isNotBlank() && !it.contains("issued server command") }
+        val out = ServerManager.sendAndAwait(command, 4000, 700, echo = !command.startsWith("authme")) {
+            if (command.startsWith("authme")) Regex("regist|password|Unknown", RegexOption.IGNORE_CASE).containsMatchIn(it)
+            else it.isNotBlank() && !it.contains("issued server command")
+        }
             .filterNot { it.contains("issued server command") }.map { it.replace(Regex("""^\[[A-Za-z]+]\s*"""), "") }
         val t = out.joinToString("\n")
         onAnswer(
