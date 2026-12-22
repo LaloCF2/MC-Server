@@ -2,13 +2,9 @@ name: Prueba en emulador
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/test/ui_test.py"
-      - ".github/workflows/ui-test.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   apk:
@@ -77,13 +73,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "capturas-${{ matrix.modo }}", path: capturas }
-      - name: Publicar capturas en la rama temporal capturas-prueba
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sudo apt-get -qq install -y imagemagick >/dev/null
-          mkdir -p sube && for f in capturas/*.png; do convert "$f" -resize 540x -quality 82 "sube/$(basename "${f%.png}").jpg"; done
-          cd sube && git init -q && git checkout -q -b "capturas-prueba-${{ matrix.modo }}"
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Capturas de la prueba"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" HEAD
