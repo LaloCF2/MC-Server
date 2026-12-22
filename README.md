@@ -13,10 +13,10 @@ CubeHost • Hecho por LaloCF
 |---|---|
 | **Asistente inicial** | Acepta el EULA, eliges versión de Minecraft, RAM, jugadores y plugins; instala todo con progreso animado. |
 | **Inicio** | Iniciar/detener/reiniciar, estado animado, tiempo encendido, TPS, gráfica de RAM y CPU, batería y temperatura, IP para compartir, acciones rápidas. |
-| **Consola** | Registro en vivo con colores, búsqueda, filtro de errores, historial de comandos, comandos rápidos, compartir log. |
+| **Consola** | Registro en vivo con número de línea, filtros, búsqueda, historial y compartir. Pestaña **Problemas**: explica en español cada error o advertencia, en qué línea está, cuántas veces salió y cómo se arregla. |
 | **Jugadores** | Conectados (Java / Bedrock), administradores, lista blanca (incluye `fwhitelist` para Bedrock), baneados, modo de juego, curar, expulsar, mensajes. |
 | **Plugins** | Instalados (activar/desactivar/borrar/añadir .jar), actualizaciones (Paper, Geyser, Floodgate, Via*, Java) y buscador de Modrinth. |
-| **Herramientas** | Editor de `server.properties` con presets para teléfono, mundos y respaldos (importar/exportar .zip), explorador y editor de archivos, prueba de conexión Java/Bedrock, ajustes, ayuda. |
+| **Más** | Editor de `server.properties` con presets para teléfono, mundos y respaldos (importar/exportar .zip), explorador y editor de archivos, prueba de conexión Java/Bedrock, ajustes, ayuda. |
 
 ### Actualizaciones automáticas
 - Cada 6 horas (aunque la app esté cerrada) revisa Paper (Fill API v3), Geyser/Floodgate (API de GeyserMC), plugins de Modrinth y Java.
@@ -29,7 +29,7 @@ Desde Bedrock 26.60 los jugadores entran solo por **NetherNet (WebRTC)**. Geyser
 
 - El flujo **Natives WebRTC para Bedrock** (`.github/workflows/natives.yml`) la compila para Android con la misma versión que usa Geyser, todos los días, y la publica en el release `natives`.
 - La app la descarga sola y se la pasa a Geyser con `-Dlibdatachannel.native.datachannel-java.path=…`.
-- Herramientas → **Diagnóstico** revisa todo y lo arregla con un botón.
+- Más → **Diagnóstico** revisa todo y lo arregla con un botón.
 
 ### Formas de jugar
 **En casa:** 1. Misma red Wi-Fi · 2. Zona Wi-Fi del teléfono · 3. En el mismo teléfono (127.0.0.1) · 4. Cable USB/Ethernet ·
@@ -90,12 +90,21 @@ Varios mundos con "Jugar en este", agregar desde .zip, copiar y renombrar; respa
 12 horas. Las 59 reglas del juego con estilos de una sola vez. Control del mundo con la hora real del mundo, clima por tiempo y
 búsqueda de aldeas, fortalezas, biomas y más.
 
-### Teléfonos con poca RAM o de 32 bits
-Antes de encender, la app pregunta a Java qué opciones `-XX` tiene y quita las que no conoce (por ejemplo las de G1); si Java aun así
-rechaza una, la quita sola y vuelve a intentar.
+### Energía, RAM y calor
+Más → Ajustes → **Energía y RAM**. `core/Device.kt` clasifica el teléfono (entrada, media, alta) y `server/Tuning.kt` ajusta antes de encender:
+- **RAM automática** según el teléfono (640 MB en uno de 2 GB, 3 GB en uno de 8 GB).
+- **Java ligero** en gama de entrada (SerialGC, solo C1); en los demás G1 con encabezados compactos que devuelve a Android la memoria que no usa.
+- **Modos** Fresco, Equilibrado y Máximo: núcleos, distancia de visión, límites de mobs y rangos de activación (`bukkit.yml`, `spigot.yml`).
+- **Calor:** a 45 °C baja a 14 ticks y a 41 °C regresa a 20. Opcional: pausar el mundo cuando no hay nadie (`pause-when-empty-seconds`).
+- **Vigilante de encendido:** si se atora, cierra Java y reintenta una vez con 128 MB menos; si Android lo mata, la próxima vez pide menos RAM.
+- Antes de encender pregunta a Java qué opciones `-XX` tiene y quita las que no conoce (por ejemplo las de G1 en 32 bits).
+
+### Plugins con piezas nativas en Android
+CoreProtect 25 usa DuckDB por defecto y no trae librería para Android. `AndroidFixes` pone `database-type: sqlite` antes de encender y agrega
+un `uname` que contesta "Android" para que los plugins elijan sus librerías correctas.
 
 ### Otras novedades
-Play Protect: se quitaron los permisos de arranque automático y de excepción directa de batería; la app muestra el SHA-256 de su APK
+Play Protect: la app muestra el SHA-256 de su APK
 y el formulario de Google, y el flujo de compilación lo publica en el resumen. Tema claro/oscuro/sistema, avisos en Inicio (batería, restricciones, red, temperatura, espacio), estado de la batería que se actualiza al volver a la app, reglas del juego, respaldos automáticos.
 
 ### Qué hace la app para que Bedrock conecte
@@ -128,8 +137,12 @@ Si quieres tu propia llave privada, agrega estos *secrets* en GitHub: `KEYSTORE_
 
 ---
 
+## Pruebas en GitHub Actions
+- **Prueba en emulador** (`ui-test.yml`): instala el APK en un Android de verdad, enciende el servidor, entra a todas las pantallas y guarda capturas. También lo prueba con 2 GB de RAM.
+- **Prueba de protección y memoria** (`server-test.yml`): manda los comandos de CoreProtect y mide memoria y tiempo de encendido.
+
 ## Requisitos
-- Android 8.0 o superior, de preferencia ARM64 y 6 GB de RAM o más.
+- Android 8.0 o superior. Ideal: ARM64 y 6 GB de RAM o más. Con 2 GB funciona en modo Fresco para pocos jugadores.
 - Internet para la primera instalación (unos 150–250 MB).
 
 ## Problemas comunes
@@ -138,5 +151,7 @@ Si quieres tu propia llave privada, agrega estos *secrets* en GitHub: `KEYSTORE_
 - **Bedrock no entra**: mismo Wi-Fi, agregar el servidor a mano con IP y puerto 19132, y Geyser actualizado.
 
 ---
+
+Iconos del juego: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0).
 
 No es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang o Microsoft.

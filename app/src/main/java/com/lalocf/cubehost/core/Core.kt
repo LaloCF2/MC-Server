@@ -83,8 +83,8 @@ data class AppSettings(
     val powerMode: PowerMode = PowerMode.AUTO,
     /** Con mucho calor el servidor baja el ritmo hasta que el teléfono se enfríe. */
     val heatGuard: Boolean = true,
-    /** Sin jugadores el mundo se queda en pausa (casi no gasta batería). */
-    val pauseEmpty: Boolean = true,
+    /** Sin jugadores el mundo se queda en pausa. Apagado de fábrica: vacío casi no gasta y algunos plugins prefieren que siga. */
+    val pauseEmpty: Boolean = false,
     /** Ya se le preguntó una vez por la batería al encender. */
     val batteryAsked: Boolean = false,
     /** Mezcla de cosas que ya se ajustaron en este teléfono al actualizar la app. */

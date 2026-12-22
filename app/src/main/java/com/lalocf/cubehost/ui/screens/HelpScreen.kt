@@ -37,21 +37,34 @@ import com.lalocf.cubehost.ui.components.enterAnim
 private val FAQ = listOf(
     "Mis amigos de Bedrock no pueden entrar" to
         "Desde Bedrock 26.60 el juego entra por NetherNet (WebRTC) y Geyser necesita una librería especial para Android.\n" +
-        "1) Ve a Herramientas → Diagnóstico y toca \"Arreglar todo automáticamente\".\n" +
+        "1) Ve a Más → Diagnóstico y toca \"Arreglar todo automáticamente\".\n" +
         "2) En la consola debe aparecer \"Built-in signaling started\". Si dice \"NetherNet will not start\", falta la librería WebRTC.\n" +
         "3) Deben estar en el mismo Wi-Fi (o en la misma VPN) y agregar el servidor con tu IP o nombre y el puerto 19132.\n" +
         "4) Si dice \"versión desactualizada\", actualiza Geyser o cambia a la versión más nueva de Minecraft.\n" +
-        "5) Si el router bloquea, usa la Zona Wi-Fi del teléfono o el modo en línea (Herramientas → Formas de jugar).",
+        "5) Si el router bloquea, usa la Zona Wi-Fi del teléfono o el modo en línea (Más → Formas de jugar).",
     "¿Cómo pongo un nombre como lalocf.duckdns.org?" to
-        "En Herramientas → Formas de jugar → Nombre personalizado. Creas un nombre gratis en duckdns.org, pegas el token y la app mantiene la IP al día. Tus amigos escriben ese nombre en vez de los números.",
+        "En Más → Formas de jugar → Nombre personalizado. Creas un nombre gratis en duckdns.org, pegas el token y la app mantiene la IP al día. Tus amigos escriben ese nombre en vez de los números.",
     "Android cierra el servidor (código 137 o 9)" to
         "Android 12+ mata procesos \"fantasma\". Quita la optimización de batería a CubeHost y en Opciones de desarrollador activa " +
         "\"Desactivar restricciones de procesos secundarios\". Si no existe esa opción, desde una PC ejecuta:\n" +
         "adb shell settings put global settings_enable_monitor_phantom_procs false",
     "¿Cuánta RAM le pongo?" to
-        "Con 8 GB en el teléfono, entre 2.5 y 3.5 GB va bien para 5–8 amigos. Más RAM no siempre es mejor: el sistema y Minecraft (si juegas en el mismo teléfono) también necesitan memoria.",
+        "Déjala en automático (Más → Ajustes → Energía y RAM): la app ya sabe cuánta le conviene a tu teléfono. " +
+        "Más RAM no siempre es mejor: si Android se queda sin memoria, cierra el servidor.",
     "Hay lag o el teléfono se calienta" to
-        "Baja la distancia de visión a 4–6 en Propiedades (preset \"Ahorro\"). Instala Chunky y pre-genera el mundo con /chunky radius 1000 y /chunky start. Deja el teléfono cargando en un lugar fresco y sin funda.",
+        "Elige el modo Fresco en Más → Ajustes → Energía y RAM: usa menos núcleos, menos mobs y menos distancia. " +
+        "Deja prendido \\"Bajar el ritmo si se calienta\\" y \\"Pausar el mundo si no hay nadie\\". " +
+        "También ayuda pregenerar el mundo con Chunky y tener el teléfono sin funda en un lugar fresco.",
+    "Se queda en \\"Iniciando…\\" y no enciende" to
+        "Abajo del estado dice qué está haciendo (cargando plugins, preparando el mundo…). La primera vez tarda más, sobre todo en teléfonos de 2 GB. " +
+        "Si pasa mucho rato sin avanzar, la app lo cierra y lo intenta otra vez con menos memoria; si vuelve a fallar, se detiene y te dice por qué en Consola → Problemas. " +
+        "Cerrar otras apps antes de encender ayuda mucho.",
+    "¿Cómo sé qué error tiene el servidor?" to
+        "Consola → Problemas. Cada error sale explicado: qué pasa, qué hacer, en qué línea está y cuántas veces se repitió. " +
+        "\\"Ver en la consola\\" te lleva a esa línea.",
+    "CoreProtect no contesta o dice que no hay nada" to
+        "Reinicia el servidor una vez: la app lo cambia de DuckDB (que no funciona en Android) a SQLite. Solo guarda lo que pasa desde ese momento. " +
+        "Puedes elegir también a jugadores que ya no están conectados.",
     "Jugar con amigos que no están en mi casa" to
         "Lo más fácil es una VPN gratuita como Tailscale o ZeroTier: todos la instalan y usan la IP de la VPN. Abrir puertos del router también sirve, pero muchas compañías usan CG-NAT y no funciona.",
     "¿Cómo se actualizan Geyser, Floodgate y Paper?" to
@@ -88,7 +101,7 @@ private val FAQ = listOf(
             "El servidor también sigue encendido en segundo plano con su propia notificación.",
     "En un celular dice \"Unrecognized VM option\" y no enciende" to
         "Algunos teléfonos (de 32 bits o con poca RAM) traen una Java más sencilla sin algunas opciones. La app ya pregunta a Java qué opciones tiene " +
-            "y quita las que no conoce; si aun así falla, la quita sola y vuelve a intentar. En teléfonos de 2 GB usa unos 1000 MB de RAM en Ajustes.",
+            "y quita las que no conoce; si aun así falla, la quita sola y vuelve a intentar. En teléfonos de 2 GB deja la RAM en automático.",
     "¿Cómo juego en otro mundo?" to
         "Mundos → \"Jugar en este\" (con el servidor apagado). Puedes tener varios: crear uno nuevo, agregar uno desde un .zip, copiar o renombrar. " +
             "Los demás se quedan guardados.",

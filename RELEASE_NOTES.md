@@ -1,8 +1,21 @@
-CubeHost 1.0.0 — versión completa
+CubeHost 1.0.0
 
-- Servidor de Minecraft (Paper + Geyser + Floodgate) en el teléfono, para Java y Bedrock.
-- Skins con accesorios: los de Bedrock se ven entre ellos con su skin del Creador de personajes.
-- Convertidor Java ⇄ Bedrock que conserva todo el mundo.
-- Forja (encantamientos hasta 255, kits, efectos) y Arena PvP con textos propios.
-- Webs y contenido: mapa de la semilla, terrenos nuevos, texturas de Bedrock, navegador que instala lo que bajas y tus propias webs.
-- Descargas y actualizaciones en segundo plano.
+**Arreglos**
+- "Atrás" regresa a donde estabas (Inicio, Jugadores, la ficha de alguien…) y ya no te manda a Más.
+- CoreProtect funciona en Android: usaba una base de datos (DuckDB) que no existe para teléfonos. Ahora usa SQLite.
+- Protección: puedes elegir jugadores aunque no estén conectados, y las respuestas salen en español ahí mismo.
+- El servidor ya no se queda en "Iniciando…" para siempre: muestra qué está haciendo, y si se atora reintenta una vez con menos memoria.
+
+**Menos RAM, batería y calor**
+- Modos de energía: Automático, Fresco, Equilibrado y Máximo.
+- La app elige la RAM según el teléfono (también en los de 2 GB o 32 bits) y le devuelve a Android la que no usa.
+- Baja el ritmo si el teléfono se calienta. Opcional: pausar el mundo cuando no hay nadie.
+- Permiso de batería directo, sin entrar a Ajustes.
+
+**Diseño**
+- Botones en cuadrícula con iconos propios, sin emojis.
+- La Forja, los kits, los lugares y los jugadores se eligen en ventanas con buscador.
+- Ficha de jugador a pantalla completa, Ajustes por secciones y menú Más por grupos.
+- Consola con números de línea, filtros y pestaña Problemas: explica cada error, en qué línea está y cómo se arregla.
+
+Para instalar: descarga el APK de abajo y ábrelo. Se instala encima de la versión anterior sin borrar tus mundos.

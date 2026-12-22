@@ -23,7 +23,9 @@ object Tuning {
             "-Dio.netty.allocator.numDirectArenas=1", "-Dio.netty.allocator.numHeapArenas=1", "-Dio.netty.allocator.maxOrder=9",
         )
         if (light) out += listOf(
-            "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=64m", "-Xss512k",
+            "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=64m",
+            // Geyser necesita pila de 1 MB: con menos se apaga al encender (y en 32 bits Java da menos de fábrica)
+            "-Xss1M",
             "-XX:MaxDirectMemorySize=96m", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=25",
         ) else out += listOf(
             "-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:+UseCompactObjectHeaders", "-XX:MaxGCPauseMillis=130",
@@ -82,6 +84,8 @@ object Tuning {
         set(spigot, "world-settings.default.entity-activation-range.monsters", p.activationMonsters)
         set(spigot, "world-settings.default.entity-activation-range.animals", p.activationAnimals)
         set(spigot, "world-settings.default.entity-activation-range.misc", p.activationMisc)
+        // El perfilador que trae Paper trabaja todo el tiempo en segundo plano; /tps y /mspt funcionan sin él
+        YamlPatch.set(File(AppPaths.serverDir, "config/paper-global.yml"), "spark.enabled", (p.name == "Máximo").toString())
         if (n > 0) out += "mobs y distancias del modo ${p.name}"
         return out
     }

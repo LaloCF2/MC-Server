@@ -7,7 +7,7 @@ python3 "$HERE/get_server.py" geyser floodgate
 echo eula=true > eula.txt
 G1OLD="-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1"
 NETTY="-Dio.netty.allocator.numDirectArenas=1 -Dio.netty.allocator.numHeapArenas=1 -Dio.netty.allocator.maxOrder=9"
-LOW="-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m -Xss512k -XX:MaxDirectMemorySize=96m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -XX:+PerfDisableSharedMem $NETTY"
+LOW="-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m -Xss1M -XX:MaxDirectMemorySize=96m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -XX:+PerfDisableSharedMem $NETTY"
 G1NEW="-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:+UseCompactObjectHeaders -XX:MaxGCPauseMillis=130 -XX:G1HeapRegionSize=4M -XX:G1PeriodicGCInterval=30000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:+PerfDisableSharedMem -XX:+UseStringDeduplication $NETTY"
 low_props() { printf 'online-mode=true\nview-distance=4\nsimulation-distance=3\npause-when-empty-seconds=60\nspawn-protection=0\n' > server.properties; }
 norm_props() { printf 'online-mode=true\nview-distance=6\nsimulation-distance=4\nspawn-protection=0\n' > server.properties; }

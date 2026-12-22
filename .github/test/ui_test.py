@@ -110,12 +110,17 @@ def start_server(limit):
     ok = d(text="En línea").exists
     check(ok, f"el servidor enciende ({int(time.time()-t0)} s)")
     print("memoria de Java:", sh("ps -A -o PID,RSS,NAME | grep -w java"), sh("cat /proc/meminfo | head -3"), flush=True)
+    time.sleep(12)
+    log = sh(f"cat {srv}/logs/latest.log")
+    check("Disabling Geyser" not in log and ("signaling started" in log or "Started Geyser" in log), "Geyser quedó encendido (Bedrock puede entrar)")
+    lines = log.splitlines()
+    bad = [i for i, l in enumerate(lines) if "/ERROR]" in l or "/WARN]" in l]
+    print("--- avisos y errores del servidor ---"); print("\n".join(x[:230] for i in bad[:40] for x in lines[i:i+2] if not x.startswith("\tat")), flush=True)
     return ok
 
 if MODE == "low":
     start_server(1500); shot("en_linea")
     tap("Consola", 1, False); d(description="Consola").click_exists(2); time.sleep(2); shot("consola")
-    print(sh(f"cat {srv}/logs/latest.log | tail -60"))
     print(sh(f"cat {srv}/server.properties | grep -E 'distance|pause|max-players'"))
     print("\n".join(["FALLAS:"] + fails)); sys.exit(1 if fails else 0)
 
