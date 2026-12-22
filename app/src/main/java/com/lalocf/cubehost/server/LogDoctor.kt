@@ -62,6 +62,9 @@ object LogDoctor {
 
     /** {1}, {2}… se cambian por lo que encontró la expresión. */
     private val rules = listOf(
+        // Ruido normal de Paper dentro de Android: va primero para que no se confunda con errores de verdad
+        r("""oshi\.|\bJNA\b|com\.sun\.jna|Failed retrieving info for group|EULA agreement|By using this setting|If you do not agree to the above|MacAddressUtil|\[spark]|async-profiler|udev library""", IssueLevel.NOTE, "Aviso normal en Android",
+            "Paper busca datos de la computadora que en un teléfono no existen.", "No hay que hacer nada."),
         r("""OutOfMemoryError|There is insufficient memory for the Java Runtime|Could not reserve enough space""", IssueLevel.FATAL, "Se acabó la memoria RAM",
             "El servidor necesitó más memoria de la que tiene permitida.", "Sube un poco la RAM, baja la distancia de visión o quita plugins pesados.", IssueFix.RAM),
         r("""Unrecognized VM option '([^']+)'""", IssueLevel.ERROR, "Java no conoce una opción",
@@ -90,7 +93,7 @@ object LogDoctor {
             "Pasó demasiado tiempo sin avanzar.", "Suele ser falta de RAM o un plugin pesado. Prueba el modo Fresco.", IssueFix.RAM),
         r("""NetherNet will not start|signaling could not start""", IssueLevel.ERROR, "Bedrock no puede entrar",
             "Geyser no encontró la librería WebRTC para Android.", "Abre Diagnóstico y toca \"Arreglar todo automáticamente\".", IssueFix.DIAGNOSE),
-        r("""STUN|Failed to discover""", IssueLevel.WARN, "Internet no dejó revisar la conexión",
+        r("""STUN.*(?:fail|no answer|timed out|could not)|Failed to discover""", IssueLevel.WARN, "Internet no dejó revisar la conexión",
             "Geyser no pudo averiguar tu dirección pública.", "En la misma red funciona igual. Para jugar desde fuera usa una VPN o el modo en línea.", IssueFix.DIAGNOSE),
         r("""not whitelisted""", IssueLevel.WARN, "La lista blanca no dejó entrar a alguien",
             "Solo entran los jugadores permitidos.", "Permítelo desde Inicio o apaga la lista blanca.", IssueFix.DIAGNOSE),
@@ -112,7 +115,7 @@ object LogDoctor {
             "Un plugin cuenta qué función opcional no va a usar.", "No hay que hacer nada."),
     )
 
-    private val sourceRx = Regex("""^\[[^\]]+]:?\s*\[([A-Za-z][\w .\-]{1,28})]""")
+    private val sourceRx = Regex("""^\[[^\]]+]:?\s*\[([A-Za-z][\w .$\-]{1,90})]""")
     private val headRx = Regex("""^\[[^\]]*]:?\s*""")
     private val exRx = Regex("""([A-Za-z_][\w$]*(?:Exception|Error))\b:?\s*(.*)""")
 
@@ -133,7 +136,8 @@ object LogDoctor {
             // Líneas que siguen a un error: se guardan como detalle
             if (lastKey != null && isTrace(text)) {
                 val cur = map[lastKey]
-                if (cur != null && traceLeft > 0) {
+                if (cur != null && traceLeft > 0 && cur.level == IssueLevel.NOTE) traceLeft--
+                else if (cur != null && traceLeft > 0) {
                     traceLeft--
                     var next = cur.copy(detail = cur.detail + text.trim())
                     if (text.contains("Caused by") || cur.detail.isEmpty()) improve(next, text)?.let { next = it }
@@ -153,7 +157,8 @@ object LogDoctor {
         }
     }
 
-    private fun source(text: String) = sourceRx.find(text)?.groupValues?.get(1) ?: "Servidor"
+    // Los nombres con puntos (com.algo.Clase) son piezas internas, no plugins
+    private fun source(text: String) = sourceRx.find(text)?.groupValues?.get(1)?.takeIf { !it.contains('.') } ?: "Servidor"
 
     private fun fill(s: String, m: MatchResult?): String {
         var t = s

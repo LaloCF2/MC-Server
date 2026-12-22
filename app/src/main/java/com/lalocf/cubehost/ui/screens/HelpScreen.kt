@@ -53,7 +53,7 @@ private val FAQ = listOf(
         "Más RAM no siempre es mejor: si Android se queda sin memoria, cierra el servidor.",
     "Hay lag o el teléfono se calienta" to
         "Elige el modo Fresco en Más → Ajustes → Energía y RAM: usa menos núcleos, menos mobs y menos distancia. " +
-        "Deja prendido \"Bajar el ritmo si se calienta\" y \"Pausar el mundo si no hay nadie\". " +
+        "Deja prendido \"Bajar el ritmo si se calienta\". " +
         "También ayuda pregenerar el mundo con Chunky y tener el teléfono sin funda en un lugar fresco.",
     "Se queda en \"Iniciando…\" y no enciende" to
         "Abajo del estado dice qué está haciendo (cargando plugins, preparando el mundo…). La primera vez tarda más, sobre todo en teléfonos de 2 GB. " +

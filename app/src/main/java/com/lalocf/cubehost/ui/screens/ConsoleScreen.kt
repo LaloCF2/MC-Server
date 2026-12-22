@@ -104,14 +104,14 @@ private fun matches(f: Filter, l: LogLine) = when (f) {
 }
 
 private val headRx = Regex("""^\[(\d{2}:\d{2}):\d{2} [A-Z]+]:?\s*""")
-private val srcRx = Regex("""^\[([^\]]{1,28})]\s*""")
+private val srcRx = Regex("""^\[([^\]]{1,90})]\s*""")
 
 /** Separa la hora y el plugin del mensaje, para que lo importante se lea primero. */
 private fun split(l: LogLine): Triple<String, String?, String> {
     val h = headRx.find(l.text)
     val body = if (h != null) l.text.substring(h.range.last + 1) else l.text
     val s = if (h != null) srcRx.find(body) else null
-    return Triple(h?.groupValues?.get(1) ?: "", s?.groupValues?.get(1), if (s != null) body.substring(s.range.last + 1) else body)
+    return Triple(h?.groupValues?.get(1) ?: "", s?.groupValues?.get(1)?.substringAfterLast('.'), if (s != null) body.substring(s.range.last + 1) else body)
 }
 
 fun issueColor(l: IssueLevel) = when (l) {

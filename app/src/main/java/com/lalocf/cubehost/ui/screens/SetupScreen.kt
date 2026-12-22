@@ -395,6 +395,7 @@ private fun ConfigPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(on, null, colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary, checkmarkColor = Palette.OnAccent))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(def.name, style = MaterialTheme.typography.titleSmall)

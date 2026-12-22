@@ -200,7 +200,6 @@ object ServerManager {
             "-Djavax.net.ssl.trustStorePassword=${TrustStore.PASSWORD}",
             "-Djavax.net.ssl.trustStoreType=JKS",
             "-Dpaper.disableChannelLimit=true",
-            "-Dcom.mojang.eula.agree=true",
             // Evita el aviso "en_ is not a supported Floodgate language"
             "-Duser.language=en",
             "-Duser.country=US",

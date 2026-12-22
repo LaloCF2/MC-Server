@@ -53,8 +53,10 @@ def find(t, tries=12):
         e = el(t)
         if e.exists:
             b = e.info["bounds"]; y = (b["top"] + b["bottom"]) // 2
-            if H * 0.09 < y < H * 0.86: return e
+            if H * 0.09 < y < H * 0.84: return e
         swipe()
+    e = el(t)  # al final de la lista ya no sube más: vale aunque esté abajo
+    if e.exists and (e.info["bounds"]["top"] + e.info["bounds"]["bottom"]) // 2 < H * 0.93: return e
     return None
 
 def tap(t, tries=12, must=True):
@@ -76,12 +78,14 @@ def alive():
     return PKG in sh("pidof " + PKG + " >/dev/null && echo " + PKG)
 
 def home():
-    for _ in range(6):
-        if d(text="Inicio").exists and (d(text="Iniciar servidor").exists or d(text="Detener").exists or has("CubeHost", True)): break
+    for _ in range(7):
+        if d(description="Plugins").exists and d(description="Consola").exists: break
+        if PKG not in d.app_current().get("package", ""): d.app_start(PKG); time.sleep(3); continue
         back()
-    top()
+    d(description="Inicio").click_exists(2); time.sleep(0.8); top()
 
 # ---------- Instalar ----------
+sh("cmd uimode night yes")
 sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
 d.app_start(PKG); time.sleep(5)
 check(wait("Empezar", 150), "abre la app"); shot("bienvenida")
@@ -125,30 +129,42 @@ if MODE == "low":
     print(sh(f"cat {srv}/server.properties | grep -E 'distance|pause|max-players'"))
     print("\n".join(["FALLAS:"] + fails)); sys.exit(1 if fails else 0)
 
-# ---------- Con el servidor apagado ----------
-home(); shot("inicio"); swipe(); shot("inicio_2"); swipe(); swipe(); shot("inicio_atajos")
-for name, title in [("Forja", "Objetos, encantamientos"), ("Mundo", "Control del mundo"), ("Reglas", "Reglas del juego"), ("Conectar", "Formas"), ("Protección", "Anti-destrozos")]:
-    home(); tap(name)
-    inside = wait(title, 6)
-    back()
-    check(inside and has("ACCIONES RÁPIDAS") or has("ATAJOS"), f"atrás desde {name} regresa a Inicio donde estaba")
+def section(name):
+    def deco(f):
+        print("=====", name, flush=True)
+        try: f()
+        except Exception as e:
+            print("FALLA excepción en", name, repr(e)[:300], flush=True); fails.append(f"excepción en {name}")
+            try: shot("excepcion")
+            except Exception: pass
+        return f
+    return deco
 
-# ---------- Instalar plugins de protección ----------
-home(); tap("Protección"); time.sleep(1); shot("proteccion_antes")
-for plug in ["Historial y deshacer", "Comandos de admin"]:
-    top(); tap(plug); time.sleep(1)
-    if plug.startswith("Historial"): shot("proteccion_ventana")
-    d(textStartsWith="Instalar").click_exists(3); time.sleep(25); back(); time.sleep(1)
-shot("proteccion_instalado"); back()
+@section('Con el servidor apagado')
+def _():
+    home(); shot("inicio"); swipe(); shot("inicio_2"); swipe(); swipe(); shot("inicio_atajos")
+    for name, title in [("Forja", "Objetos, encantamientos"), ("Mundo", "Control del mundo"), ("Reglas", "Reglas del juego"), ("Conectar", "Formas"), ("Protección", "Anti-destrozos")]:
+        home(); tap(name)
+        inside = wait(title, 6)
+        back()
+        check(inside and (has("ACCIONES RÁPIDAS") or has("ATAJOS")), f"atrás desde {name} regresa a Inicio donde estaba")
 
-# Jugadores que "entraron antes"
-sh(f"""echo '[{{"name":".LaloCF","uuid":"00000000-0000-0000-0009-01f1a2b3c4d5","expiresOn":"2027-01-01 00:00:00 +0000"}},{{"name":"Steve_Prueba","uuid":"8667ba71-b85a-4004-af54-457a9734eed7","expiresOn":"2027-01-01 00:00:00 +0000"}}]' > {srv}/usercache.json; chown {uid}:{uid} {srv}/usercache.json""")
+@section('Instalar plugins de protección')
+def _():
+    home(); tap("Protección"); time.sleep(1); shot("proteccion_antes")
+    for plug in ["Historial y deshacer", "Comandos de admin"]:
+        top(); tap(plug); time.sleep(1)
+        if plug.startswith("Historial"): shot("proteccion_ventana")
+        d(textStartsWith="Instalar").click_exists(3); time.sleep(25); back(); time.sleep(1)
+    shot("proteccion_instalado"); back()
 
-if not start_server(900): print(sh(f"tail -80 {srv}/logs/latest.log"))
-shot("en_linea")
-print(sh(f"grep -iE 'coreprotect|sqlite|duckdb|WARN|ERROR' {srv}/logs/latest.log | head -40"))
+    # Jugadores que "entraron antes"
+    sh(f"""echo '[{{"name":".LaloCF","uuid":"00000000-0000-0000-0009-01f1a2b3c4d5","expiresOn":"2027-01-01 00:00:00 +0000"}},{{"name":"Steve_Prueba","uuid":"8667ba71-b85a-4004-af54-457a9734eed7","expiresOn":"2027-01-01 00:00:00 +0000"}}]' > {srv}/usercache.json; chown {uid}:{uid} {srv}/usercache.json""")
 
-# ---------- Consola ----------
+    if not start_server(900): print(sh(f"tail -80 {srv}/logs/latest.log"))
+    shot("en_linea")
+    print(sh(f"grep -iE 'coreprotect|sqlite|duckdb|WARN|ERROR' {srv}/logs/latest.log | head -40"))
+
 def go_tab(name):
     home(); d(description=name).click_exists(3); time.sleep(1.5)
 
@@ -157,57 +173,86 @@ def cmd(c, w=2.0):
     e.click(); time.sleep(0.3); e.set_text(c); time.sleep(0.3)
     d(description="Enviar").click(); time.sleep(w)
 
-go_tab("Consola"); shot("consola")
-for c in ["forceload add 0 0 64 64", "fill 20 100 20 28 106 28 minecraft:stone", "fill 23 102 23 25 104 25 minecraft:air",
-          "summon minecraft:creeper 24 102 24 {ignited:1b,Fuse:5s,ExplosionRadius:4b}", "comando_que_no_existe", "geyser version"]:
-    cmd(c)
-d.press("back"); time.sleep(1)
-if not has("Problemas"): go_tab("Consola")
-shot("consola_comandos"); tap("Problemas", 1); shot("problemas")
-for t in ["comando no se entendió", "Se aceptan", "Advertencia", "error"]:
-    if d(textContains=t).exists: d(textContains=t).click(); time.sleep(1); shot("problema_abierto"); d(text="Ver en la consola").click_exists(2); time.sleep(1.5); shot("linea_marcada"); break
+@section('Consola')
+def _():
+    go_tab("Consola"); shot("consola")
+    for c in ["forceload add 0 0 64 64", "fill 20 100 20 28 106 28 minecraft:stone", "fill 23 102 23 25 104 25 minecraft:air",
+              "summon minecraft:creeper 24 102 24 {ignited:1b,Fuse:5s,ExplosionRadius:4b}", "comando_que_no_existe", "geyser version"]:
+        cmd(c)
+    d.press("back"); time.sleep(1)
+    if not has("Problemas"): go_tab("Consola")
+    shot("consola_comandos"); tap("Problemas", 1); shot("problemas")
+    for t in ["comando no se entendió", "Se aceptan", "Advertencia", "error"]:
+        if d(textContains=t).exists: d(textContains=t).click(); time.sleep(1); shot("problema_abierto"); d(text="Ver en la consola").click_exists(2); time.sleep(1.5); shot("linea_marcada"); break
 
-# ---------- Protección funcionando ----------
-home(); tap("Protección"); time.sleep(6); shot("proteccion_encendido")
-check(has("Funcionando"), "CoreProtect sale como Funcionando")
-tap("Historial y deshacer"); time.sleep(1.5); shot("coreprotect")
-tap("Explosiones", 6); time.sleep(8); shot("coreprotect_explosiones")
-check(has("Creeper"), "CoreProtect contesta quién explotó")
-back(); time.sleep(1); back()
+@section('Protección funcionando')
+def _():
+    home(); tap("Protección"); time.sleep(6); shot("proteccion_encendido")
+    check(has("Funcionando"), "CoreProtect sale como Funcionando")
+    tap("Historial y deshacer"); time.sleep(1.5); shot("coreprotect")
+    tap("Explosiones", 6); time.sleep(8); shot("coreprotect_explosiones")
+    check(has("Creeper"), "CoreProtect contesta quién explotó")
+    back(); time.sleep(1); back()
 
-# ---------- Todas las pantallas ----------
 def tour(name, extra=0, tag=None):
     shot(tag or re.sub(r"\W+", "_", name.lower()))
     for i in range(extra): swipe(); shot(f"{tag or name}_{i+2}")
 
-home(); swipe(); swipe(); swipe(); shot("acciones_encendido")
-home(); tap("Mundo"); tour("mundo", 6)
-top(); tap("¿Qué buscas?"); shot("mundo_lugares"); tap("Aldea", 2); time.sleep(12)
-shot("mundo_aldea"); check(has("bloques") or has("No se encontró"), "Buscar lugares contesta"); back()
-home(); tap("Forja"); tour("forja", 2); top()
-for f, k in [("1. El objeto", "objeto"), ("2. Encantamientos", "encantamientos"), ("3. Poderes extra", "poderes"), ("4. Nombre", "nombre")]:
-    tap(f); shot("forja_" + k)
-    if k == "encantamientos": tap("Todos los que van", 2); time.sleep(0.5); shot("forja_encantados")
-    d(description="Cerrar").click_exists(2); time.sleep(1); top()
-shot("forja_lista"); tap("Kits", 1); shot("forja_kits"); tap("Dios roto", 3, False); shot("forja_kit"); back(); tap("Efectos", 1); shot("forja_efectos"); back()
-home(); tap("PvP"); tour("pvp", 4); top(); tap("Kit de la ronda"); shot("pvp_kits"); back(); back()
-for t, x in [("Comandos", 1), ("Reglas", 2), ("Webs", 1), ("Terrenos", 1), ("Convertir", 1), ("Respaldos", 1), ("Propiedades", 2), ("Archivos", 0), ("Conectar", 2), ("Revisar", 1)]:
-    home(); tap(t); time.sleep(1.5); tour(t, x)
-home(); tap("Energía"); tour("energia", 2)
-go_tab("Más"); tour("mas", 2); top(); swipe(); swipe(); tap("Ajustes"); shot("ajustes")
-for t in ["Encendido y Bedrock", "Minecraft y Java", "Actualizaciones y respaldos", "Permisos del teléfono", "Acerca de", "Apariencia"]:
-    tap(t); tour("ajustes_" + t, 0); back()
-check(has("Elige qué quieres cambiar"), "atrás dentro de Ajustes regresa a Ajustes")
-go_tab("Plugins"); shot("plugins")
-go_tab("Jugadores"); shot("jugadores"); tap(".LaloCF"); time.sleep(1.5); shot("ficha")
-for t in ["Mover", "Objetos", "Control", "Diversión", "Skin y admin"]:
-    top(); tap(t, 2); time.sleep(0.8); shot("ficha_" + t)
-top(); tap("Objetos", 2); tap("Dar un kit"); inside = wait("Forja", 5); back()
-check(inside and d(textContains="no está conectado").exists, "atrás desde la Forja regresa a la ficha del jugador")
-back(); check(has("Entraron antes".upper()) or has("Nadie conectado"), "atrás desde la ficha regresa a Jugadores")
-# Tema claro
-home(); go_tab("Más"); swipe(); swipe(); tap("Ajustes"); tap("Apariencia"); tap("Claro", 3); shot("claro_apariencia")
-home(); shot("claro_inicio"); swipe(); swipe(); shot("claro_atajos"); home(); tap("Forja"); shot("claro_forja")
+@section('Todas las pantallas 1')
+def _():
+    home(); swipe(); swipe(); swipe(); shot("acciones_encendido")
+
+@section('Todas las pantallas 2')
+def _():
+    home(); tap("Mundo"); tour("mundo", 6)
+    top(); tap("¿Qué buscas?"); shot("mundo_lugares"); tap("Aldea", 2); time.sleep(12)
+    shot("mundo_aldea"); check(has("bloques") or has("No se encontró"), "Buscar lugares contesta"); back()
+
+@section('Todas las pantallas 3')
+def _():
+    home(); tap("Forja"); tour("forja", 2); top()
+    for f, k in [("1. El objeto", "objeto"), ("2. Encantamientos", "encantamientos"), ("3. Poderes extra", "poderes"), ("4. Nombre", "nombre")]:
+        tap(f); shot("forja_" + k)
+        if k == "encantamientos": tap("Todos los que van", 2); time.sleep(0.5); shot("forja_encantados")
+        d(description="Cerrar").click_exists(2); time.sleep(1); top()
+    shot("forja_lista"); tap("Kits", 1); shot("forja_kits"); tap("Dios roto", 3, False); shot("forja_kit"); back(); tap("Efectos", 1); shot("forja_efectos"); back()
+
+@section('Todas las pantallas 4')
+def _():
+    home(); tap("PvP"); tour("pvp", 4); top(); tap("Kit de la ronda"); shot("pvp_kits"); back(); back()
+    for t, x in [("Comandos", 1), ("Reglas", 2), ("Webs", 1), ("Terrenos", 1), ("Convertir", 1), ("Respaldos", 1), ("Propiedades", 2), ("Archivos", 0), ("Conectar", 2), ("Revisar", 1)]:
+        home(); tap(t); time.sleep(1.5); tour(t, x)
+
+@section('Todas las pantallas 5')
+def _():
+    home(); tap("Energía"); tour("energia", 2)
+
+@section('Todas las pantallas 6')
+def _():
+    go_tab("Más"); tour("mas", 2); top(); swipe(); swipe(); tap("Ajustes"); shot("ajustes")
+    for t in ["Encendido y Bedrock", "Minecraft y Java", "Actualizaciones y respaldos", "Permisos del teléfono", "Acerca de", "Apariencia"]:
+        tap(t); tour("ajustes_" + t, 0); back()
+    check(has("Elige qué quieres cambiar"), "atrás dentro de Ajustes regresa a Ajustes")
+
+@section('Todas las pantallas 7')
+def _():
+    go_tab("Plugins"); shot("plugins")
+
+@section('Todas las pantallas 8')
+def _():
+    go_tab("Jugadores"); shot("jugadores"); tap(".LaloCF"); time.sleep(1.5); shot("ficha")
+    for t in ["Mover", "Objetos", "Control", "Diversión", "Skin y admin"]:
+        top(); tap(t, 2); time.sleep(0.8); shot("ficha_" + t)
+    top(); tap("Objetos", 2); tap("Dar un kit"); inside = wait("Forja", 5); back()
+    check(inside and d(textContains="no está conectado").exists, "atrás desde la Forja regresa a la ficha del jugador")
+    back(); check(has("Entraron antes".upper()) or has("Nadie conectado"), "atrás desde la ficha regresa a Jugadores")
+
+@section('Tema claro')
+def _():
+    # Tema claro
+    home(); go_tab("Más"); swipe(); swipe(); tap("Ajustes"); tap("Apariencia"); tap("Claro", 3); shot("claro_apariencia")
+    home(); shot("claro_inicio"); swipe(); swipe(); shot("claro_atajos"); home(); tap("Forja"); shot("claro_forja")
+
 crash = sh("logcat -d -b crash | tail -40")
 check("com.lalocf.cubehost" not in crash, "la app no se cerró sola"); print(crash[-3000:])
 print("\n".join(["FALLAS:"] + fails))
