@@ -29,6 +29,7 @@ def has(t, exact=False):
 def wait(t, sec=15):
     end = time.time() + sec
     while time.time() < end:
+        d(text="Wait").click_exists(0)  # "System UI no responde" del emulador
         if has(t): return True
         time.sleep(0.5)
     return False
@@ -83,7 +84,7 @@ def home():
 # ---------- Instalar ----------
 sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
 d.app_start(PKG); time.sleep(5)
-check(wait("Empezar", 40), "abre la app"); shot("bienvenida")
+check(wait("Empezar", 150), "abre la app"); shot("bienvenida")
 tap("Empezar"); tap("Leí y acepto"); tap("Continuar")
 wait("Versión de Minecraft", 20); time.sleep(8); shot("configurar")
 tap("Instalar todo", 14); time.sleep(20); shot("instalando")

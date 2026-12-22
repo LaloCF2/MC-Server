@@ -53,15 +53,15 @@ private val FAQ = listOf(
         "Más RAM no siempre es mejor: si Android se queda sin memoria, cierra el servidor.",
     "Hay lag o el teléfono se calienta" to
         "Elige el modo Fresco en Más → Ajustes → Energía y RAM: usa menos núcleos, menos mobs y menos distancia. " +
-        "Deja prendido \\"Bajar el ritmo si se calienta\\" y \\"Pausar el mundo si no hay nadie\\". " +
+        "Deja prendido \"Bajar el ritmo si se calienta\" y \"Pausar el mundo si no hay nadie\". " +
         "También ayuda pregenerar el mundo con Chunky y tener el teléfono sin funda en un lugar fresco.",
-    "Se queda en \\"Iniciando…\\" y no enciende" to
+    "Se queda en \"Iniciando…\" y no enciende" to
         "Abajo del estado dice qué está haciendo (cargando plugins, preparando el mundo…). La primera vez tarda más, sobre todo en teléfonos de 2 GB. " +
         "Si pasa mucho rato sin avanzar, la app lo cierra y lo intenta otra vez con menos memoria; si vuelve a fallar, se detiene y te dice por qué en Consola → Problemas. " +
         "Cerrar otras apps antes de encender ayuda mucho.",
     "¿Cómo sé qué error tiene el servidor?" to
         "Consola → Problemas. Cada error sale explicado: qué pasa, qué hacer, en qué línea está y cuántas veces se repitió. " +
-        "\\"Ver en la consola\\" te lleva a esa línea.",
+        "\"Ver en la consola\" te lleva a esa línea.",
     "CoreProtect no contesta o dice que no hay nada" to
         "Reinicia el servidor una vez: la app lo cambia de DuckDB (que no funciona en Android) a SQLite. Solo guarda lo que pasa desde ese momento. " +
         "Puedes elegir también a jugadores que ya no están conectados.",

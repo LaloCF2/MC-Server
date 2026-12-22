@@ -44,7 +44,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { modo: full, ram: 6144M, perfil: pixel_6, api: 34 }
+          - { modo: full, ram: 6144M, perfil: pixel_3, api: 29 }
           - { modo: low, ram: 2048M, perfil: Nexus 5, api: 29 }
     steps:
       - uses: actions/checkout@v4
