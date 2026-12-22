@@ -118,7 +118,7 @@ object LogDoctor {
     )
 
     private val sourceRx = Regex("""^\[[^\]]+]:?\s*\[([A-Za-z][\w .$\-]{1,90})]""")
-    private val dumpRx = Regex("""^\s*-{3,}|^\s*Current Thread:|^\s*PID: |^\s*(?:Stack|Monitors?|Thread is waiting|Locked on):|^\s+\S|thread dump|DO NOT REPORT THIS TO PAPER|\((?:[\w$]+\.java:\d+|Native Method|Unknown Source)\)\s*$""")
+    private val dumpRx = Regex("""^-{3,}|^Current Thread:|^PID: |^(?:Stack|Monitors?|Thread is waiting|Locked on)\b|Server thread dump \(|^Entire Thread Dump|DO NOT REPORT THIS TO PAPER|\((?:[\w$]+\.java:\d+|Native Method|Unknown Source)\)\s*$""")
     private val headRx = Regex("""^\[[^\]]*]:?\s*""")
     private val exRx = Regex("""([A-Za-z_][\w$]*(?:Exception|Error))\b:?\s*(.*)""")
 
@@ -137,7 +137,7 @@ object LogDoctor {
         val text = l.text
         synchronized(map) {
             // Cuando se traba, Paper escribe cientos de líneas técnicas: son parte del mismo problema
-            if (l.level == LogLevel.ERROR && dumpRx.containsMatchIn(text.replace(headRx, ""))) return
+            if (l.level == LogLevel.ERROR && text.startsWith("[") && dumpRx.containsMatchIn(text.replace(headRx, ""))) return
             // Líneas que siguen a un error: se guardan como detalle
             if (lastKey != null && isTrace(text)) {
                 val cur = map[lastKey]
