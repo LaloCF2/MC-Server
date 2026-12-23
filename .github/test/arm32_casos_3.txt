@@ -1,8 +1,1 @@
-calentar|200|40|-XX:+UseSerialGC -XX:TieredStopAtLevel=1
-sin-osr|200|40|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-UseOnStackReplacement
-nivel3|200|40|-XX:+UseSerialGC -XX:TieredStopAtLevel=3
-sin-tiered|300|60|-XX:+UseSerialGC -XX:-TieredCompilation
-sin-inline|200|40|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-Inline
-sin-metodohandle|200|40|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-RewriteBytecodes
-sin-cds|200|40|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xshare:off
-sin-invokedyn|200|40|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Djava.lang.invoke.MethodHandle.COMPILE_THRESHOLD=-1
+todo-sin-perfil|900|200|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-ProfileExceptionHandlers -XX:-ProfileTraps -XX:-ProfileInterpreter

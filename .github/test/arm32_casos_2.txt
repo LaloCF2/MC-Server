@@ -1,1 +1,1 @@
-interprete-largo|1500|700|-XX:+UseSerialGC -Xint
+c2-completo|900|200|-XX:+UseSerialGC -XX:-ProfileExceptionHandlers

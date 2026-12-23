@@ -21,6 +21,8 @@ while IFS='|' read -r name limit CALLADO opts; do
     fi
     for h in hs_err*; do [ -f "$h" ] && { sed -n '/^# Problem/,/^Dynamic libraries/p' $h | grep -vE '^$' | cut -c1-220 | head -${HSL:-260}; rm -f $h; }; done
   fi
+  if [ $ok = SI ]; then echo "RAM $(awk '/VmRSS/{print int($2/1024)}' /proc/$P/status) MB"; grep -E 'Done \(|Geyser|WARN|ERROR|FATAL' log.txt | cut -c1-220 | head -50
+    echo list >&4; echo 'time set day' >&4; sleep 60; echo tps >&4; sleep 5; tail -5 log.txt | cut -c1-200; kill -0 $P && cpu $P; fi
   [ $ok = SI ] && { echo stop >&4; for i in $(seq 30); do kill -0 $P 2>/dev/null || break; sleep 1; done; }
   kill -9 $P 2>/dev/null; wait $P 2>/dev/null; exec 4>&-
 done < "$1"
