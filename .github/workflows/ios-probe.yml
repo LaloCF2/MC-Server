@@ -5,7 +5,7 @@ on:
     paths: [".github/workflows/ios-probe.yml", "ios/helper/**"]
 jobs:
   java:
-    strategy: { fail-fast: false, matrix: { mac: [macos-26, xcode-27] } }
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, xcode-27, macos-latest] } }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     steps:
@@ -26,10 +26,14 @@ jobs:
           xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=15.0 -o cubejava $GITHUB_WORKSPACE/ios/helper/main.c && codesign -f -s - cubejava
           D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in sorted(d.items()) if 'iOS' in k for x in v if 'iPhone' in x['name']][-1])")
           xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
-          xcrun simctl spawn $D /tmp/j/cubejava $JH -version || true
-          xcrun simctl spawn $D /tmp/j/cubejava $JH -XshowSettings:properties -version 2>&1 | grep -E "os\.|java.vm|tmpdir|user.home" || true
+          xcrun simctl spawn $D /tmp/j/cubejava $JH 0 -version || true
+          xcrun simctl spawn $D /tmp/j/cubejava $JH 0 -XshowSettings:properties -version 2>&1 | grep -E "os\.|java.vm|tmpdir|user.home" || true
           mkdir -p /tmp/j/server && cd /tmp/j/server && python3 $GITHUB_WORKSPACE/.github/test/get_server.py geyser floodgate; echo eula=true > eula.txt; printf 'view-distance=4\nsimulation-distance=3\n' > server.properties
+          mkdir -p /tmp/j/nat; unzip -l plugins/geyser.jar | grep -iE "datachannel.*(mac|darwin|osx)|\.dylib" | head; unzip -p plugins/geyser.jar $(unzip -Z1 plugins/geyser.jar | grep -iE "datachannel.*(arm64|aarch64).*dylib|(arm64|aarch64).*datachannel.*dylib" | head -1) > /tmp/j/nat/libdatachannel-java.dylib
+          curl -fsSL -o /tmp/j/sq.jar https://maven-central.storage-download.googleapis.com/maven2/org/xerial/sqlite-jdbc/3.50.3.0/sqlite-jdbc-3.50.3.0.jar; unzip -p /tmp/j/sq.jar org/sqlite/native/Mac/aarch64/libsqlitejdbc.dylib > /tmp/j/nat/libsqlitejdbc.dylib
+          for f in /tmp/j/nat/*.dylib; do file $f; otool -L $f; vtool -arch arm64 -set-build-version 7 15.0 18.0 -replace -output $f $f 2>/dev/null; codesign -f -s - $f; done
+          RTC="-Djava.library.path=/tmp/j/nat -Dlibdatachannel.native.datachannel-java.path=/tmp/j/nat/libdatachannel-java.dylib"
           mkfifo in; (sleep 420 > in &) 
-          (cd /tmp/j/server; xcrun simctl spawn $D /tmp/j/cubejava $JH -Duser.dir=/tmp/j/server -Djava.io.tmpdir=/tmp/j/server -Xms128M -Xmx1024M -XX:+UseSerialGC -XX:+UnlockExperimentalVMOptions -XX:+DisablePrimordialThreadGuardPages -XX:-UseCompressedClassPointers -Dterminal.jline=false -Dterminal.ansi=false -jar /tmp/j/server/paper.jar --nogui < in > log.txt 2>&1 &)
+          (cd /tmp/j/server; SIMCTL_CHILD_CUBE_CWD=/tmp/j/server xcrun simctl spawn $D /tmp/j/cubejava $JH 0 $RTC -Dorg.sqlite.lib.path=/tmp/j/nat -Dorg.sqlite.lib.name=libsqlitejdbc.dylib -Djava.io.tmpdir=/tmp/j/server -Xms128M -Xmx1024M -XX:+UseSerialGC -XX:+UnlockExperimentalVMOptions -XX:+DisablePrimordialThreadGuardPages -XX:-UseCompressedClassPointers -Dterminal.jline=false -Dterminal.ansi=false -jar /tmp/j/server/paper.jar --nogui < in > log.txt 2>&1 &)
           for i in $(seq 80); do sleep 5; grep -q 'Done (' log.txt && break; done
           sleep 5; cat log.txt | cut -c1-300 | head -250; ps aux | grep cubejava | head -3
