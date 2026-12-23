@@ -63,7 +63,7 @@ object LogDoctor {
     /** {1}, {2}… se cambian por lo que encontró la expresión. */
     private val rules = listOf(
         // Ruido normal de Paper dentro de Android: va primero para que no se confunda con errores de verdad
-        r("""oshi\.|\bJNA\b|com\.sun\.jna|Failed retrieving info for group|EULA agreement|By using this setting|If you do not agree to the above|MacAddressUtil|\[spark]|async-profiler|udev library""", IssueLevel.NOTE, "Aviso normal en Android",
+        r("""oshi\.|\bJNA\b|com\.sun\.jna|Failed retrieving info for group|Failed to get system info|EULA agreement|By using this setting|If you do not agree to the above|MacAddressUtil|\[spark]|async-profiler|udev library""", IssueLevel.NOTE, "Aviso normal en Android",
             "Paper busca datos de la computadora que en un teléfono no existen.", "No hay que hacer nada."),
         r("""OutOfMemoryError|There is insufficient memory for the Java Runtime|Could not reserve enough space""", IssueLevel.FATAL, "Se acabó la memoria RAM",
             "El servidor necesitó más memoria de la que tiene permitida.", "Sube un poco la RAM, baja la distancia de visión o quita plugins pesados.", IssueFix.RAM),
