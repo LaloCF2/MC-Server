@@ -23,12 +23,12 @@ jobs:
           cp $GITHUB_WORKSPACE/.github/test/arm32_boot.sh /tmp/s32/; chmod -R 777 /tmp/s32
       - name: Termux de 32 bits
         run: |
-          docker run -d --name t --privileged --platform linux/arm/v7 -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity || docker run -d --name t --privileged --platform linux/arm -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity
-          sleep 5; docker ps -a; docker logs t | tail -5
-          docker exec t /entrypoint.sh bash -c "uname -m; getprop ro.product.cpu.abi; yes | pkg update 2>&1 | tail -3; yes | pkg install openjdk-25 2>&1 | tail -5; java -version"
+          docker run -d --name cel --privileged --platform linux/arm/v7 -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity || docker run -d --name cel --privileged --platform linux/arm -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity
+          sleep 5; docker ps -a; docker logs cel | tail -5
+          docker exec cel /entrypoint.sh bash -c "uname -m; getprop ro.product.cpu.abi; yes | pkg update 2>&1 | tail -3; yes | pkg install openjdk-25 2>&1 | tail -5; java -version"
       - name: Encender como la app
         if: always()
-        run: docker exec t /entrypoint.sh bash /tmp32/arm32_boot.sh app 900
+        run: docker exec cel /entrypoint.sh bash /tmp32/arm32_boot.sh app 900
       - name: Encender sin opciones
         if: always()
-        run: docker exec -e SINOPC=1 -e DUMP=150 t /entrypoint.sh bash /tmp32/arm32_boot.sh sin_opciones 600
+        run: docker exec -e SINOPC=1 -e DUMP=150 cel /entrypoint.sh bash /tmp32/arm32_boot.sh sin_opciones 600
