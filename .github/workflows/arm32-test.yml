@@ -1,0 +1,34 @@
+name: Prueba en 32 bits
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/arm32-test.yml", ".github/test/arm32_boot.sh"]
+
+jobs:
+  arm32:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: ¿El procesador entiende 32 bits?
+        run: lscpu | grep -iE "op-mode|model name|vendor"; uname -a; free -m | head -2
+      - name: Emulación si hace falta
+        run: |
+          if ! lscpu | grep -q "32-bit"; then docker run --privileged --rm tonistiigi/binfmt --install arm; fi
+      - name: Bajar Paper y plugins
+        run: |
+          mkdir -p /tmp/s32/server && cd /tmp/s32/server && python3 $GITHUB_WORKSPACE/.github/test/get_server.py geyser floodgate
+          echo eula=true > eula.txt; printf 'view-distance=4\nsimulation-distance=3\n' > server.properties
+          cp $GITHUB_WORKSPACE/.github/test/arm32_boot.sh /tmp/s32/; chmod -R 777 /tmp/s32
+      - name: Termux de 32 bits
+        run: |
+          docker run -d --name t --privileged --platform linux/arm/v7 -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity || docker run -d --name t --privileged --platform linux/arm -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity
+          sleep 5; docker ps -a; docker logs t | tail -5
+          docker exec t /entrypoint.sh bash -c "uname -m; getprop ro.product.cpu.abi; yes | pkg update 2>&1 | tail -3; yes | pkg install openjdk-25 2>&1 | tail -5; java -version"
+      - name: Encender como la app
+        if: always()
+        run: docker exec t /entrypoint.sh bash /tmp32/arm32_boot.sh app 900
+      - name: Encender sin opciones
+        if: always()
+        run: docker exec -e SINOPC=1 -e DUMP=150 t /entrypoint.sh bash /tmp32/arm32_boot.sh sin_opciones 600
