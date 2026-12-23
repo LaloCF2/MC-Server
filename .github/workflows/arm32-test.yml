@@ -36,6 +36,9 @@ jobs:
             yes | apt-get install -y -o Dpkg::Options::=--force-confnew openjdk-25 2>&1 | tail -3; command -v java && { java -version; exit 0; }; sleep 10; done; done; exit 1
           X
           docker exec cel /entrypoint.sh bash /tmp32/inst.sh
+          # El Java corregido que usa CubeHost en 32 bits
+          curl -fsSL --retry 4 -o /tmp/s32/fix.deb https://github.com/LaloCF2/MC-Server/releases/download/natives/openjdk-25-arm.deb; chmod 666 /tmp/s32/fix.deb
+          docker exec cel /entrypoint.sh bash -c 'dpkg -i --force-all /tmp32/fix.deb 2>&1 | tail -3; java -version'
       - name: Encender con cada opción
         if: env.NO32 != '1'
         run: |

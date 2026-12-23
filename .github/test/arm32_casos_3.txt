@@ -1,1 +1,1 @@
-interprete|1500|900|-XX:+UseSerialGC -Xint
+corregido-c2|900|200|-XX:+UseSerialGC
