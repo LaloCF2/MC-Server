@@ -116,7 +116,7 @@ struct PropertiesView: View {
             VStack(alignment: .leading, spacing: 1) { Text(t).font(i == nil ? .footnote.monospaced() : .body); if !d.isEmpty { Text(d).font(.footnote).foregroundColor(.secondary) } }
             Spacer(minLength: 8)
             if v == "true" || v == "false" { Toggle("", isOn: Binding(get: { v == "true" }, set: { p[k] = "\($0)"; changed = true })).labelsHidden() }
-            else if let o = Self.options[k] { Picker("", selection: b(k)) { ForEach(o, id: \.self) { Text(["peaceful": "Pacífico", "easy": "Fácil", "normal": "Normal", "hard": "Difícil", "survival": "Supervivencia", "creative": "Creativo", "adventure": "Aventura", "spectator": "Espectador"][$0] ?? $0).tag($0) } }.labelsHidden().pickerStyle(.menu) }
+            else if let o = Self.options[k] { Picker("", selection: Binding(get: { (p[k] ?? "").isEmpty ? (k == "gamemode" ? "survival" : "normal") : p[k]! }, set: { p[k] = $0; changed = true })) { ForEach(o, id: \.self) { Text(["peaceful": "Pacífico", "easy": "Fácil", "normal": "Normal", "hard": "Difícil", "survival": "Supervivencia", "creative": "Creativo", "adventure": "Aventura", "spectator": "Espectador"][$0] ?? $0).tag($0) } }.labelsHidden().pickerStyle(.menu) }
             else { TextField("vacío", text: b(k)).multilineTextAlignment(.trailing).foregroundColor(.secondary).frame(maxWidth: 170).disableAutocorrection(true).textInputAutocapitalization(.never) }
         }
     }

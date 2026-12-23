@@ -42,8 +42,8 @@ jobs:
           cd /tmp/j/srv; echo eula=true > eula.txt; printf 'view-distance=4\nsimulation-distance=3\nenable-rcon=true\nrcon.password=prueba123\nrcon.port=25575\n' > server.properties; rm -f in; mkfifo in; (sleep 1500 > in &)
           export SIMCTL_CHILD_CUBE_CWD=/tmp/j/srv; J="xcrun simctl spawn $D /tmp/j/sim/cubejava /tmp/j/sim/java 0"
           $J -XshowSettings:properties -version 2>&1 | grep -E "os\.|java\.vm|Runtime|tmpdir"
-          ($J -Djava.io.tmpdir=/tmp/j -Xms128M -Xmx1200M -Xss1M -XX:+UseSerialGC -XX:+UnlockExperimentalVMOptions -XX:+DisablePrimordialThreadGuardPages -Djava.library.path=/tmp/j/sim/natives -Dlibdatachannel.native.datachannel-java.path=/tmp/j/sim/natives/libdatachannel-java.dylib -Dterminal.jline=false -Dterminal.ansi=false -jar paper.jar --nogui < in > log.txt 2>&1 &)
-          for i in $(seq 70); do sleep 5; grep -q 'Done (' log.txt && break; done; sleep 8
+          ($J -Djava.io.tmpdir=/tmp/j -Xms128M -Xmx1200M -Xss1M -XX:+UseSerialGC -XX:+UnlockExperimentalVMOptions -XX:+DisablePrimordialThreadGuardPages -Djava.library.path=/tmp/j/sim/natives -Dlibdatachannel.native.datachannel-java.path=/tmp/j/sim/natives/libdatachannel-java.dylib -Dterminal.jline=false -Dterminal.ansi=false -cp /tmp/j/sim/java/arranque.jar:paper.jar Arranque --nogui < in > log.txt 2>&1 &)
+          for i in $(seq 70); do sleep 5; grep -q 'Done (' log.txt && break; pgrep -f "sim/cubejava /tmp" >/dev/null || break; done; sleep 8
           grep -vE '^\s+at ' log.txt | cut -c1-260 | head -120; ps -axo rss,command | grep "[c]ubejava /tmp" | head -2 | cut -c1-120; true
       - name: Probar la app en el simulador
         if: always()
@@ -56,6 +56,7 @@ jobs:
           xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test1SinJailbreak > /tmp/test.log 2>&1; echo "resultado 1: $?"
           pkill -9 -f cubejava; sleep 2; xcrun simctl uninstall $SIM com.lalocf.cubehost
           xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test2Completo >> /tmp/test.log 2>&1; echo "resultado 2: $?"
+          xcrun simctl ui $SIM appearance dark; xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test3Oscuro >> /tmp/test.log 2>&1; echo "resultado 3: $?"
           grep -E "PRUEBA|error:|Test Case.*(passed|failed)" /tmp/test.log | sed "s|$GITHUB_WORKSPACE/||" | cut -c1-260 | sort -u | head -60; ls /tmp/capturas-ios
           L=$(find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Data -name consola.log | head -1); [ -n "$L" ] && grep -vE '^\s+at ' "$L" | cut -c1-230 | tail -60
       - name: Capturas para revisar

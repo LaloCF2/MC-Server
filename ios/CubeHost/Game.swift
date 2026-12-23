@@ -27,7 +27,7 @@ struct ProtectionDef: Codable, Identifiable, Hashable { let id: String; let titl
 struct GameData: Codable {
     let items: [ItemDef]; let enchants: [EnchDef]; let attrs: [AttrDef]; let colors: [Named]; let effects: [Named]; let kits: [Kit]
     let commands: [CmdGroup]; let structures: [String]; let biomes: [String]; let mobs: [String]; let rules: [RuleGroup]; let presets: [Preset]
-    let doctor: [DoctorRule]; let plugins: [PluginDef]; let protection: [ProtectionDef]
+    let doctor: [DoctorRule]; let plugins: [PluginDef]; let protection: [ProtectionDef]; let icons: [String: String]
     static let shared: GameData = {
         let u = Bundle.main.url(forResource: "datos", withExtension: "json")!
         return try! JSONDecoder().decode(GameData.self, from: Data(contentsOf: u))
@@ -86,28 +86,13 @@ enum Forge {
         return 1
     }
     static func symbol(_ id: String) -> String {
-        if id.hasSuffix("_helmet") { return "theatermasks.fill" }
-        if id.hasSuffix("_chestplate") { return "tshirt.fill" }
-        if id.hasSuffix("_leggings") { return "figure.walk" }
-        if id.hasSuffix("_boots") { return "shoeprints.fill" }
-        if id.hasSuffix("_sword") || id.hasSuffix("_spear") { return "wand.and.rays" }
-        if id.hasSuffix("_axe") || id.hasSuffix("_pickaxe") || id.hasSuffix("_shovel") || id.hasSuffix("_hoe") || id == "mace" { return "hammer.fill" }
-        if id.contains("potion") || id == "experience_bottle" { return "testtube.2" }
-        if id.contains("bow") || id.contains("arrow") { return "scope" }
-        if id.contains("bucket") { return "drop.fill" }
-        if id.contains("apple") || id.contains("beef") || id == "bread" { return "fork.knife" }
-        switch id {
-        case "trident": return "water.waves"
-        case "shield": return "shield.fill"
-        case "elytra": return "wind"
-        case "tnt", "end_crystal": return "burst.fill"
-        case "totem_of_undying": return "heart.circle.fill"
-        case "firework_rocket": return "sparkles"
-        case "fishing_rod": return "fish.fill"
-        case "snowball": return "snowflake"
-        case "flint_and_steel", "blaze_rod": return "flame.fill"
-        default: return "cube.fill"
-        }
+        for (k, v) in [("_sword", "Sword"), ("_axe", "Axe"), ("_pickaxe", "Pickaxe"), ("_shovel", "Shovel"), ("_hoe", "Hoe"), ("_spear", "Spear"), ("turtle_helmet", "Turtle"), ("_helmet", "Helmet"), ("_chestplate", "Chestplate"), ("_leggings", "Leggings"), ("_boots", "Boots"), ("_arrow", "Arrows"), ("_bed", "Bed"), ("_log", "Pine")] where id.hasSuffix(k) { return "mc." + v }
+        if id.contains("potion") { return id == "potion" ? "mc.Potion" : "mc.Flask" }
+        if id.contains("apple") { return "mc.Apple" }
+        let one = ["mace": "Mace", "trident": "Trident", "bow": "BowArrow", "crossbow": "Crossbow", "arrow": "Arrow", "wind_charge": "WindGust", "snowball": "Snowflake", "ender_pearl": "Pearl", "elytra": "Elytra", "shield": "Shield", "fishing_rod": "Hook", "shears": "Shears",
+                   "flint_and_steel": "Fire", "lava_bucket": "Fire", "water_bucket": "Water", "totem_of_undying": "Totem", "experience_bottle": "Xp", "firework_rocket": "Firework", "cobweb": "Web", "tnt": "Bomb", "end_crystal": "Crystal", "stick": "Stick", "blaze_rod": "Torch",
+                   "compass": "Compass", "cooked_beef": "Steak", "chicken": "Drumstick", "bread": "Bread", "torch": "Torch", "cod": "Hook", "golden_carrot": "Steak"]
+        return "mc." + (one[id] ?? "CubeFull")
     }
     static func tint(_ id: String) -> Color {
         if id.hasPrefix("netherite") { return Color(red: 0.42, green: 0.33, blue: 0.45) }

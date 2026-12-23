@@ -87,7 +87,7 @@ struct Player: Identifiable, Hashable {
         if Paths.exists(rtc) { args.append("-Dlibdatachannel.native.datachannel-java.path=\(rtc.path)") }
         if Paths.exists(sql) { args += ["-Dorg.sqlite.lib.path=\(Paths.natives.path)", "-Dorg.sqlite.lib.name=libsqlitejdbc.dylib"] }
         if let n = power.cpus, n < Phone.cores { args.append("-XX:ActiveProcessorCount=\(n)") }
-        args += ["-jar", Paths.paper.path, "--nogui"]
+        args += ["-cp", Paths.java.appendingPathComponent("arranque.jar").path + ":" + Paths.paper.path, "Arranque", "--nogui"]
         system("Encendiendo con Java 25 y \(heap) MB de RAM (modo \(power.real.name))…")
         do { try spawn([Paths.java.path, "\(heap + 900)"] + args) } catch {
             state = .failed; self.error = error.localizedDescription; system(error.localizedDescription, .error); return
@@ -285,11 +285,11 @@ struct Player: Identifiable, Hashable {
         try? Paths.fm.removeItem(at: Paths.pid)
         pid = 0; players = []; ramMB = 0; cpu = 0; tps = nil; bedrock = false; started = nil; lastCpu = nil; stuck = false; loadedPlugins = nil
         if wantOff || was == .stopping { state = .off; stage = ""; system("Servidor apagado"); return }
-        state = .failed
+        state = .failed; stage = ""
         system("El servidor se cerró (código \(code)).", .error)
         if was == .starting {
             if tries == 1 { begin(); return }
-            error = code == 77 ? Unlock.shared.reason : "No pudo encender. Mira Consola → Problemas."
+            error = code == 77 ? Unlock.shared.reason : Doctor.shared.bad > 0 ? "No pudo encender. En Consola → Problemas está la causa." : "No pudo encender. Lo último que dijo está en Consola."
             return
         }
         crashes = crashes.filter { Date().timeIntervalSince($0) < 900 } + [Date()]

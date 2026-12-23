@@ -34,7 +34,7 @@ struct HomeView: View {
     }
 
     private var heat: some View {
-        HStack(spacing: 5) { Image(systemName: "thermometer.medium"); Text(Phone.temp.0) }.font(.footnote.weight(.semibold)).foregroundColor(Phone.temp.1).accessibilityLabel("Temperatura: \(Phone.temp.0)")
+        HStack(spacing: 5) { Image(systemName: "thermometer.medium"); Text(Phone.temp.0) }.font(.footnote.weight(.semibold)).foregroundColor(Phone.temp.1).padding(.horizontal, 8).accessibilityLabel("Temperatura: \(Phone.temp.0)")
     }
 
     private var ringValues: [(Double, Color)] {

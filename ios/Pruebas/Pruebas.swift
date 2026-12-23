@@ -49,7 +49,9 @@ final class Pruebas: XCTestCase {
         app.switches.firstMatch.tap(); if app.switches.firstMatch.value as? String == "0" { app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
         shot("listo"); tap("Empezar"); shot("inicio"); app.swipeUp(); shot("inicio_2"); app.swipeUp(); shot("inicio_3"); app.swipeDown(); app.swipeDown()
         app.buttons["encender"].firstMatch.tap(); sleep(3); shot("encendiendo")
-        let on = app.staticTexts["En línea"].waitForExistence(timeout: 900)
+        var on = false
+        for _ in 0..<180 { if app.staticTexts["En línea"].exists { on = true; break }; if app.alerts.firstMatch.exists { break }; sleep(5) }
+        if app.alerts.firstMatch.exists { shot("alerta"); app.alerts.buttons.firstMatch.tap() }
         log(on ? "OK servidor en línea" : "FALLA el servidor no encendió"); XCTAssertTrue(on)
         sleep(4); shot("en_linea")
         tab("Consola"); shot("consola"); tap("Problemas"); shot("problemas"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'En vivo'")).firstMatch.tap()
@@ -58,7 +60,7 @@ final class Pruebas: XCTestCase {
         log(ans ? "OK contesta comandos" : "FALLA no contestó list"); XCTAssertTrue(ans)
         tab("Jugadores"); shot("jugadores")
         tab("Herramientas"); scroll("herramientas", 1); app.swipeDown()
-        tap("Control del mundo"); sleep(2); scroll("mundo", 3); app.swipeDown(); app.swipeDown(); app.swipeDown()
+        tap("Control del mundo"); sleep(2); scroll("mundo", 3); app.swipeDown(); app.swipeDown()
         tap("Buscar el más cercano"); let fnd = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' bloques' AND label BEGINSWITH 'Aldea'")).firstMatch.waitForExistence(timeout: 30); log(fnd ? "OK encuentra una aldea" : "FALLA no encontró aldea"); shot("aldea"); back()
         tap("Reglas del juego"); sleep(6); scroll("reglas", 1); back()
         tap("Protección"); sleep(2); scroll("proteccion", 1); back()
@@ -70,8 +72,11 @@ final class Pruebas: XCTestCase {
         tap("Mundos y respaldos"); tap("Respaldar ahora"); sleep(14); shot("mundos"); back()
         tap("Propiedades"); shot("propiedades"); back(); tap("Archivos"); shot("archivos"); back()
         tab("Ajustes"); scroll("ajustes", 1); app.swipeDown(); tap("Energía y RAM"); shot("energia"); back()
-        XCUIDevice.shared.appearance = .dark; tab("Servidor"); app.swipeDown(); shot("oscuro_inicio"); tab("Herramientas"); shot("oscuro_herramientas")
         tab("Servidor"); app.buttons["encender"].firstMatch.tap(); shot("apagar"); tap("Guardar y apagar")
         let off = app.staticTexts["Apagado"].waitForExistence(timeout: 60); log(off ? "OK se apaga bien" : "FALLA no se apagó"); shot("apagado")
+    }
+
+    func test3Oscuro() {
+        prefix = "c"; app.launch(); shot("oscuro_inicio"); tab("Herramientas"); shot("oscuro_herramientas"); tap("Forja"); shot("oscuro_forja"); tap("Objeto"); shot("oscuro_objetos"); tap("Cerrar"); tab("Consola"); shot("oscuro_consola"); tab("Ajustes"); shot("oscuro_ajustes")
     }
 }

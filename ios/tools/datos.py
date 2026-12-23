@@ -64,11 +64,8 @@ def armor(mat, prot, extra=None, unbreakable=True, name="", color="gold", attrs=
         if piece == "boots": en["feather_falling"] = max(4, prot // 10)
         r.append(Forged(f"{mat}_{piece}", 1, en, name, color, unbreakable, False, attrs))
     return r
-ICON = {"Skull": "flame.fill", "Swords": "shield.lefthalf.filled", "BowArrow": "scope", "Trident": "water.waves", "Mace": "hammer.fill", "Stick": "wand.and.rays", "ShieldSword": "shield.fill", "Ninja": "eye.slash.fill",
-        "Scale": "equal.circle.fill", "Flask": "testtube.2", "ShieldHalf": "shield.righthalf.filled", "Axe": "bolt.shield.fill", "Sword": "moon.stars.fill", "Wizard": "wand.and.stars", "Bomb": "burst.fill", "Shovel": "square.stack.3d.up.fill",
-        "Bird": "bird.fill", "Snowman": "snowflake", "Giant": "arrow.up.left.and.arrow.down.right", "Ant": "ant.fill", "Hook": "fish.fill", "Pickaxe": "cube.fill", "Hammer": "hammer.circle.fill", "Torch": "flashlight.on.fill", "Compass": "safari.fill"}
 def Kit(id, name, icon, desc, items, effects=None, group="PvP"):
-    return {"id": id, "name": name, "icon": ICON[icon], "desc": desc, "items": items, "effects": effects or [], "group": group}
+    return {"id": id, "name": name, "icon": "mc." + icon, "desc": desc, "items": items, "effects": effects or [], "group": group}
 out["kits"] = eval("L(" + py(block(f, "val BUILTIN_KITS: List<Kit> by lazy {\n        listOf(")) + ")")
 
 # ---- Comandos
@@ -121,6 +118,24 @@ out["plugins"] = [{"id": a, "name": b_, "desc": c_, "source": d_, "project": e_,
                   re.findall(r'PluginDef\("(\w+)", "([^"]+)", "([^"]+)", "(\w+)", "([\w-]+)", "([^"]+)", (true|false)\)', s)]
 pr = read("tools/Protection.kt")
 out["protection"] = [{"id": a, "title": b_, "plugin": c_, "runtime": d_, "what": e_} for a, b_, c_, d_, e_ in re.findall(r'Item\("(\w+)", "([^"]+)", "([^"]+)", "([^"]+)", "\w+", "([^"]+)"\)', pr)]
+# ---- Iconos del juego (Material Design Icons, Apache 2.0, y los dibujados para CubeHost)
+from fontTools.svgLib.path import parse_path
+from fontTools.pens.recordingPen import RecordingPen
+gi = read("ui/components/GameIcons.kt")
+used = {k["icon"][3:] for k in out["kits"]} | set("Sword Axe Pickaxe Shovel Hoe Spear Turtle Helmet Chestplate Leggings Boots Potion Flask Arrows Arrow Apple Steak Drumstick Bread Bed Torch Mace Trident BowArrow Crossbow WindGust Snowflake Pearl Elytra Shield Hook Shears Fire Water Totem Xp Firework Web Bomb Crystal Stick Compass CubeFull Pine Diamond".split())
+icons = {}
+for m in re.finditer(r'val (\w+) by (?:icon\("\w+", "([^"]+)"\)|lazy\(LazyThreadSafetyMode\.NONE\) \{(.*?)\n    \})', gi, re.S):
+    if m.group(1) not in used: continue
+    d = m.group(2) or re.search(r'addPathNodes\("([^"]+)"\)', m.group(3)).group(1)
+    pen = RecordingPen(); parse_path(d, pen); o = []; f2 = lambda p: f"{p[0]:.2f} {p[1]:.2f}"
+    for op, a in pen.value:
+        if op in ("moveTo", "lineTo"): o.append(("M " if op == "moveTo" else "L ") + f2(a[0]))
+        elif op == "curveTo": o.append("C " + " ".join(map(f2, a)))
+        elif op == "qCurveTo": o.append("Q " + " ".join(map(f2, a)))
+        elif op == "closePath": o.append("Z")
+    icons[m.group(1)] = ("E " if "EvenOdd" in (m.group(3) or "") else "N ") + " ".join(o)
+assert not used - set(icons), used - set(icons)
+out["icons"] = icons
 dst = os.path.join(ROOT, "ios/CubeHost/Resources/datos.json")
 json.dump(out, open(dst, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print({k: len(v) for k, v in out.items()}, os.path.getsize(dst))

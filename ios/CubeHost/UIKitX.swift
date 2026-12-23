@@ -53,12 +53,46 @@ struct Backdrop: View {
     }
 }
 
+/// Iconos de Minecraft (espada, pico, poción…) dibujados con trazos; los demás son SF Symbols.
+struct GameIcon: Shape {
+    let name: String
+    private static var cache: [String: Path] = [:]
+    static func even(_ n: String) -> Bool { GameData.shared.icons[n]?.hasPrefix("E") ?? false }
+    private static func base(_ n: String) -> Path {
+        if let p = cache[n] { return p }
+        var p = Path(), i = 0
+        let t = (GameData.shared.icons[n] ?? "").split(separator: " ")
+        func pt() -> CGPoint { defer { i += 2 }; return i + 1 < t.count ? CGPoint(x: Double(t[i]) ?? 0, y: Double(t[i + 1]) ?? 0) : .zero }
+        while i < t.count {
+            let c = t[i]; i += 1
+            switch c {
+            case "M": p.move(to: pt())
+            case "L": p.addLine(to: pt())
+            case "C": let a = pt(), b = pt(), e = pt(); p.addCurve(to: e, control1: a, control2: b)
+            case "Q": let a = pt(), e = pt(); p.addQuadCurve(to: e, control: a)
+            case "Z": p.closeSubpath()
+            default: break
+            }
+        }
+        cache[n] = p
+        return p
+    }
+    func path(in r: CGRect) -> Path {
+        let k = min(r.width, r.height) / 24
+        return Self.base(name).applying(CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: r.minX, ty: r.minY))
+    }
+}
+
 /// Icono blanco sobre cuadrito de color, como en Ajustes de iOS.
 struct Badge: View {
     let icon: String; let color: Color; var size: CGFloat = 30
     init(_ i: String, _ c: Color, size: CGFloat = 30) { icon = i; color = c; self.size = size }
     var body: some View {
-        Image(systemName: icon).font(.system(size: size * 0.5, weight: .semibold)).foregroundColor(.white).frame(width: size, height: size)
+        Group {
+            if icon.hasPrefix("mc.") { GameIcon(name: String(icon.dropFirst(3))).fill(.white, style: FillStyle(eoFill: GameIcon.even(String(icon.dropFirst(3))))).frame(width: size * 0.62, height: size * 0.62) }
+            else { Image(systemName: icon).font(.system(size: size * 0.5, weight: .semibold)).foregroundColor(.white) }
+        }
+        .frame(width: size, height: size)
             .background(LinearGradient(colors: [color.opacity(0.82), color], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
             .accessibilityHidden(true)
     }
@@ -147,8 +181,8 @@ struct Rings: View {
                 let v = min(max(values[i].0, 0), 1), c = values[i].1
                 ZStack {
                     Circle().stroke(c.opacity(0.18), lineWidth: width)
-                    Circle().trim(from: 0, to: max(v, 0.002)).stroke(AngularGradient(colors: [c.opacity(0.65), c], center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * max(v, 0.05))), style: StrokeStyle(lineWidth: width, lineCap: .round))
-                        .rotationEffect(.degrees(-90)).shadow(color: c.opacity(0.35), radius: 4)
+                    Circle().trim(from: 0, to: v).stroke(AngularGradient(colors: [c.opacity(0.65), c], center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * max(v, 0.05))), style: StrokeStyle(lineWidth: width, lineCap: .round))
+                        .rotationEffect(.degrees(-90)).shadow(color: c.opacity(0.35), radius: 4).opacity(v < 0.005 ? 0 : 1)
                 }
                 .padding(CGFloat(i) * (width + 4) + width / 2)
             }
