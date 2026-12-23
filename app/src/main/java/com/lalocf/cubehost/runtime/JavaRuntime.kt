@@ -64,6 +64,20 @@ object JavaRuntime {
 
     val info = MutableStateFlow<RuntimeInfo?>(null)
 
+    /**
+     * El Java 25 de Termux para teléfonos de 32 bits tiene dos fallos que no dejan encender Paper: un bucle infinito
+     * (se quedaba en "Starting org.bukkit.craftbukkit.Main") y Math.abs/sqrt/sin con resultados basura.
+     * Este repo compila el mismo paquete corregido (.github/workflows/java32.yml) y aquí se usa ese.
+     */
+    private const val FIXED = "https://github.com/LaloCF2/MC-Server/releases/download/natives/openjdk-25-arm"
+    val needsFix: Boolean get() = info.value?.let { arch() == "arm" && it.pkg == "openjdk-25" && !it.version.contains("cubehost") } ?: false
+
+    private suspend fun withFixed(pkgs: Map<String, Pkg>): Map<String, Pkg> {
+        val base = pkgs["openjdk-25"] ?: return pkgs
+        val o = try { Http.json("$FIXED.json") } catch (e: Exception) { throw IOException("no se pudo leer el Java para 32 bits: ${e.message}") }
+        return pkgs + ("openjdk-25" to base.copy(version = o.getString("version"), filename = "$FIXED.deb", sha256 = o.getString("sha256"), size = o.getLong("size")))
+    }
+
     fun load() {
         info.value = try {
             if (AppPaths.runtimeInfo.exists()) {
@@ -107,7 +121,7 @@ object JavaRuntime {
                     } else raw.toString(Charsets.UTF_8)
                     val pkgs = parse(text)
                     if (pkgs.isEmpty()) throw IOException("índice vacío")
-                    val idx = Index(m, pkgs)
+                    val idx = Index(m, if (arch == "arm") withFixed(pkgs) else pkgs)
                     cachedIndex = System.currentTimeMillis() to idx
                     return idx
                 } catch (e: Exception) {
@@ -211,7 +225,7 @@ object JavaRuntime {
             val f = File(dlDir, p.filename.substringAfterLast('/'))
             val ok = f.exists() && f.length() == p.size
             if (!ok) {
-                Http.download("${idx.mirror}/${p.filename}", f, "SHA-256", p.sha256.ifEmpty { null }) { d, _ ->
+                Http.download(if (p.filename.startsWith("https://")) p.filename else "${idx.mirror}/${p.filename}", f, "SHA-256", p.sha256.ifEmpty { null }) { d, _ ->
                     onProgress(
                         InstallProgress(
                             "Descargando Java", "${p.name} (${i + 1}/${pkgs.size})",

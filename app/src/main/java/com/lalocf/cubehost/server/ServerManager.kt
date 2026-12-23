@@ -219,6 +219,17 @@ object ServerManager {
     }
 
     private suspend fun launchProcess(ctx: Context) {
+        lineNum.set(0); LogDoctor.clear(); stackLevel = null
+        if (JavaRuntime.needsFix) {
+            system("Este teléfono es de 32 bits y su Java tiene un fallo que no deja encender Paper. Se cambia por uno corregido (unos 110 MB, solo esta vez)…")
+            bootStage.value = "Descargando Java corregido"
+            try {
+                JavaRuntime.install("openjdk-25") { p -> bootStage.value = p.stage + if (p.fraction >= 0) " ${(p.fraction * 100).toInt()} %" else "" }
+            } catch (e: Exception) {
+                throw IOException("no se pudo cambiar Java. Revisa tu internet y que tengas 500 MB libres. (${e.message})")
+            }
+            system("Java corregido listo")
+        }
         val rt = JavaRuntime.info.value ?: throw IOException("Java no está instalado")
         val javaHome = File(rt.javaHome)
         AppPaths.tmpDir.mkdirs()
@@ -230,7 +241,6 @@ object ServerManager {
 
         File(AppPaths.serverDir, "eula.txt").writeText("# Aceptado desde CubeHost\neula=true\n")
         PropertiesFile.writeDefaults("§aServidor de CubeHost", if (Tuning.lightJava) 5 else 10)
-        lineNum.set(0); LogDoctor.clear(); stackLevel = null
         bootStage.value = "Preparando archivos"; bootStuck.value = false
         AndroidFixes.apply().forEach { system(it) }
         Tuning.apply().takeIf { it.isNotEmpty() }?.let { system("Optimizado para tu teléfono: ${it.joinToString()}") }
@@ -348,6 +358,8 @@ object ServerManager {
                         else "Ya no se intenta solo. Cierra otras apps, quita plugins pesados o usa el modo Fresco en Ajustes.",
                     LogLevel.ERROR,
                 )
+                // Java escribe en la consola qué estaba haciendo cada hilo: sirve para encontrar la causa
+                pidOf(p)?.let { pid -> runCatching { Os.kill(pid, OsConstants.SIGQUIT) }; delay(2500) }
                 userStop = true
                 restarting.value = again
                 p.destroyForcibly()

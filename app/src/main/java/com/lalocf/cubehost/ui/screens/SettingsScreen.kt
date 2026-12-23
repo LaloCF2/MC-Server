@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -156,6 +157,7 @@ fun SettingsScreen(nav: Nav, section: String?, onBack: () -> Unit) {
     val sections = listOf(
         Triple("energia", "Energía y RAM", "Calor, batería y memoria") to (GameIcons.Speed to Palette.Bedrock),
         Triple("servidor", "Encendido y Bedrock", "Arranque, avisos, puerto y skins") to (GameIcons.Server to Palette.Ok),
+        Triple("control", "Control desde otro aparato", "Maneja este servidor desde un iPhone u otro teléfono") to (GameIcons.Server to Palette.Info),
         Triple("version", "Minecraft y Java", "Cambiar de versión o reinstalar Java") to (GameIcons.CubeFull to Palette.Java),
         Triple("actualizaciones", "Actualizaciones y respaldos", "Qué se descarga y se guarda solo") to (Icons.Rounded.SystemUpdate to Palette.Info),
         Triple("apariencia", "Apariencia", "Tema, color y animaciones") to (GameIcons.Palette to MaterialTheme.colorScheme.secondary),
@@ -357,6 +359,7 @@ fun SettingsScreen(nav: Nav, section: String?, onBack: () -> Unit) {
             }
 
                 }
+                "control" -> RemoteControlSection()
                 "permisos" -> {
             val resume by UiBus.resumeTick.collectAsState()
             val power = remember(resume) { com.lalocf.cubehost.tools.Notices.power(ctx) }
@@ -632,6 +635,66 @@ private fun AppUpdateRow() {
                     checking = false; checked = true
                 }
             },
+        )
+    }
+}
+
+/** Datos para manejar este servidor desde CubeHost de iPhone (usa RCON, que ya trae Minecraft). */
+@Composable
+private fun RemoteControlSection() {
+    val ctx = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    val props = remember(tick) { com.lalocf.cubehost.server.PropertiesFile() }
+    val on = props["enable-rcon"] == "true" && !props["rcon.password"].isNullOrBlank()
+    fun newPassword(): String {
+        val abc = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        val r = java.security.SecureRandom()
+        return (1..12).map { abc[r.nextInt(abc.length)] }.joinToString("")
+    }
+    fun save(change: (com.lalocf.cubehost.server.PropertiesFile) -> Unit) {
+        val p = com.lalocf.cubehost.server.PropertiesFile()
+        if (!p.exists) { UiBus.toast("Enciende el servidor una vez primero"); return }
+        change(p); p.save(); tick++
+        if (ServerManager.isActive) UiBus.toast("Se aplica al reiniciar el servidor")
+    }
+    GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+        SettingSwitch(
+            "Permitir el control", "Otro aparato con la contraseña podrá mandar comandos", on,
+            { v ->
+                save { p ->
+                    p["enable-rcon"] = v.toString()
+                    if (v) {
+                        if (p["rcon.password"].isNullOrBlank()) p["rcon.password"] = newPassword()
+                        if (p["rcon.port"].isNullOrBlank()) p["rcon.port"] = "25575"
+                        p["broadcast-rcon-to-ops"] = "false"
+                    }
+                }
+            },
+            GameIcons.Server,
+        )
+    }
+    if (on) {
+        SectionTitle("Escribe esto en el otro aparato")
+        GlassCard(Modifier.fillMaxWidth()) {
+            listOf(
+                "Dirección" to (com.lalocf.cubehost.tools.NetTools.bestLanIp() ?: "Conéctate a una red Wi-Fi"),
+                "Puerto" to (props["rcon.port"] ?: "25575"),
+                "Contraseña" to (props["rcon.password"] ?: ""),
+            ).forEach { (k, v) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(k, style = MaterialTheme.typography.labelMedium, color = Palette.TextDim)
+                        Text(v, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    SoftButton("Copiar", Icons.Rounded.ContentCopy, { copyText(ctx, v, k); UiBus.toast("Copiado") }, tint = Palette.Info)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            SoftButton("Cambiar contraseña", Icons.Rounded.Refresh, { save { p -> p["rcon.password"] = newPassword() } }, tint = Palette.Warn)
+        }
+        Text(
+            "Úsalo solo en tu red Wi-Fi o por VPN: esta conexión no va cifrada. No abras este puerto en el router.",
+            style = MaterialTheme.typography.bodySmall, color = Palette.TextDim, modifier = Modifier.padding(top = 10.dp, start = 4.dp),
         )
     }
 }
