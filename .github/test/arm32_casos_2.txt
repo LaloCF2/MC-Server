@@ -1,0 +1,1 @@
+interprete-largo|1500|700|-XX:+UseSerialGC -Xint

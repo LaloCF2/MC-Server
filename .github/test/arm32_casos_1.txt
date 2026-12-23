@@ -1,0 +1,1 @@
+dep|400|40|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xlog:class+load,exceptions=info:file=vm.log
