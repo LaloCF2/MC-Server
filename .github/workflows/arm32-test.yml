@@ -32,6 +32,12 @@ jobs:
         run: |
           docker run -d --name cel --privileged --platform linux/arm/v7 -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity || docker run -d --name cel --privileged --platform linux/arm -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity
           sleep 5; docker ps -a; docker logs cel | tail -5
-          docker exec cel /entrypoint.sh bash -c "uname -m; getprop ro.product.cpu.abi; yes | pkg update 2>&1 | tail -3; yes | pkg install openjdk-25 2>&1 | tail -5; java -version"
+          cat > /tmp/s32/inst.sh <<'X'
+          export DEBIAN_FRONTEND=noninteractive; P=/data/data/com.termux/files/usr
+          for m in packages-cf.termux.dev/apt/termux-main packages.termux.dev/apt/termux-main grimler.se/termux/termux-main; do
+            for k in 1 2; do echo "deb https://$m stable main" > $P/etc/apt/sources.list; rm -rf $P/var/lib/apt/lists/*; apt-get update 2>&1 | tail -2
+            yes | apt-get install -y -o Dpkg::Options::=--force-confnew openjdk-25 2>&1 | tail -3; command -v java && { java -version; exit 0; }; sleep 10; done; done; exit 1
+          X
+          docker exec cel /entrypoint.sh bash /tmp32/inst.sh
       - name: Encender
         run: docker exec -e HS=330 cel /entrypoint.sh bash /tmp32/arm32_boot.sh "${{ matrix.caso.n }}" ${{ matrix.caso.t }} ${{ matrix.caso.o }}
