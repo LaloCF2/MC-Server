@@ -17,7 +17,7 @@ while IFS='|' read -r name limit opts; do
     if [ $ok = NO ]; then cpu $P; [ -f vm.log ] && tail -12 vm.log | cut -c1-260; fi
     if [ $ok = NO ]; then for k in 1 2 3; do n=$(wc -l < log.txt); kill -3 $P; sleep 3; echo "--- pila $k"; tail -n +$((n+1)) log.txt | awk '/^"ServerMain"|^"Server thread"/{p=1} p{print} /^$/{p=0}' | cut -c1-200 | head -60; done
       echo "--- todo"; tail -n +$((n+1)) log.txt | cut -c1-180 | head -${TODO:-90}; TODO=5; fi
-    for h in hs_err*; do [ -f "$h" ] && { grep -vE '^$' $h | cut -c1-220 | head -150; rm -f $h; }; done
+    for h in hs_err*; do [ -f "$h" ] && { sed -n '/^# Problem/,/^Dynamic libraries/p' $h | grep -vE '^$' | cut -c1-220 | head -${HSL:-260}; rm -f $h; }; done
   fi
   [ $ok = SI ] && { echo stop >&4; for i in $(seq 30); do kill -0 $P 2>/dev/null || break; sleep 1; done; }
   kill -9 $P 2>/dev/null; wait $P 2>/dev/null; exec 4>&-

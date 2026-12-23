@@ -1,1 +1,2 @@
-normal|400|-XX:+UseSerialGC -XX:TieredStopAtLevel=1
+abortar|400|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=2000 -XX:+AbortVMOnSafepointTimeout
+abortar-int|90|-XX:+UseSerialGC -Xint -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=2000 -XX:+AbortVMOnSafepointTimeout
