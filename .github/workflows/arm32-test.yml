@@ -8,7 +8,14 @@ on:
 jobs:
   arm32:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        caso:
+          - { n: volcado, t: 200, o: "-XX:+UnlockDiagnosticVMOptions -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=8000 -XX:+AbortVMOnSafepointTimeout -XX:GuaranteedSafepointInterval=1000 -XX:+ShowHiddenFrames" }
+          - { n: interprete, t: 900, o: "-Xint" }
+          - { n: compilando, t: 150, o: "-XX:+PrintCompilation" }
     steps:
       - uses: actions/checkout@v4
       - name: ¿El procesador entiende 32 bits?
@@ -26,9 +33,5 @@ jobs:
           docker run -d --name cel --privileged --platform linux/arm/v7 -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity || docker run -d --name cel --privileged --platform linux/arm -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity
           sleep 5; docker ps -a; docker logs cel | tail -5
           docker exec cel /entrypoint.sh bash -c "uname -m; getprop ro.product.cpu.abi; yes | pkg update 2>&1 | tail -3; yes | pkg install openjdk-25 2>&1 | tail -5; java -version"
-      - name: Encender como la app
-        if: always()
-        run: docker exec cel /entrypoint.sh bash /tmp32/arm32_boot.sh app 900
-      - name: Encender sin opciones
-        if: always()
-        run: docker exec -e SINOPC=1 -e DUMP=150 cel /entrypoint.sh bash /tmp32/arm32_boot.sh sin_opciones 600
+      - name: Encender
+        run: docker exec -e HS=330 cel /entrypoint.sh bash /tmp32/arm32_boot.sh "${{ matrix.caso.n }}" ${{ matrix.caso.t }} ${{ matrix.caso.o }}
