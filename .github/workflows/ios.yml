@@ -4,6 +4,7 @@ on:
   push:
     paths: ["ios/**", ".github/workflows/ios.yml"]
     branches: [cubehost-inicial, main]
+    tags: [ "v*" ]
 permissions:
   contents: write
 concurrency: { group: ios, cancel-in-progress: true }
@@ -36,6 +37,10 @@ jobs:
           mkdir -p salida && (cd /tmp/ipa && zip -qry9 $GITHUB_WORKSPACE/salida/CubeHost-1.0.0.ipa Payload) && cp salida/CubeHost-1.0.0.ipa salida/CubeHost-1.0.0.tipa && ls -la salida
       - uses: actions/upload-artifact@v4
         with: { name: "CubeHost-ipa-${{ matrix.mac }}", path: salida/CubeHost-1.0.0.ipa }
+      - name: Agregar el IPA a la release (solo tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with: { files: salida/CubeHost-1.0.0.ipa }
       - name: ¿Java de iPhone enciende Paper? (simulador)
         if: always()
         run: |
@@ -60,7 +65,7 @@ jobs:
           xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test2Completo >> /tmp/test.log 2>&1; echo "resultado 2: $?"
           xcrun simctl ui $SIM appearance dark; xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test3Oscuro >> /tmp/test.log 2>&1; echo "resultado 3: $?"
           grep -E "PRUEBA|error:|Test Case.*(passed|failed)" /tmp/test.log | sed "s|$GITHUB_WORKSPACE/||" | cut -c1-260 | sort -u | head -60; ls /tmp/capturas-ios
-          L=$(find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Data -name consola.log | head -1); [ -n "$L" ] && grep -vE '^\s+at ' "$L" | cut -c1-230 | tail -60
+          L=$(find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Data -name consola.log | head -1); [ -n "$L" ] && { echo "--- avisos"; grep -nE "WARN|ERROR|WARNING" "$L" | cut -c1-260 | head -60; echo "--- final"; } && grep -vE '^\s+at ' "$L" | cut -c1-230 | tail -60
       - name: Capturas para revisar
         if: always()
         run: |

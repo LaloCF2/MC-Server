@@ -190,6 +190,7 @@ struct PlacePicker: View {
 struct RulesView: View {
     @ObservedObject private var s = Server.shared
     @State private var values: [String: String] = [:]
+    @State private var missing: Set<String> = []
     @State private var loading = false
     @State private var asking: Preset?
     @State private var q = ""
@@ -207,7 +208,7 @@ struct RulesView: View {
                 }
             }
             ForEach(GameData.shared.rules) { g in
-                let rs = g.rules.filter { q.isEmpty || $0.title.localizedCaseInsensitiveContains(q) || $0.desc.localizedCaseInsensitiveContains(q) }
+                let rs = g.rules.filter { !missing.contains($0.name) }.filter { q.isEmpty || $0.title.localizedCaseInsensitiveContains(q) || $0.desc.localizedCaseInsensitiveContains(q) }
                 if !rs.isEmpty { Section { ForEach(rs) { r in rule(r) } } header: { Label(g.name, systemImage: g.icon) } }
             }
         }
@@ -237,7 +238,9 @@ struct RulesView: View {
         for r in GameData.shared.rules.flatMap(\.rules) {
             if Task.isCancelled { return }
             let n = old ? (r.legacy ?? r.name) : r.name
-            guard let m = (await s.ask("gamerule \(n)", timeout: 1.2, quiet: 0.05)).joined(separator: " ").match("(?:set to|is|:) ?(true|false|\\d+)") else { continue }
+            let a = (await s.ask("gamerule \(n)", timeout: 1.2, settle: 0) { $0.has("Game ?rule |Incorrect argument") }).joined(separator: " ")
+            if a.contains("Incorrect argument") { missing.insert(r.name); continue }
+            guard let m = a.match("(?:set to|is|:) ?(true|false|\\d+)") else { continue }
             values[r.name] = old && r.inverted ? (m[1] == "true" ? "false" : "true") : m[1]
         }
     }

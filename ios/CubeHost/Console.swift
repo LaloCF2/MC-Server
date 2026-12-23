@@ -117,7 +117,7 @@ struct IssueRow: View {
         } label: {
             HStack(spacing: 12) {
                 Badge(i.grade.icon, i.grade.color, size: 34)
-                VStack(alignment: .leading, spacing: 2) { Text(i.title).font(.subheadline.bold()).foregroundColor(.primary); Text("Línea \(i.line) · \(i.source)" + (i.count > 1 ? " · se repitió \(i.count) veces" : "")).font(.caption).foregroundColor(.secondary) }
+                VStack(alignment: .leading, spacing: 2) { Text(i.title).font(.subheadline.bold()).foregroundColor(.primary); if i.title.hasSuffix("del servidor") || i.title == "Advertencia" { Text(i.text).font(.caption).foregroundColor(.secondary).lineLimit(2) }; Text("Línea \(i.line) · \(i.source)" + (i.count > 1 ? " · se repitió \(i.count) veces" : "")).font(.caption).foregroundColor(.secondary) }
             }
         }
     }

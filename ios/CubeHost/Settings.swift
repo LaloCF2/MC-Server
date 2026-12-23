@@ -59,7 +59,7 @@ struct RemoteView: View {
             Section {
                 TextField("Dirección, por ejemplo 192.168.1.70", text: $prefs.c.remote.host).keyboardType(.numbersAndPunctuation).disableAutocorrection(true).textInputAutocapitalization(.never)
                 HStack { Text("Puerto"); Spacer(); TextField("25575", value: $prefs.c.remote.port, format: .number.grouping(.never)).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
-                SecureField("Contraseña", text: $prefs.c.remote.password)
+                TextField("Contraseña", text: $prefs.c.remote.password).disableAutocorrection(true).textInputAutocapitalization(.never)
             } footer: { Text("En CubeHost de Android: Ajustes → Control desde otro aparato. Ahí salen estos tres datos.\n\nEn otro servidor: activa enable-rcon y pon rcon.password en server.properties.\n\nÚsalo en tu misma red Wi-Fi o por VPN: la contraseña viaja sin cifrar.") }
             Section { Big("Usar y conectar", "antenna.radiowaves.left.and.right") { hideKeyboard(); prefs.c.mode = .remote; Router.shared.tab = 0; Server.shared.start() }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(prefs.c.remote.host.isEmpty || prefs.c.remote.password.isEmpty || Server.shared.active) }
         }
@@ -162,7 +162,7 @@ struct SetupView: View {
             VStack(spacing: 14) {
                 TextField("Dirección, por ejemplo 192.168.1.70", text: $prefs.c.remote.host).keyboardType(.numbersAndPunctuation).disableAutocorrection(true).textInputAutocapitalization(.never)
                 Divider(); TextField("Puerto", value: $prefs.c.remote.port, format: .number.grouping(.never)).keyboardType(.numberPad)
-                Divider(); SecureField("Contraseña", text: $prefs.c.remote.password)
+                Divider(); TextField("Contraseña", text: $prefs.c.remote.password).disableAutocorrection(true).textInputAutocapitalization(.never)
             }
             .padding(18).glass()
             Text("En CubeHost de Android ve a Ajustes → Control desde otro aparato. Ahí salen estos datos. También puedes ponerlos después.").font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)

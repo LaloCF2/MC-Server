@@ -217,7 +217,8 @@ struct Player: Identifiable, Hashable {
 
     private func handle(_ s: String) -> LogLine? {
         let line = s.trimmingCharacters(in: .newlines)
-        if line.trimmed.isEmpty { return nil }
+        // iOS mete sus propios avisos en la salida del servidor; no son de Minecraft
+        if line.trimmed.isEmpty || line.has("^\\d{4}-\\d\\d-\\d\\d [\\d:.+-]+ \\w+\\[\\d+:\\w+]") { return nil }
         lastLine = Date()
         listeners.values.forEach { $0(line) }
         track(line)
@@ -324,7 +325,7 @@ struct Player: Identifiable, Hashable {
     }
 
     /// Manda un comando y espera la respuesta.
-    func ask(_ cmd: String, timeout: Double = 5, quiet: Double = 0.5, until: ((String) -> Bool)? = nil) async -> [String] {
+    func ask(_ cmd: String, timeout: Double = 5, quiet: Double = 0.5, settle: Double = 0.35, until: ((String) -> Bool)? = nil) async -> [String] {
         guard online else { return [] }
         if remote { return await rconRun(cmd) }
         let id = UUID(); var out: [String] = []; var last = Date(), done = false; let t0 = Date()
@@ -333,7 +334,7 @@ struct Player: Identifiable, Hashable {
         while Date().timeIntervalSince(t0) < timeout {
             try? await Task.sleep(nanoseconds: 60_000_000)
             let still = Date().timeIntervalSince(last)
-            if done && still > 0.35 { break }
+            if done && still >= settle { break }
             if until == nil, !out.isEmpty, still > quiet { break }
         }
         listeners[id] = nil

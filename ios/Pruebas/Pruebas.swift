@@ -22,6 +22,8 @@ final class Pruebas: XCTestCase {
         }
         let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch
         if c.exists { for _ in 0..<6 where !c.isHittable { app.swipeUp(velocity: .slow) }; if c.isHittable { c.tap(); return true } }
+        // Las listas largas solo crean lo que se ve: hay que bajar para encontrarlo
+        for _ in 0..<5 { app.swipeUp(velocity: .slow); if app.buttons[s].firstMatch.isHittable { app.buttons[s].firstMatch.tap(); return true } }
         log("FALLA no encontré \(s)"); XCTFail("no encontré \(s)"); return false
     }
     private func back() { let b = app.navigationBars.buttons.firstMatch; if b.exists { b.tap(); usleep(500_000) } }
@@ -33,7 +35,7 @@ final class Pruebas: XCTestCase {
         shot("bienvenida_bloqueada")
         XCTAssertFalse(app.buttons["Crear servidor aquí"].exists, "sin jailbreak no debe ofrecer el servidor local")
         tap("Controlar un servidor"); shot("control_remoto")
-        let ip = app.textFields.firstMatch; ip.tap(); ip.typeText("127.0.0.1"); let pw = app.secureTextFields.firstMatch; pw.tap(); pw.typeText("prueba123")
+        let ip = app.textFields.firstMatch; ip.tap(); ip.typeText("127.0.0.1"); let pw = app.textFields["Contraseña"].firstMatch; pw.tap(); pw.typeText("prueba123")
         shot("control_datos"); tap("Listo")
         let on = app.staticTexts["En línea"].waitForExistence(timeout: 30); log(on ? "OK control remoto conectado" : "FALLA control remoto"); XCTAssertTrue(on); sleep(3); shot("remoto_en_linea")
         tab("Consola"); let f = app.textFields.firstMatch; f.tap(); f.typeText("list\n"); sleep(2)
@@ -60,7 +62,7 @@ final class Pruebas: XCTestCase {
         log(ans ? "OK contesta comandos" : "FALLA no contestó list"); XCTAssertTrue(ans)
         tab("Jugadores"); shot("jugadores")
         tab("Herramientas"); scroll("herramientas", 1); app.swipeDown()
-        tap("Control del mundo"); sleep(2); scroll("mundo", 3); app.swipeDown(); app.swipeDown()
+        tap("Control del mundo"); sleep(2); scroll("mundo", 3); app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast)
         tap("Buscar el más cercano"); let fnd = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' bloques' AND label BEGINSWITH 'Aldea'")).firstMatch.waitForExistence(timeout: 30); log(fnd ? "OK encuentra una aldea" : "FALLA no encontró aldea"); shot("aldea"); back()
         tap("Reglas del juego"); sleep(6); scroll("reglas", 1); back()
         tap("Protección"); sleep(2); scroll("proteccion", 1); back()

@@ -82,7 +82,7 @@ struct Issue: Identifiable, Hashable {
     private func generic(_ l: LogLine, _ clean: String) {
         let src = source(l.text), body = clean.replacing(rx: "^\\[[^\\]]+]\\s*", with: ""), err = l.level == .error
         let key = src + body.replacing(rx: "[\\d.]+|0x\\w+|\"[^\"]*\"", with: "#").prefix(70)
-        put(Issue(id: String(key), grade: err ? .error : .warn, title: src == "Servidor" ? (err ? "Error del servidor" : "Advertencia del servidor") : (err ? "\(src) reportó un error" : "\(src) avisa algo"),
+        put(Issue(id: String(key), grade: err ? .error : .warn, title: src == "Servidor" ? (err ? "Error del servidor" : "Advertencia") : (err ? "\(src) reportó un error" : "\(src) avisa algo"),
                   meaning: "Dice: " + body.prefix(180), solution: src == "Servidor" ? "Si todo funciona bien, puedes ignorarlo. Si no, abre la línea en la consola y comparte esa parte." : "Si \(src) funciona bien, ignóralo. Si no, actualízalo en Plugins.",
                   source: src, line: l.num, lastLine: l.num, lineId: l.id, text: body, fix: src == "Servidor" ? "NONE" : "PLUGINS"))
     }
