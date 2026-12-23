@@ -38,6 +38,7 @@ jobs:
           docker exec cel /entrypoint.sh bash /tmp32/inst.sh
           # El Java corregido que usa CubeHost en 32 bits
           curl -fsSL --retry 4 -o /tmp/s32/fix.deb https://github.com/LaloCF2/MC-Server/releases/download/natives/openjdk-25-arm.deb; chmod 666 /tmp/s32/fix.deb
+          mkdir -p /tmp/s32/nat; curl -fsSL -o /tmp/s32/nat/libdatachannel-java.so https://github.com/LaloCF2/MC-Server/releases/download/natives/libdatachannel-java-armeabi-v7a.so; chmod -R 777 /tmp/s32/nat
           docker exec cel /entrypoint.sh bash -c 'dpkg -i --force-all /tmp32/fix.deb 2>&1 | tail -3; java -version'
       - name: Encender con cada opción
         if: env.NO32 != '1'
