@@ -1,0 +1,34 @@
+name: Sondeo iPhone (Java)
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/ios-probe.yml", "ios/helper/**"]
+jobs:
+  java:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sw_vers; uname -m; xcodebuild -version; ls /Applications | grep Xcode; sysctl -n hw.memsize; xcrun simctl list runtimes; xcrun simctl list devices available | grep -i iphone | head -20
+      - name: Java 25 de iOS
+        run: |
+          set -x; mkdir -p /tmp/j && cd /tmp/j
+          curl -fsSLI https://assets.angelauramc.dev/openjdk/ios-arm64/jre25-ios-aarch64.zip | head -20
+          curl -fsSL -o jre.zip https://assets.angelauramc.dev/openjdk/ios-arm64/jre25-ios-aarch64.zip && ls -la jre.zip && unzip -q jre.zip -d z && find z -maxdepth 2 | head; 
+          T=$(find z -name '*.tar.xz' | head -1); mkdir -p jre; if [ -n "$T" ]; then tar xf $T -C jre; else cp -R z/* jre/; fi
+          cd jre; find . -type f | head -100; cat release; du -sh .; vtool -show-build lib/libjli.dylib; find . -name '*.dylib' | xargs -n1 otool -L | sort | uniq -c | sort -rn | head -40
+      - name: Adaptarlo al simulador y encender Paper
+        run: |
+          set -x; cd /tmp/j; export JH=/tmp/j/jre
+          find jre -type f | while read f; do if file "$f" | grep -q Mach-O; then vtool -arch arm64 -set-build-version 7 15.0 18.0 -replace -output "$f" "$f" 2>&1 | grep -v warning; codesign -f -s - "$f" 2>/dev/null; fi; done
+          vtool -show-build jre/lib/libjli.dylib
+          xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=15.0 -o cubejava $GITHUB_WORKSPACE/ios/helper/main.c && codesign -f -s - cubejava
+          D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in sorted(d.items()) if 'iOS' in k for x in v if 'iPhone' in x['name']][-1])")
+          xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
+          xcrun simctl spawn $D /tmp/j/cubejava $JH -version || true
+          xcrun simctl spawn $D /tmp/j/cubejava $JH -XshowSettings:properties -version 2>&1 | grep -E "os\.|java.vm|tmpdir|user.home" || true
+          mkdir -p /tmp/j/server && cd /tmp/j/server && python3 $GITHUB_WORKSPACE/.github/test/get_server.py geyser floodgate; echo eula=true > eula.txt; printf 'view-distance=4\nsimulation-distance=3\n' > server.properties
+          mkfifo in; (sleep 420 > in &) 
+          (cd /tmp/j/server; xcrun simctl spawn $D /tmp/j/cubejava $JH -Duser.dir=/tmp/j/server -Djava.io.tmpdir=/tmp/j/server -Xms128M -Xmx1024M -XX:+UseSerialGC -XX:+UnlockExperimentalVMOptions -XX:+DisablePrimordialThreadGuardPages -XX:-UseCompressedClassPointers -Dterminal.jline=false -Dterminal.ansi=false -jar /tmp/j/server/paper.jar --nogui < in > log.txt 2>&1 &)
+          for i in $(seq 80); do sleep 5; grep -q 'Done (' log.txt && break; done
+          sleep 5; cat log.txt | cut -c1-300 | head -250; ps aux | grep cubejava | head -3
