@@ -3,31 +3,24 @@ name: Prueba en 32 bits
 on:
   workflow_dispatch:
   push:
-    paths: [".github/workflows/arm32-test.yml", ".github/test/arm32_boot.sh"]
+    paths: [".github/workflows/arm32-test.yml", ".github/test/arm32*"]
 
 jobs:
   arm32:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        caso:
-          - { n: volcado, t: 200, o: "-XX:+UnlockDiagnosticVMOptions -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=8000 -XX:+AbortVMOnSafepointTimeout -XX:GuaranteedSafepointInterval=1000 -XX:+ShowHiddenFrames" }
-          - { n: interprete, t: 900, o: "-Xint" }
-          - { n: compilando, t: 150, o: "-XX:+PrintCompilation" }
     steps:
       - uses: actions/checkout@v4
       - name: ¿El procesador entiende 32 bits?
         run: lscpu | grep -iE "op-mode|model name|vendor"; uname -a; free -m | head -2
       - name: Emulación si hace falta
         run: |
-          if ! lscpu | grep -q "32-bit"; then docker run --privileged --rm tonistiigi/binfmt --install arm; fi
+          if ! lscpu | grep -q "32-bit"; then echo "::error::Esta máquina no tiene 32 bits, hay que repetir"; exit 1; fi
       - name: Bajar Paper y plugins
         run: |
           mkdir -p /tmp/s32/server && cd /tmp/s32/server && python3 $GITHUB_WORKSPACE/.github/test/get_server.py geyser floodgate
           echo eula=true > eula.txt; printf 'view-distance=4\nsimulation-distance=3\n' > server.properties
-          cp $GITHUB_WORKSPACE/.github/test/arm32_boot.sh /tmp/s32/; chmod -R 777 /tmp/s32
+          cp $GITHUB_WORKSPACE/.github/test/arm32* /tmp/s32/; chmod -R 777 /tmp/s32
       - name: Termux de 32 bits
         run: |
           docker run -d --name cel --privileged --platform linux/arm/v7 -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity || docker run -d --name cel --privileged --platform linux/arm -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity
@@ -39,5 +32,5 @@ jobs:
             yes | apt-get install -y -o Dpkg::Options::=--force-confnew openjdk-25 2>&1 | tail -3; command -v java && { java -version; exit 0; }; sleep 10; done; done; exit 1
           X
           docker exec cel /entrypoint.sh bash /tmp32/inst.sh
-      - name: Encender
-        run: docker exec -e HS=330 cel /entrypoint.sh bash /tmp32/arm32_boot.sh "${{ matrix.caso.n }}" ${{ matrix.caso.t }} ${{ matrix.caso.o }}
+      - name: Encender con cada opción
+        run: docker exec cel /entrypoint.sh bash /tmp32/arm32_casos.sh /tmp32/arm32_casos.txt

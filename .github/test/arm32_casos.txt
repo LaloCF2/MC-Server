@@ -1,0 +1,8 @@
+gdb-serial|200|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xlog:safepoint*=debug,handshake*=debug:file=vm.log
+handshake|200|-XX:+UseSerialGC -XX:HandshakeTimeout=5000
+interprete|420|-XX:+UseSerialGC -Xint
+otro-gc|200|-XX:+UseParallelGC
+sin-deopt|200|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-UseInlineCaches
+locking0|200|-XX:+UseSerialGC -XX:LockingMode=0
+locking1|200|-XX:+UseSerialGC -XX:LockingMode=1
+un-nucleo|200|-XX:+UseSerialGC -XX:ActiveProcessorCount=1
