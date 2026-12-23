@@ -1,0 +1,17 @@
+name: Revisar Swift (rápido)
+# Busca errores del código de iPhone en Linux, sin esperar una Mac.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ios/CubeHost/**", ".github/workflows/ios-revisar.yml"]
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          swift --version
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/sdks && cd /tmp/sdks && git sparse-checkout set iPhoneOS16.5.sdk
+          cd $GITHUB_WORKSPACE/ios/CubeHost
+          swiftc -typecheck -D LINT -swift-version 5 -target arm64-apple-ios16.0 -sdk /tmp/sdks/iPhoneOS16.5.sdk -import-objc-header Bridge.h -parse-as-library *.swift 2>&1 | grep -v "^/tmp/sdks" > /tmp/e.txt; grep -E "error:" /tmp/e.txt | sort -u | sed "s|$GITHUB_WORKSPACE/||" | head -90; tail -40 /tmp/e.txt; ! grep -q "error:" /tmp/e.txt

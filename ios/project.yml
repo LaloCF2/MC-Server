@@ -1,0 +1,45 @@
+name: CubeHost
+options: { bundleIdPrefix: com.lalocf, deploymentTarget: { iOS: "15.0" }, createIntermediateGroups: true }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGNING_ALLOWED: "NO"
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+targets:
+  CubeHost:
+    type: application
+    platform: iOS
+    sources: [CubeHost]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lalocf.cubehost
+        SWIFT_OBJC_BRIDGING_HEADER: CubeHost/Bridge.h
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: CubeHost/Info.plist
+      properties:
+        CFBundleDisplayName: CubeHost
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: es
+        CFBundleLocalizations: [es]
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSLocalNetworkUsageDescription: Para conectarse con tu servidor de Minecraft en la misma red.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  Pruebas:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Pruebas]
+    dependencies: [{ target: CubeHost }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.lalocf.cubehost.pruebas, GENERATE_INFOPLIST_FILE: "YES", CODE_SIGNING_ALLOWED: "YES", CODE_SIGN_IDENTITY: "-" } }
+schemes:
+  CubeHost:
+    build: { targets: { CubeHost: all, Pruebas: [test] } }
+    test: { targets: [Pruebas] }

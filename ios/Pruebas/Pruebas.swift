@@ -1,0 +1,71 @@
+import XCTest
+
+/// Recorre la app en el simulador, enciende el servidor de verdad y guarda capturas en /tmp/capturas-ios.
+final class Pruebas: XCTestCase {
+    private var n = 0
+    private let dir = ProcessInfo.processInfo.environment["CAPTURAS"] ?? "/tmp/capturas-ios"
+    private var app = XCUIApplication()
+    override func setUp() { continueAfterFailure = true; try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true) }
+    private func shot(_ name: String) {
+        usleep(700_000); n += 1
+        try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: String(format: "%@/%@%02d_%@.png", dir, prefix, n, name)))
+    }
+    private var prefix = ""
+    private func log(_ s: String) { NSLog("PRUEBA %@", s) }
+    @discardableResult private func tap(_ s: String, wait: Double = 4) -> Bool {
+        for q in [app.buttons, app.staticTexts, app.cells, app.switches] {
+            let e = q[s].firstMatch
+            if e.waitForExistence(timeout: q === app.buttons ? wait : 0.3) {
+                for _ in 0..<6 where !e.isHittable { app.swipeUp(velocity: .slow) }
+                if e.isHittable { e.tap(); return true }
+            }
+        }
+        let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch
+        if c.exists { for _ in 0..<6 where !c.isHittable { app.swipeUp(velocity: .slow) }; if c.isHittable { c.tap(); return true } }
+        log("FALLA no encontré \(s)"); XCTFail("no encontré \(s)"); return false
+    }
+    private func back() { let b = app.navigationBars.buttons.firstMatch; if b.exists { b.tap(); usleep(500_000) } }
+    private func tab(_ s: String) { let b = app.tabBars.buttons[s]; if b.waitForExistence(timeout: 3) { b.tap() } else { tap(s) }; usleep(500_000) }
+    private func scroll(_ name: String, _ k: Int) { shot(name); for i in 0..<k { app.swipeUp(); shot("\(name)_\(i + 2)") } }
+
+    func test1SinJailbreak() {
+        prefix = "a"; app.launchEnvironment = ["CUBE_LOCKED": "1"]; app.launch()
+        shot("bienvenida_bloqueada")
+        XCTAssertFalse(app.buttons["Crear servidor aquí"].exists, "sin jailbreak no debe ofrecer el servidor local")
+        tap("Controlar un servidor"); shot("control_remoto"); app.terminate()
+    }
+
+    func test2Completo() {
+        prefix = "b"; app.launch(); shot("bienvenida")
+        guard tap("Crear servidor aquí", wait: 15) else { return }
+        shot("preparar"); tap("Descargar"); shot("descargando")
+        XCTAssertTrue(app.buttons["Empezar"].waitForExistence(timeout: 240), "descarga"); 
+        app.switches.firstMatch.tap(); if app.switches.firstMatch.value as? String == "0" { app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+        shot("listo"); tap("Empezar"); shot("inicio"); app.swipeUp(); shot("inicio_2"); app.swipeUp(); shot("inicio_3"); app.swipeDown(); app.swipeDown()
+        app.buttons["encender"].firstMatch.tap(); sleep(3); shot("encendiendo")
+        let on = app.staticTexts["En línea"].waitForExistence(timeout: 900)
+        log(on ? "OK servidor en línea" : "FALLA el servidor no encendió"); XCTAssertTrue(on)
+        sleep(4); shot("en_linea")
+        tab("Consola"); shot("consola"); tap("Problemas"); shot("problemas"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'En vivo'")).firstMatch.tap()
+        let f = app.textFields.firstMatch; f.tap(); f.typeText("list\n"); sleep(2); shot("consola_comando")
+        let ans = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'players online'")).firstMatch.waitForExistence(timeout: 5)
+        log(ans ? "OK contesta comandos" : "FALLA no contestó list"); XCTAssertTrue(ans)
+        tab("Jugadores"); shot("jugadores")
+        tab("Herramientas"); scroll("herramientas", 1); app.swipeDown()
+        tap("Control del mundo"); sleep(2); scroll("mundo", 3); app.swipeDown(); app.swipeDown(); app.swipeDown()
+        tap("Buscar el más cercano"); let fnd = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' bloques' AND label BEGINSWITH 'Aldea'")).firstMatch.waitForExistence(timeout: 30); log(fnd ? "OK encuentra una aldea" : "FALLA no encontró aldea"); shot("aldea"); back()
+        tap("Reglas del juego"); sleep(6); scroll("reglas", 1); back()
+        tap("Protección"); sleep(2); scroll("proteccion", 1); back()
+        tap("Forja"); shot("forja"); tap("Encantamientos"); shot("encantamientos"); tap("Listo"); tap("Objeto"); shot("objetos"); tap("Cerrar")
+        app.swipeDown(); tap("Kits"); shot("kits"); tap("Guerrero"); shot("kit"); tap("Cerrar"); app.swipeDown(); tap("Efectos"); shot("efectos"); back()
+        tap("Arena PvP"); scroll("arena", 1); back()
+        tap("Comandos"); shot("comandos"); back()
+        tap("Plugins"); shot("plugins"); tap("Buscar"); sleep(1); shot("plugins_buscar"); back()
+        tap("Mundos y respaldos"); tap("Respaldar ahora"); sleep(14); shot("mundos"); back()
+        tap("Propiedades"); shot("propiedades"); back(); tap("Archivos"); shot("archivos"); back()
+        tab("Ajustes"); scroll("ajustes", 1); app.swipeDown(); tap("Energía y RAM"); shot("energia"); back()
+        XCUIDevice.shared.appearance = .dark; tab("Servidor"); app.swipeDown(); shot("oscuro_inicio"); tab("Herramientas"); shot("oscuro_herramientas")
+        tab("Servidor"); app.buttons["encender"].firstMatch.tap(); shot("apagar"); tap("Guardar y apagar")
+        let off = app.staticTexts["Apagado"].waitForExistence(timeout: 60); log(off ? "OK se apaga bien" : "FALLA no se apagó"); shot("apagado")
+    }
+}
