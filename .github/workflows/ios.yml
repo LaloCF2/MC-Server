@@ -1,0 +1,61 @@
+name: Compilar IPA
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+    branches: [cubehost-inicial, main]
+permissions:
+  contents: write
+concurrency: { group: ios, cancel-in-progress: true }
+jobs:
+  ipa:
+    # Las Mac de GitHub a veces se saturan: se piden dos tipos y sirve la primera que toque
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, xcode-27] } }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Herramientas
+        run: sw_vers -productVersion; xcodebuild -version; brew install xcodegen ldid 2>&1 | tail -2; which xcodegen ldid
+      - name: Compilar la app
+        run: |
+          cd ios && xcodegen -q && set -o pipefail
+          xcodebuild -project CubeHost.xcodeproj -target CubeHost -configuration Release -sdk iphoneos SYMROOT=/tmp/b CODE_SIGNING_ALLOWED=NO build > /tmp/dev.log 2>&1 || { grep -E "error:" /tmp/dev.log | sort -u | sed "s|$GITHUB_WORKSPACE/||" | head -90; tail -25 /tmp/dev.log; exit 1; }
+          ls /tmp/b/Release-iphoneos/CubeHost.app
+      - name: Java y librerías
+        run: ios/tools/preparar_java.sh /tmp/j
+      - name: Armar el IPA
+        run: |
+          mkdir -p /tmp/ipa/Payload && cp -R /tmp/b/Release-iphoneos/CubeHost.app /tmp/ipa/Payload/ && A=/tmp/ipa/Payload/CubeHost.app
+          cp -R /tmp/j/dev/java /tmp/j/dev/natives /tmp/j/dev/cubejava $A/
+          find $A -type f | while read -r f; do file -b "$f" | grep -q Mach-O && ldid -S "$f"; done
+          ldid -Sios/permisos.plist $A/cubejava; ldid -Sios/permisos.plist $A/CubeHost
+          ldid -e $A/CubeHost | grep -c "<true/>"
+          mkdir -p salida && (cd /tmp/ipa && zip -qry9 $GITHUB_WORKSPACE/salida/CubeHost-1.0.0.ipa Payload) && cp salida/CubeHost-1.0.0.ipa salida/CubeHost-1.0.0.tipa && ls -la salida
+      - uses: actions/upload-artifact@v4
+        with: { name: "CubeHost-ipa-${{ matrix.mac }}", path: salida/CubeHost-1.0.0.ipa }
+      - name: ¿Java de iPhone enciende Paper? (simulador)
+        run: |
+          set +e; D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[(k,x['name'],x['udid']) for k,v in sorted(d.items()) if '.iOS-' in k for x in v if 'iPhone' in x['name']]; p=[x for x in l if x[1] in('iPhone 17','iPhone 16')] or l; print(p[-1][2])")
+          echo "SIM=$D" >> $GITHUB_ENV; xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
+          cd /tmp/j/srv; echo eula=true > eula.txt; printf 'view-distance=4\nsimulation-distance=3\n' > server.properties; rm -f in; mkfifo in; (sleep 400 > in &)
+          export SIMCTL_CHILD_CUBE_CWD=/tmp/j/srv; J="xcrun simctl spawn $D /tmp/j/sim/cubejava /tmp/j/sim/java 0"
+          $J -XshowSettings:properties -version 2>&1 | grep -E "os\.|java\.vm|Runtime|tmpdir"
+          ($J -Djava.io.tmpdir=/tmp/j -Xms128M -Xmx1200M -Xss1M -XX:+UseSerialGC -XX:+UnlockExperimentalVMOptions -XX:+DisablePrimordialThreadGuardPages -Djava.library.path=/tmp/j/sim/natives -Dlibdatachannel.native.datachannel-java.path=/tmp/j/sim/natives/libdatachannel-java.dylib -Dterminal.jline=false -Dterminal.ansi=false -jar paper.jar --nogui < in > log.txt 2>&1 &)
+          for i in $(seq 70); do sleep 5; grep -q 'Done (' log.txt && break; done; sleep 8
+          grep -vE '^\s+at ' log.txt | cut -c1-260 | head -120; ps -axo rss,command | grep "[c]ubejava /tmp" | head -2 | cut -c1-120; pkill -9 -f cubejava; true
+      - name: Probar la app en el simulador
+        run: |
+          set +e; cd ios
+          xcodebuild build-for-testing -project CubeHost.xcodeproj -scheme CubeHost -destination "id=$SIM" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- > /tmp/sim.log 2>&1 || { grep -E "error:" /tmp/sim.log | sort -u | head -40; tail -20 /tmp/sim.log; exit 1; }
+          A=/tmp/dd/Build/Products/Debug-iphonesimulator/CubeHost.app; cp -R /tmp/j/sim/java /tmp/j/sim/natives /tmp/j/sim/cubejava $A/; codesign -f -s - $A
+          mkdir -p /tmp/capturas-ios; R=$(ls /tmp/dd/Build/Products/*.xctestrun | head -1)
+          xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" > /tmp/test.log 2>&1; echo "resultado $?"
+          grep -E "PRUEBA|error:|Test Case.*(passed|failed)" /tmp/test.log | sed "s|$GITHUB_WORKSPACE/||" | cut -c1-260 | sort -u | head -60; ls /tmp/capturas-ios
+          L=$(find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Data -name consola.log | head -1); [ -n "$L" ] && grep -vE '^\s+at ' "$L" | cut -c1-230 | tail -60
+      - name: Capturas para revisar
+        if: always()
+        run: |
+          mkdir -p /tmp/c && cd /tmp/c && for f in /tmp/capturas-ios/*.png; do [ -f "$f" ] && sips -Z 1100 -s format jpeg -s formatOptions 70 "$f" --out "$(basename "${f%.png}").jpg" >/dev/null; done
+          ls | head -1 | grep -q . || exit 0
+          git init -q . && git checkout -qb x && git add -A && git -c user.name=CI -c user.email=ci@users.noreply.github.com commit -qm "Capturas de iPhone" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" x:capturas-prueba-full
