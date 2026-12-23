@@ -23,7 +23,7 @@ jobs:
         run: |
           mkdir -p /tmp/s32/server && cd /tmp/s32/server && python3 $GITHUB_WORKSPACE/.github/test/get_server.py geyser floodgate
           echo eula=true > eula.txt; printf 'view-distance=4\nsimulation-distance=3\n' > server.properties
-          cp $GITHUB_WORKSPACE/.github/test/arm32* /tmp/s32/; chmod -R 777 /tmp/s32
+          cp $GITHUB_WORKSPACE/.github/test/{arm32*,Mate.java} /tmp/s32/; chmod -R 777 /tmp/s32
       - name: Termux de 32 bits
         if: env.NO32 != '1'
         run: |
@@ -48,4 +48,5 @@ jobs:
               grep -E 'libjvm|r-x' /proc/$HP/maps | head -30 >> /tmp/g.txt || sudo cat /proc/$HP/maps | grep -E 'libjvm|r-x' | head -30 >> /tmp/g.txt
               sudo perf --version >> /tmp/g.txt 2>&1
               grep -vE 'debugging symbols|warning' /tmp/g.txt | tail -190 | sudo tee /tmp/s32/server/gdb.txt >/dev/null; sudo touch /tmp/s32/server/depurado; sudo chmod 666 /tmp/s32/server/*; fi; sleep 1; done ) &
+          if [ ${{ matrix.casos }} = 2 ]; then docker exec cel /entrypoint.sh bash /tmp32/arm32_mate.sh; exit 0; fi
           docker exec cel /entrypoint.sh bash /tmp32/arm32_casos.sh /tmp32/arm32_casos_${{ matrix.casos }}.txt; kill %1 || true

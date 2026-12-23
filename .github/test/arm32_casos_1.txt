@@ -1,1 +1,2 @@
-sin-perfil-exc|900|200|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-ProfileExceptionHandlers -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -Dio.netty.allocator.numDirectArenas=1 -Dio.netty.allocator.numHeapArenas=1 -Dio.netty.allocator.maxOrder=9
+c1-sin-atajos|600|200|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-ProfileExceptionHandlers -XX:-InlineIntrinsics
+c1-sin-mate|600|200|-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-ProfileExceptionHandlers -XX:DisableIntrinsic=_dsin,_dcos,_dtan,_dlog,_dlog10,_dexp,_dpow,_dabs,_dsqrt,_fmaD,_fmaF,_minD,_maxD,_minF,_maxF

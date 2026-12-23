@@ -1,1 +1,1 @@
-nada|1|1|-version
+interprete|1500|900|-XX:+UseSerialGC -Xint
