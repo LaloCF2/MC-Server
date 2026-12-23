@@ -13,8 +13,9 @@ while IFS='|' read -r name limit CALLADO opts; do
     n=$(wc -l < log.txt); [ "$n" != "$n0" ] && { n0=$n; last=$now; }; [ $((now-last)) -ge ${CALLADO:-45} ] && break; [ $now -ge $limit ] && break; done
   echo "=== $name: encendio=$ok segundos=$now lineas=$(wc -l < log.txt) · $opts"
   if [ $ok != SI ]; then
-    grep -vE 'INFO]: Loading|^$' log.txt | tail -${COLA:-130} | cut -c1-260
+    grep -vE 'INFO]: Loading|^$' log.txt | tail -${COLA:-15} | cut -c1-260
     if [ $ok = NO ]; then cpu $P; [ -f vm.log ] && tail -12 vm.log | cut -c1-260; fi
+    [ $ok = MURIO ] && grep -nE -B2 -A28 'Exception|^Description|Error:' crash-reports/*.txt 2>/dev/null | cut -c1-260 | head -110; rm -rf crash-reports
     if [ $ok = NO ] && [ "${name#dep}" != "$name" ]; then
       ls /proc/$P/task | while read t; do echo "$t $(cat /proc/$P/task/$t/comm)"; done > hilos.txt; tail -${CLS:-25} vm.log | cut -c1-200
       touch atorado; for k in $(seq 60); do [ -f depurado ] && break; sleep 1; done; cat gdb.txt | cut -c1-200; rm -f atorado depurado
