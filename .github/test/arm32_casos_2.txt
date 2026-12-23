@@ -1,1 +1,1 @@
-c2-completo|900|200|-XX:+UseSerialGC -XX:-ProfileExceptionHandlers
+nada|1|1|-version
