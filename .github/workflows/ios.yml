@@ -28,13 +28,14 @@ jobs:
         run: |
           mkdir -p /tmp/ipa/Payload && cp -R /tmp/b/Release-iphoneos/CubeHost.app /tmp/ipa/Payload/ && A=/tmp/ipa/Payload/CubeHost.app
           cp -R /tmp/j/dev/java /tmp/j/dev/natives /tmp/j/dev/cubejava $A/
-          find $A -type f | while read -r f; do file -b "$f" | grep -q Mach-O && ldid -S "$f"; done
+          find $A -type f | while read -r f; do file -b "$f" | grep -q Mach-O && ldid -S "$f"; true; done
           ldid -Sios/permisos.plist $A/cubejava; ldid -Sios/permisos.plist $A/CubeHost
           ldid -e $A/CubeHost | grep -c "<true/>"
           mkdir -p salida && (cd /tmp/ipa && zip -qry9 $GITHUB_WORKSPACE/salida/CubeHost-1.0.0.ipa Payload) && cp salida/CubeHost-1.0.0.ipa salida/CubeHost-1.0.0.tipa && ls -la salida
       - uses: actions/upload-artifact@v4
         with: { name: "CubeHost-ipa-${{ matrix.mac }}", path: salida/CubeHost-1.0.0.ipa }
       - name: ¿Java de iPhone enciende Paper? (simulador)
+        if: always()
         run: |
           set +e; D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[(k,x['name'],x['udid']) for k,v in sorted(d.items()) if '.iOS-' in k for x in v if 'iPhone' in x['name']]; p=[x for x in l if x[1] in('iPhone 17','iPhone 16')] or l; print(p[-1][2])")
           echo "SIM=$D" >> $GITHUB_ENV; xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
@@ -45,6 +46,7 @@ jobs:
           for i in $(seq 70); do sleep 5; grep -q 'Done (' log.txt && break; done; sleep 8
           grep -vE '^\s+at ' log.txt | cut -c1-260 | head -120; ps -axo rss,command | grep "[c]ubejava /tmp" | head -2 | cut -c1-120; pkill -9 -f cubejava; true
       - name: Probar la app en el simulador
+        if: always()
         run: |
           set +e; cd ios
           xcodebuild build-for-testing -project CubeHost.xcodeproj -scheme CubeHost -destination "id=$SIM" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- > /tmp/sim.log 2>&1 || { grep -E "error:" /tmp/sim.log | sort -u | head -40; tail -20 /tmp/sim.log; exit 1; }
