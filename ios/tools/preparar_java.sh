@@ -22,7 +22,7 @@ pasar() { # carpeta, plataforma (2 iPhone, 7 simulador)
 }
 rm -rf dev sim; mkdir dev sim; for d in dev sim; do cp -R java natives $d/; done
 pasar dev 2; pasar sim 7
-xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 -O2 -o dev/cubejava "$HERE/ios/helper/main.c"
-xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=15.0 -O2 -o sim/cubejava "$HERE/ios/helper/main.c" && codesign -f -s - sim/cubejava
+xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 -O2 -DSTANDALONE -o dev/cubejava "$HERE/ios/helper/main.c"
+xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=15.0 -O2 -DSTANDALONE -o sim/cubejava "$HERE/ios/helper/main.c" && codesign -f -s - sim/cubejava
 for f in dev/cubejava dev/java/lib/server/libjvm.dylib dev/natives/*.dylib; do echo "$f: $(vtool -show-build "$f" | grep -E 'platform|minos' | tr -s ' ' | tr '\n' ' ')"; otool -L "$f" | grep -v ':$' | grep -vE 'libSystem|libc\+\+|@rpath|libobjc' ; done
 du -sh dev sim

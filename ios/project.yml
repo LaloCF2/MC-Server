@@ -11,7 +11,7 @@ targets:
   CubeHost:
     type: application
     platform: iOS
-    sources: [CubeHost]
+    sources: [CubeHost, helper]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lalocf.cubehost

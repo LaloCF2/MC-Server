@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <sys/wait.h>
+int cube_main(int argc, char **argv, int own);
 int proc_pid_rusage(int pid, int flavor, void *buffer);
 static inline int cube_usage(int pid, unsigned long long *mem, unsigned long long *cpu) {
     struct rusage_info_v2 r;

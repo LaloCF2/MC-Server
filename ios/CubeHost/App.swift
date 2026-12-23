@@ -1,6 +1,14 @@
 import SwiftUI
 
-@main struct CubeHostApp: App {
+/// El mismo ejecutable sirve para la app y para el proceso aparte donde corre Java.
+@main enum Main {
+    static func main() {
+        if CommandLine.arguments.dropFirst().first == "--cubejava" { exit(cube_main(CommandLine.argc, CommandLine.unsafeArgv, 1)) }
+        CubeHostApp.main()
+    }
+}
+
+struct CubeHostApp: App {
     @StateObject private var prefs = Prefs.shared
     @Environment(\.scenePhase) private var phase
     var body: some Scene {

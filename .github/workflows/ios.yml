@@ -39,12 +39,12 @@ jobs:
         run: |
           set +e; D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[(k,x['name'],x['udid']) for k,v in sorted(d.items()) if '.iOS-' in k for x in v if 'iPhone' in x['name']]; p=[x for x in l if x[1] in('iPhone 17','iPhone 16')] or l; print(p[-1][2])")
           echo "SIM=$D" >> $GITHUB_ENV; xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
-          cd /tmp/j/srv; echo eula=true > eula.txt; printf 'view-distance=4\nsimulation-distance=3\n' > server.properties; rm -f in; mkfifo in; (sleep 400 > in &)
+          cd /tmp/j/srv; echo eula=true > eula.txt; printf 'view-distance=4\nsimulation-distance=3\nenable-rcon=true\nrcon.password=prueba123\nrcon.port=25575\n' > server.properties; rm -f in; mkfifo in; (sleep 1500 > in &)
           export SIMCTL_CHILD_CUBE_CWD=/tmp/j/srv; J="xcrun simctl spawn $D /tmp/j/sim/cubejava /tmp/j/sim/java 0"
           $J -XshowSettings:properties -version 2>&1 | grep -E "os\.|java\.vm|Runtime|tmpdir"
           ($J -Djava.io.tmpdir=/tmp/j -Xms128M -Xmx1200M -Xss1M -XX:+UseSerialGC -XX:+UnlockExperimentalVMOptions -XX:+DisablePrimordialThreadGuardPages -Djava.library.path=/tmp/j/sim/natives -Dlibdatachannel.native.datachannel-java.path=/tmp/j/sim/natives/libdatachannel-java.dylib -Dterminal.jline=false -Dterminal.ansi=false -jar paper.jar --nogui < in > log.txt 2>&1 &)
           for i in $(seq 70); do sleep 5; grep -q 'Done (' log.txt && break; done; sleep 8
-          grep -vE '^\s+at ' log.txt | cut -c1-260 | head -120; ps -axo rss,command | grep "[c]ubejava /tmp" | head -2 | cut -c1-120; pkill -9 -f cubejava; true
+          grep -vE '^\s+at ' log.txt | cut -c1-260 | head -120; ps -axo rss,command | grep "[c]ubejava /tmp" | head -2 | cut -c1-120; true
       - name: Probar la app en el simulador
         if: always()
         run: |
@@ -52,7 +52,10 @@ jobs:
           xcodebuild build-for-testing -project CubeHost.xcodeproj -scheme CubeHost -destination "id=$SIM" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- > /tmp/sim.log 2>&1 || { grep -E "error:" /tmp/sim.log | sort -u | head -40; tail -20 /tmp/sim.log; exit 1; }
           A=/tmp/dd/Build/Products/Debug-iphonesimulator/CubeHost.app; cp -R /tmp/j/sim/java /tmp/j/sim/natives /tmp/j/sim/cubejava $A/; codesign -f -s - $A
           mkdir -p /tmp/capturas-ios; R=$(ls /tmp/dd/Build/Products/*.xctestrun | head -1)
-          xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" > /tmp/test.log 2>&1; echo "resultado $?"
+          # Primero el control remoto, contra el Paper que quedó encendido; luego la app con su propio servidor
+          xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test1SinJailbreak > /tmp/test.log 2>&1; echo "resultado 1: $?"
+          pkill -9 -f cubejava; sleep 2; xcrun simctl uninstall $SIM com.lalocf.cubehost
+          xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test2Completo >> /tmp/test.log 2>&1; echo "resultado 2: $?"
           grep -E "PRUEBA|error:|Test Case.*(passed|failed)" /tmp/test.log | sed "s|$GITHUB_WORKSPACE/||" | cut -c1-260 | sort -u | head -60; ls /tmp/capturas-ios
           L=$(find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Data -name consola.log | head -1); [ -n "$L" ] && grep -vE '^\s+at ' "$L" | cut -c1-230 | tail -60
       - name: Capturas para revisar

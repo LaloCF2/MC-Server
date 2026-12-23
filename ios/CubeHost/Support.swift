@@ -29,7 +29,11 @@ enum Paths {
     static var pid: URL { root.appendingPathComponent("servidor.pid") }
     static var versions: URL { root.appendingPathComponent("versiones.json") }
     static var java: URL { Bundle.main.bundleURL.appendingPathComponent("java") }
-    static var helper: URL { Bundle.main.bundleURL.appendingPathComponent("cubejava") }
+    /// iOS puede quitarle el permiso de ejecutar a los programas extra; en ese caso la app se abre a sí misma.
+    static var launcher: [String] {
+        let h = Bundle.main.bundleURL.appendingPathComponent("cubejava").path
+        return access(h, X_OK) == 0 ? [h] : [Bundle.main.executablePath ?? h, "--cubejava"]
+    }
     static var natives: URL { Bundle.main.bundleURL.appendingPathComponent("natives") }
     static func exists(_ u: URL) -> Bool { fm.fileExists(atPath: u.path) }
     static func size(_ u: URL) -> Int64 {

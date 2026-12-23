@@ -40,15 +40,15 @@ actor Rcon {
 
     func run(_ cmd: String) async throws -> String {
         let id = try await send(2, cmd)
-        // Un segundo paquete marca dónde termina una respuesta larga
-        let end = try await send(2, "")
+        // Minecraft corta las respuestas largas en pedazos de 4096. No se puede mandar otro paquete antes de leer
+        // la respuesta: si dos llegan juntos, el servidor cierra la conexión.
         var out = ""
         while true {
             let p = try await read()
-            if p.id == end { break }
-            if p.id == id { out += p.body }
+            guard p.id == id else { continue }
+            out += p.body
+            if p.body.utf16.count < 4096 { return out }
         }
-        return out
     }
 
     private func send(_ type: Int32, _ body: String) async throws -> Int32 {

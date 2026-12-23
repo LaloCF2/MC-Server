@@ -1,7 +1,10 @@
 # CubeHost · MC-Server
 
-App para Android que convierte tu teléfono en un **servidor de Minecraft Java compatible con Bedrock**.
-No necesita Termux: la app instala su propio Java, descarga Paper, Geyser y Floodgate, y los mantiene actualizados.
+App para **Android** y **iPhone** que convierte tu teléfono en un **servidor de Minecraft Java compatible con Bedrock**.
+No necesita Termux: trae o instala su propio Java, descarga Paper, Geyser y Floodgate, y los mantiene actualizados.
+
+- **Android** (`app/`): Kotlin y Jetpack Compose. Se compila con *Compilar APK*.
+- **iPhone** (`ios/`): Swift y SwiftUI, con diseño propio de iOS. Se compila con *Compilar IPA*. El servidor corre en el iPhone **solo con jailbreak o TrollStore**; sin eso, la app sirve de control remoto.
 
 CubeHost • Hecho por LaloCF
 
@@ -115,8 +118,25 @@ y el formulario de Google, y el flujo de compilación lo publica en el resumen. 
 
 ---
 
+## CubeHost para iPhone
+Carpeta `ios/`. App nativa (iOS 15 o superior) con pestañas Servidor, Consola, Jugadores, Herramientas y Ajustes.
+
+| iPhone | Qué se puede hacer |
+|---|---|
+| **Con jailbreak o TrollStore** | Todo: el servidor corre en el iPhone, plugins, mundos, respaldos, archivos y propiedades, más lo de abajo. |
+| **Sin jailbreak** | Control remoto por RCON de otro CubeHost (o de cualquier servidor): jugadores, mundo, reglas, Forja, arena, protección y comandos. |
+
+- **Por qué pide jailbreak:** iOS no deja que una app abra otro proceso ni que Java cree código mientras corre. `ios/permisos.plist` pide salir del sandbox, y `ios/helper/main.c` (`cubejava`) abre Java como proceso aparte, activa el permiso de crear código y sube el límite de memoria. La app lo comprueba de verdad antes de desbloquear el servidor (`Unlock.swift`).
+- **Cómo instalar:** con TrollStore, o con AppSync Unified desde Filza o Sileo. Si se vuelve a firmar con Sideloadly, AltStore o SideStore se pierden esos permisos y queda solo el control remoto.
+- **Java:** viene dentro del IPA (OpenJDK 25 para iOS de [Angel Aura](https://github.com/AngelAuraMC/angelauramc-openjdk-build), GPLv2 con Classpath Exception).
+- **Control remoto:** en Android, Ajustes → *Control desde otro aparato* activa RCON y muestra dirección, puerto y contraseña. La conexión no va cifrada: solo en tu red o por VPN.
+- **Contenido compartido:** `ios/tools/datos.py` saca objetos, kits, comandos, reglas y fallos explicados del código de Android y los guarda en `ios/CubeHost/Resources/datos.json`.
+
+---
+
 ## Cómo funciona Java dentro de la app
 - Descarga **OpenJDK compilado para Android** del repositorio oficial de Termux (`openjdk-25`, `openjdk-21` u `openjdk-17`) con todas sus dependencias, y lo instala en la carpeta privada de la app.
+- **Teléfonos de 32 bits:** el Java 25 de Termux para ARM de 32 bits tiene dos fallos que no dejan encender Paper: un bucle infinito al anotar excepciones (`DataLayout` mal alineado) y `Math.abs`, `sqrt`, `sin`… con resultados basura en el intérprete (ABI softfp). `java32.yml` compila el mismo paquete con el arreglo de `.github/java32/` y lo guarda en el release `natives`; la app lo usa sola y cambia el que ya estuviera instalado.
 - Genera un almacén de certificados con los certificados de Android para que Paper pueda descargar archivos de Mojang por HTTPS.
 - La app usa `targetSdk 28` (igual que Termux), porque Android solo permite ejecutar programas desde la carpeta de la app con ese target. Por eso se distribuye como APK y no en Play Store. Si eso falla, intenta lanzar Java con `/system/bin/linker64`.
 
@@ -139,9 +159,12 @@ Si quieres tu propia llave privada, agrega estos *secrets* en GitHub: `KEYSTORE_
 
 ## Pruebas en GitHub Actions
 - **Prueba en emulador** (`ui-test.yml`): instala el APK en un Android de verdad, enciende el servidor, entra a todas las pantallas y guarda capturas. También lo prueba con 2 GB de RAM.
+- **Prueba en 32 bits** (`arm32-test.yml`): enciende Paper y Geyser en un Termux de 32 bits de verdad y compara las matemáticas con un Java sano.
+- **Compilar IPA** (`ios.yml`): compila la app de iPhone, arma el IPA y lo prueba en un simulador, con el servidor encendido.
 - **Prueba de protección y memoria** (`server-test.yml`): manda los comandos de CoreProtect y mide memoria y tiempo de encendido.
 
 ## Requisitos
+- iPhone: iOS 15 o superior; para el servidor, jailbreak o TrollStore y 3 GB de RAM o más.
 - Android 8.0 o superior. Ideal: ARM64 y 6 GB de RAM o más. Con 2 GB funciona en modo Fresco para pocos jugadores.
 - Internet para la primera instalación (unos 150–250 MB).
 

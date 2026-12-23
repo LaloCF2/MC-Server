@@ -1,5 +1,10 @@
 CubeHost 1.0.0
 
+**Nuevo**
+- **Teléfonos de 32 bits (como muchos de 2 GB):** ya encienden. El Java para esos teléfonos traía dos fallos; la app lo cambia sola por uno corregido la primera vez que enciendes (unos 110 MB).
+- **CubeHost para iPhone:** app nativa en un IPA. Con jailbreak o TrollStore corre el servidor; sin eso, controla uno que esté en otro teléfono.
+- **Control desde otro aparato:** en Ajustes, para manejar este servidor desde el iPhone.
+
 **Arreglos**
 - "Atrás" regresa a donde estabas (Inicio, Jugadores, la ficha de alguien…) y ya no te manda a Más.
 - CoreProtect funciona en Android: usaba una base de datos (DuckDB) que no existe para teléfonos. Ahora usa SQLite.

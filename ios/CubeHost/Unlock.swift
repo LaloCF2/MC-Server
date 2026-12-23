@@ -39,11 +39,11 @@ import SwiftUI
         let k = Self.detect()
         guard k != .none else { kind = .none; full = false; reason = "iOS no permite encender un servidor sin jailbreak. Aun así puedes controlar uno que esté en otro teléfono o PC."; return }
         let ok = await Task.detached { () -> Int32 in
-            guard Paths.exists(Paths.helper) else { return -2 }
+            let cmd = Paths.launcher
             var pid: pid_t = 0
-            var args: [UnsafeMutablePointer<CChar>?] = [strdup(Paths.helper.path), strdup("--check"), nil]
+            var args: [UnsafeMutablePointer<CChar>?] = (cmd + ["--check"]).map { strdup($0) } + [nil]
             defer { args.forEach { free($0) } }
-            let r = posix_spawn(&pid, Paths.helper.path, nil, nil, &args, environ)
+            let r = posix_spawn(&pid, cmd[0], nil, nil, &args, environ)
             if r != 0 { return -r }
             var st: Int32 = 0
             waitpid(pid, &st, 0)

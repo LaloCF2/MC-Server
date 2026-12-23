@@ -159,7 +159,8 @@ struct WorldView: View {
     }
     private func load() async {
         guard s.online else { return }
-        if let m = (await s.ask("time query daytime", timeout: 2)).joined(separator: " ").match("time is (\\d+)"), let t = Int(m[1]) { hour = Double((t + 6000) % 24000) / 1000 }
+        // 26.x cambió "daytime" por la línea de tiempo "day"
+        if let m = (await s.ask(Mc.version.hasPrefix("1.") ? "time query daytime" : "time query day", timeout: 2)).joined(separator: " ").match("(?:time is|is at) (\\d+)"), let t = Int(m[1]) { hour = Double((t + 6000) % 24000) / 1000 }
         let d = (await s.ask("difficulty", timeout: 2)).joined().lowercased()
         if let i = ["peaceful", "easy", "normal", "hard"].firstIndex(where: { d.contains($0) }), i != difficulty { difficulty = i }
     }

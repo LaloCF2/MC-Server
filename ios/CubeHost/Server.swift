@@ -129,13 +129,14 @@ struct Player: Identifiable, Hashable {
         posix_spawn_file_actions_adddup2(&fa, 1, 2)
         // Sesión propia: si iOS duerme o cierra la app, el servidor no se va con ella
         posix_spawnattr_setflags(&at, Int16(0x0400 | POSIX_SPAWN_CLOEXEC_DEFAULT))
-        var args: [UnsafeMutablePointer<CChar>?] = ([Paths.helper.path] + argv).map { strdup($0) } + [nil]
+        let cmd = Paths.launcher
+        var args: [UnsafeMutablePointer<CChar>?] = (cmd + argv).map { strdup($0) } + [nil]
         var env = ProcessInfo.processInfo.environment
         env["CUBE_CWD"] = Paths.server.path; env["HOME"] = Paths.server.path; env["TMPDIR"] = Paths.tmp.path; env["TERM"] = "dumb"; env["LANG"] = "C.UTF-8"
         var envp: [UnsafeMutablePointer<CChar>?] = env.map { strdup("\($0.key)=\($0.value)") } + [nil]
         defer { args.forEach { free($0) }; envp.forEach { free($0) } }
         var p: pid_t = 0
-        let r = posix_spawn(&p, Paths.helper.path, &fa, &at, &args, &envp)
+        let r = posix_spawn(&p, cmd[0], &fa, &at, &args, &envp)
         guard r == 0 else { throw Fail("iOS no dejó abrir Java: \(String(cString: strerror(r))).") }
         pid = p
         try? "\(p)".write(to: Paths.pid, atomically: true, encoding: .utf8)
@@ -151,8 +152,8 @@ struct Player: Identifiable, Hashable {
     }
     private static func isOurs(_ p: pid_t) -> Bool {
         var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, p], info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride
-        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return false }
-        return withUnsafeBytes(of: &info.kp_proc.p_comm) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } == "cubejava"
+        guard p != getpid(), sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return false }
+        return ["cubejava", "CubeHost"].contains(withUnsafeBytes(of: &info.kp_proc.p_comm) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) })
     }
 
     func stop() {
@@ -245,7 +246,7 @@ struct Player: Identifiable, Hashable {
         if state == .starting, l.has("]: Done \\(") || (stage == "Reconectando" && l.contains("joined the game")) {
             state = .on; stuck = false; stage = ""; tries = 0; Haptic.ok(); Hud.shared.show("Servidor en línea", "bolt.fill")
         }
-        if l.has("Started Geyser on") { bedrock = true }
+        if l.has("Started Geyser on|signaling started on") { bedrock = true }
         if let m = l.match("]: ([^\\s\\[]+) joined the game") { joined(m[1]) }
         if let m = l.match("]: ([^\\s\\[]+) left the game") { players.removeAll { $0.name == m[1] } }
         if let m = l.match("TPS from last 1m, 5m, 15m: [^\\d]*([\\d.]+)") { tps = Double(m[1]) }

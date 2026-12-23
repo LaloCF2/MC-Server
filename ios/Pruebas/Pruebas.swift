@@ -32,7 +32,13 @@ final class Pruebas: XCTestCase {
         prefix = "a"; app.launchEnvironment = ["CUBE_LOCKED": "1"]; app.launch()
         shot("bienvenida_bloqueada")
         XCTAssertFalse(app.buttons["Crear servidor aquí"].exists, "sin jailbreak no debe ofrecer el servidor local")
-        tap("Controlar un servidor"); shot("control_remoto"); app.terminate()
+        tap("Controlar un servidor"); shot("control_remoto")
+        let ip = app.textFields.firstMatch; ip.tap(); ip.typeText("127.0.0.1"); let pw = app.secureTextFields.firstMatch; pw.tap(); pw.typeText("prueba123")
+        shot("control_datos"); tap("Listo")
+        let on = app.staticTexts["En línea"].waitForExistence(timeout: 30); log(on ? "OK control remoto conectado" : "FALLA control remoto"); XCTAssertTrue(on); sleep(3); shot("remoto_en_linea")
+        tab("Consola"); let f = app.textFields.firstMatch; f.tap(); f.typeText("list\n"); sleep(2)
+        let ans = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'players online'")).firstMatch.waitForExistence(timeout: 5); log(ans ? "OK el servidor remoto contesta" : "FALLA el remoto no contesta"); shot("remoto_consola")
+        tab("Herramientas"); shot("remoto_herramientas"); app.terminate()
     }
 
     func test2Completo() {
