@@ -6,8 +6,7 @@ W=$1; HERE="$(cd "$(dirname "$0")/../.." && pwd)"; mkdir -p "$W" && cd "$W"
 curl -fsSL --retry 5 --retry-all-errors -o jre.zip https://assets.angelauramc.dev/openjdk/ios-arm64/jre25-ios-aarch64.zip || exit 1
 rm -rf z java && mkdir z java && unzip -q jre.zip -d z && tar xf "$(find z -name '*.tar.xz' | head -1)" -C java || exit 1
 # Paper solo acepta Java con nombre de versión "oficial" y el de iPhone dice "25.0.4-internal"
-JC=$(ls -d "${JAVA_HOME_25_arm64:-/x}" "${JAVA_HOME_21_arm64:-/x}" "${JAVA_HOME_17_arm64:-/x}" /Library/Java/JavaVirtualMachines/*/Contents/Home 2>/dev/null | head -1)
-mkdir -p arr && "$JC/bin/javac" --release 17 -d arr "$HERE/ios/helper/Arranque.java" && "$JC/bin/jar" cf java/arranque.jar -C arr Arranque.class || exit 1
+mkdir -p arr && javac --release 17 -d arr "$HERE/ios/helper/Arranque.java" && jar cf java/arranque.jar -C arr Arranque.class || exit 1
 # Lo que un servidor no usa
 rm -rf java/bin/{jwebserver,jfr,rmiregistry,jrunscript,keytool} java/lib/fonts java/lib/libjsound.dylib java/man java/legal/java.desktop/*.md
 mkdir -p natives srv && cd srv && python3 "$HERE/.github/test/get_server.py" geyser floodgate chunky && cd ..
