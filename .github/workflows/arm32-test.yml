@@ -48,5 +48,7 @@ jobs:
               grep -E 'libjvm|r-x' /proc/$HP/maps | head -30 >> /tmp/g.txt || sudo cat /proc/$HP/maps | grep -E 'libjvm|r-x' | head -30 >> /tmp/g.txt
               sudo perf --version >> /tmp/g.txt 2>&1
               grep -vE 'debugging symbols|warning' /tmp/g.txt | tail -190 | sudo tee /tmp/s32/server/gdb.txt >/dev/null; sudo touch /tmp/s32/server/depurado; sudo chmod 666 /tmp/s32/server/*; fi; sleep 1; done ) &
-          if [ ${{ matrix.casos }} = 2 ]; then docker exec cel /entrypoint.sh bash /tmp32/arm32_mate.sh; exit 0; fi
+          if [ ${{ matrix.casos }} = 2 ]; then docker exec cel /entrypoint.sh bash /tmp32/arm32_mate.sh; cd /tmp/s32
+            J=$(ls -d /usr/lib/jvm/*21* /usr/lib/jvm/*17* | head -1); sudo chmod 777 .; mkdir -p h; $J/bin/javac -d h Mate.java; $J/bin/java -cp h Mate > bien.txt; wc -l bien.txt; echo "=== mate encendio=x"
+            for f in mate-*.txt; do echo "--- $f: $(diff bien.txt $f | grep -c '^>') distintas"; diff bien.txt $f | grep '^>' | awk '{print $2}' | uniq -c | tr '\n' ' '; echo; diff --side-by-side --suppress-common-lines -W 200 bien.txt $f | awk '{k=$1} c[k]++<2' | head -45; done; exit 0; fi
           docker exec cel /entrypoint.sh bash /tmp32/arm32_casos.sh /tmp32/arm32_casos_${{ matrix.casos }}.txt; kill %1 || true

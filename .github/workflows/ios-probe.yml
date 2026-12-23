@@ -5,7 +5,7 @@ on:
     paths: [".github/workflows/ios-probe.yml", "ios/helper/**"]
 jobs:
   java:
-    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15, xcode-27] } }
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, xcode-27] } }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     steps:
@@ -20,8 +20,8 @@ jobs:
           cd jre; find . -type f | head -100; cat release; du -sh .; vtool -show-build lib/libjli.dylib; find . -name '*.dylib' | xargs -n1 otool -L | sort | uniq -c | sort -rn | head -40
       - name: Adaptarlo al simulador y encender Paper
         run: |
-          set -x; cd /tmp/j; export JH=/tmp/j/jre
-          find jre -type f | while read f; do if file "$f" | grep -q Mach-O; then vtool -arch arm64 -set-build-version 7 15.0 18.0 -replace -output "$f" "$f" 2>&1 | grep -v warning; codesign -f -s - "$f" 2>/dev/null; fi; done
+          set +e; set -x; cd /tmp/j; export JH=/tmp/j/jre
+          set +x; find jre -type f | while read f; do if file "$f" | grep -q Mach-O; then vtool -arch arm64 -set-build-version 7 15.0 18.0 -replace -output "$f" "$f" 2>&1 | grep -v warning; codesign -f -s - "$f" 2>/dev/null; fi; done; set -x
           vtool -show-build jre/lib/libjli.dylib
           xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=15.0 -o cubejava $GITHUB_WORKSPACE/ios/helper/main.c && codesign -f -s - cubejava
           D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in sorted(d.items()) if 'iOS' in k for x in v if 'iPhone' in x['name']][-1])")
