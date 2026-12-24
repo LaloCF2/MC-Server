@@ -24,7 +24,6 @@ jobs:
           }
           nuevo() { rm -rf $1; cp -R /tmp/srv $1; echo eula=true > $1/eula.txt; printf 'view-distance=4\nsimulation-distance=3\n' > $1/server.properties; }
           copiar() { O=$1/world/dimensions/minecraft/overworld/data/minecraft/world_gen_settings.dat; for d in the_nether the_end; do T=$1/world/dimensions/minecraft/$d/data/minecraft; [ -f $T/world_gen_settings.dat ] || { mkdir -p $T; cp $O $T/ && echo "copiado a $d"; }; done; }
-          nuevo /tmp/a; boot "A cortado creando" /tmp/a "Selecting spawn point"; boot "A segundo" /tmp/a; copiar /tmp/a; boot "A con fichas copiadas" /tmp/a; boot "A otra vez" /tmp/a; grep -E "WARN|ERROR" /tmp/a/log.txt | head
-          nuevo /tmp/b; boot "B cortado justo al quedar en línea" /tmp/b; boot "B segundo" /tmp/b
-          nuevo /tmp/c; boot "C en línea, guardado y cortado" /tmp/c "" "save-all flush"; boot "C segundo" /tmp/c
-          grep -vE '^\s*#|^\s*$' /tmp/c/plugins/Geyser-Spigot/config.yml | head -90
+          nuevo /tmp/a; boot "mundo completo" /tmp/a "" "save-all flush"; rm /tmp/a/world/dimensions/minecraft/the_{nether,end}/data/minecraft/world_gen_settings.dat
+          boot "sin las fichas de nether y end" /tmp/a; cp -R /tmp/a /tmp/b; copiar /tmp/a; boot "con las fichas copiadas" /tmp/a; boot "otra vez" /tmp/a
+          rm -rf /tmp/b/world; boot "borrado y creado de nuevo" /tmp/b
