@@ -30,10 +30,13 @@ jobs:
             (xcrun simctl spawn $D /tmp/lim $L /tmp/j/sim/cubejava /tmp/j/sim/java 0 -Djava.io.tmpdir=/tmp/j -Xss1M -XX:+UseSerialGC -XX:+UnlockExperimentalVMOptions -XX:+DisablePrimordialThreadGuardPages -Djava.library.path=/tmp/j/sim/natives -Dlibdatachannel.native.datachannel-java.path=/tmp/j/sim/natives/libdatachannel-java.dylib -Dterminal.jline=false -Dterminal.ansi=false "$@" -cp /tmp/j/sim/java/arranque.jar:paper.jar Arranque --nogui < in > log.txt 2>&1; echo "FIN" >> log.txt) &
             M=0; for i in $(seq 300); do sleep 0.7; P=$(pgrep -f "sim/java/arranque.jar" | tail -1); F=$(lsof -p ${P:-0} 2>/dev/null | wc -l); [ $F -gt $M ] && M=$F; [ -n "$K" ] && grep -q "$K" log.txt && break; grep -qE '^FIN|Done \(.*help, type' log.txt && break; done
             pkill -9 -f sim/java/arranque.jar; kill $(cat /tmp/sl); sleep 2
-            echo "=================== $N · archivos abiertos máx $M · líneas $(wc -l < log.txt)"; grep -n -A28 -E "unexpected exception|crash report|Too many|OutOfMemory" log.txt | cut -c1-230 | head -70; grep -E "Paper version|FIN|Done \(|Preparing level|fd |^set" log.txt | cut -c1-200; tail -3 log.txt | cut -c1-200
+            echo "=================== $N · archivos abiertos máx $M · líneas $(wc -l < log.txt)"; grep -n -A4 -E "unexpected exception|crash report|Too many|OutOfMemory" log.txt | cut -c1-230 | head -70; grep -E "Paper version|FIN|Done \(|Preparing level|fd |^set" log.txt | cut -c1-200; tail -3 log.txt | cut -c1-200
           }
           nuevo() { rm -rf $1; mkdir -p $1; cp -R /tmp/j/srv/* $1/; echo eula=true > $1/eula.txt; printf 'view-distance=4\nsimulation-distance=3\n' > $1/server.properties; }
-          nuevo /tmp/s1; boot "cortado al crear el mundo" /tmp/s1 0 "Selecting spawn point" -Xmx1200M; boot "segundo intento tras el corte" /tmp/s1 0 "" -Xmx1200M
-          nuevo /tmp/s2; boot "límite 256 archivos" /tmp/s2 256 "" -Xmx1200M
-          nuevo /tmp/s3; boot "como iPhone de 3 GB" /tmp/s3 0 "" -Xmx1024M -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=160m
+          arbol() { (cd $1/world && find . -maxdepth 6 -type f -size -200k | grep -v region | head -60; find . -name world_gen_settings.dat | xargs ls -la); }
+          copiar() { O=$1/world/dimensions/minecraft/overworld/data/minecraft/world_gen_settings.dat; for d in the_nether the_end; do T=$1/world/dimensions/minecraft/$d/data/minecraft; [ -f $T/world_gen_settings.dat ] || { mkdir -p $T; cp $O $T/; echo "copiado a $d"; }; done; }
+          nuevo /tmp/s1; boot "cortado en overworld" /tmp/s1 0 "Selecting spawn point" -Xmx1200M; arbol /tmp/s1; copiar /tmp/s1; boot "reparado copiando" /tmp/s1 0 "" -Xmx1200M; arbol /tmp/s1; md5 /tmp/s1/world/dimensions/minecraft/*/data/minecraft/world_gen_settings.dat
+          nuevo /tmp/s2; boot "cortado al inicio" /tmp/s2 0 "Preparing level" -Xmx1200M; arbol /tmp/s2; boot "segundo sin tocar" /tmp/s2 0 "" -Xmx1200M
+          nuevo /tmp/s3; boot "cortado en el nether" /tmp/s3 0 "the_nether'...$" -Xmx1200M; arbol /tmp/s3; boot "segundo sin tocar" /tmp/s3 0 "" -Xmx1200M
+          nuevo /tmp/s4; boot "ligero (C1)" /tmp/s4 0 "" -Xmx896M -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=128m
           true
