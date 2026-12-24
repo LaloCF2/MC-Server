@@ -32,6 +32,17 @@ Paper guarda una ficha por dimensión (`world_gen_settings.dat`). Si el teléfon
 ### El servidor hace cosas solo
 Ajustes → *Automático*: saludo y regalo al entrar, limpieza del suelo, guardado, reinicio programado, anuncios y comandos al encender o al entrar alguien. También hay *Nombre e icono*, *Ajuste fino* (distancias y mobs) y *Opciones de Bedrock*.
 
+### Control a distancia
+Deja el servidor en casa y manéjalo desde donde estés, con cualquier aparato que tenga CubeHost: Android → iPhone, iPhone → Android o entre iguales.
+- **En el que se queda:** *Control a distancia* → *Agregar aparato* muestra un QR. **En el que te llevas:** *Controlar otro* → leer el QR o pegar el código.
+- Sirve también con el servidor apagado (se enciende de lejos). Inicio, Consola, Jugadores, Forja, Mundo, Reglas, Arena y Chat trabajan con el otro aparato, y se pueden hacer respaldos. Lo que usa archivos (plugins, mundos, texturas) se hace en el aparato que los tiene.
+- Cada aparato tiene su propio código, con permiso de controlar o solo de ver, y se puede quitar cuando quieras.
+- **Cómo funciona:** los dos se conectan hacia afuera a un relevo MQTT (`broker.emqx.io` y `broker.hivemq.com`, los dos a la vez), así que no hay que abrir puertos ni importa el CG-NAT. Todo va cifrado de punta a punta con AES-256-GCM; la clave de 256 bits solo está en el QR. El relevo ve bytes sin sentido, y una orden copiada no se puede repetir. Son servidores públicos gratuitos, sin garantía: en *Más opciones* se puede poner un relevo propio (`mqtts://usuario:clave@servidor:8883`).
+- El mismo idioma está en tres lugares: `app/…/remote/Relay.kt` y `Remote.kt`, `ios/CubeHost/Relay.swift` y `Far.swift`, y `.github/test/control.py` (el que lo prueba).
+
+### Horario, visitas y chat
+*Ajustes → Horario* enciende y apaga el servidor solo, por días. *Visitas* guarda quién entró, cuándo y cuánto jugó. *Chat* muestra lo que escriben en el juego y deja contestar como el servidor.
+
 ### Bedrock 26.60+ y NetherNet
 Desde Bedrock 26.60 los jugadores entran solo por **NetherNet (WebRTC)**. Geyser necesita la librería nativa
 `libdatachannel-java`, que no existe para Android, por eso salía `NetherNet will not start! Cannot identify the JVM's libc`.
@@ -130,12 +141,13 @@ Carpeta `ios/`. App nativa (iOS 15 o superior) con pestañas Servidor, Consola, 
 | iPhone | Qué se puede hacer |
 |---|---|
 | **Con jailbreak o TrollStore** | Todo: el servidor corre en el iPhone, plugins, varios mundos, respaldos, convertidor Java ⇄ Bedrock, skins con accesorios, terrenos, texturas, webs, diagnóstico, archivos y propiedades, más lo de abajo. |
-| **Sin jailbreak** | Control remoto por RCON de otro CubeHost (o de cualquier servidor): jugadores, mundo, reglas, Forja, arena, protección y comandos. |
+| **Sin jailbreak** | Control a distancia de otro CubeHost, o por RCON de cualquier servidor en la misma red: jugadores, mundo, reglas, Forja, arena, protección y comandos. |
 
-- **Por qué pide jailbreak:** iOS no deja que una app abra otro proceso ni que Java cree código mientras corre. `ios/permisos.plist` pide salir del sandbox, y `ios/helper/main.c` (`cubejava`) abre Java como proceso aparte, activa el permiso de crear código y sube el límite de memoria. La app lo comprueba de verdad antes de desbloquear el servidor (`Unlock.swift`).
+- **Por qué pide jailbreak:** iOS no deja que una app abra otro proceso ni que Java cree código mientras corre. `ios/permisos.plist` pide salir del sandbox, y `ios/helper/main.c` (`cubejava`) abre Java como proceso aparte, activa el permiso de crear código y le da al servidor la prioridad y la memoria que necesita (desde iOS 16 la escala de prioridades va de 10 en 10: un valor viejo lo dejaba como el primero que iOS cierra). La app lo comprueba de verdad antes de desbloquear el servidor (`Unlock.swift`).
 - **Cómo instalar:** con TrollStore, o con AppSync Unified desde Filza o Sileo. Si se vuelve a firmar con Sideloadly, AltStore o SideStore se pierden esos permisos y queda solo el control remoto.
 - **Java:** viene dentro del IPA (OpenJDK 25 para iOS de [Angel Aura](https://github.com/AngelAuraMC/angelauramc-openjdk-build), GPLv2 con Classpath Exception).
-- **Control remoto:** en Android, Ajustes → *Control desde otro aparato* activa RCON y muestra dirección, puerto y contraseña. La conexión no va cifrada: solo en tu red o por VPN.
+- **Si iOS cierra el servidor (código 137):** la app lee el informe que deja iOS (`JetsamEvent` o `cubejava-*.ips`), dice la causa en Problemas y reintenta con menos RAM.
+- **Control en la misma red:** *Control a distancia* → *Control en la misma red* activa RCON y muestra dirección, puerto y contraseña. La conexión no va cifrada: solo en tu red o por VPN.
 - **Segundo plano:** mientras el servidor está encendido la app reproduce silencio para que iOS no la duerma (Ajustes → *Seguir en segundo plano*).
 - **Contenido compartido:** `ios/tools/datos.py` saca objetos, kits, comandos, reglas y fallos explicados del código de Android y los guarda en `ios/CubeHost/Resources/datos.json`.
 
@@ -154,7 +166,7 @@ El APK se compila solo con **GitHub Actions** en cada push a `main`:
 
 1. Ve a la pestaña **Actions** del repo → *Compilar APK* → el último run.
 2. Descarga el artefacto **CubeHost-apk**.
-3. Para publicar una versión: crea un tag `v1.0.0` y el APK aparece en *Releases*.
+3. Para publicar una versión: crea un tag `v1.1.0` y el APK aparece en *Releases*.
 
 Localmente: `./gradlew assembleRelease` (necesitas JDK 17 y el Android SDK).
 

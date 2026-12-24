@@ -41,10 +41,7 @@ struct FarView: View {
             }
             Section {
                 ForEach(prefs.c.pairs) { p in
-                    Button { code = host.code(p) } label: {
-                        HStack { Row(icon: host.active.contains(p.id) ? "iphone.radiowaves.left.and.right" : "iphone", color: host.active.contains(p.id) ? .green : .blue, title: p.name,
-                                     sub: (p.full ? "Puede controlar" : "Solo puede ver") + " · " + (host.active.contains(p.id) ? "conectado ahora" : p.seen == 0 ? "toca para ver su QR" : Ago.text(p.seen))); Image(systemName: "qrcode").foregroundColor(.secondary) }
-                    }
+                    Button { code = host.code(p) } label: { person(p, host.active.contains(p.id)) }
                 }
                 .onDelete { i in prefs.c.pairs.remove(atOffsets: i); host.sync() }
                 Button { adding = true } label: { Label("Agregar aparato", systemImage: "plus.circle.fill").font(.body.weight(.semibold)) }
@@ -54,6 +51,11 @@ struct FarView: View {
                 NavigationLink { AllowRemoteView() } label: { Row(icon: "wifi", color: .cyan, title: "Control en la misma red", sub: "Con dirección y contraseña, sin internet") }
             } header: { Text("Más opciones") } footer: { Text("Deja el iPhone con internet y cargando, con CubeHost abierto o en segundo plano (no la cierres deslizando).\n\nLos dos aparatos se encuentran por un relevo público de internet, pero todo va cifrado: sin el código nadie puede leerlo ni mandar órdenes.") }
         }
+    }
+
+    private func person(_ p: Pair, _ live: Bool) -> some View {
+        let when = live ? "conectado ahora" : p.seen == 0 ? "toca para ver su QR" : Ago.text(p.seen)
+        return HStack { Row(icon: live ? "iphone.radiowaves.left.and.right" : "iphone", color: live ? .green : .blue, title: p.name, sub: (p.full ? "Puede controlar" : "Solo puede ver") + " · " + when); Image(systemName: "qrcode").foregroundColor(.secondary) }
     }
 
     @ViewBuilder private var away: some View {
@@ -80,7 +82,14 @@ private struct Hero: View {
     @ObservedObject private var host = FarHost.shared
     @ObservedObject private var link = FarLink.shared
     @State private var go = false
-    private var tint: Color { side == 0 ? (!host.active.isEmpty ? .green : host.relays > 0 ? .blue : .gray) : link.status == .off ? .blue : link.status.color }
+    private var tint: Color {
+        if side == 0 { return !host.active.isEmpty ? .green : host.relays > 0 ? .blue : .gray }
+        return link.status == .off ? .blue : link.status.color
+    }
+    private var says: String {
+        if side == 0 { return host.active.isEmpty ? "Deja el servidor en casa y llévate el control" : "Alguien lo está controlando" }
+        return link.status == .on ? "Controlando \(link.info.name)" : "Maneja tu servidor desde donde estés"
+    }
     var body: some View {
         VStack(spacing: 14) {
             HStack(spacing: 16) {
@@ -94,7 +103,7 @@ private struct Hero: View {
                 Badge("iphone", tint, size: 64)
             }
             .padding(.horizontal, 26)
-            Text(side == 0 ? (!host.active.isEmpty ? "Alguien lo está controlando" : "Deja el servidor en casa y llévate el control") : link.status == .on ? "Controlando \(link.info.name)" : "Maneja tu servidor desde donde estés").font(.headline).multilineTextAlignment(.center)
+            Text(says).font(.headline).multilineTextAlignment(.center)
         }
         .padding(.vertical, 22).frame(maxWidth: .infinity).glass(28, tint: tint).onAppear { go = true }
     }
@@ -291,23 +300,38 @@ struct VisitsView: View {
     @ObservedObject private var link = FarLink.shared
     private var all: [Visit] { Server.shared.far ? link.lists.visits : own.all }
     private static func span(_ s: Double) -> String { let m = Int(max(s, 0)) / 60; return m < 60 ? "\(m) min" : "\(m / 60) h \(m % 60) min" }
+    private struct Total: Identifiable { let id: String; let time: Double; let count: Int }
+    private func totals(_ v: [Visit]) -> [Total] {
+        let now = Date().timeIntervalSince1970
+        var sum: [String: (Double, Int)] = [:]
+        for x in v { let o = sum[x.name] ?? (0, 0), end = x.out > 0 ? x.out : now; sum[x.name] = (o.0 + end - x.start, o.1 + 1) }
+        let all: [Total] = sum.map { Total(id: $0.key, time: $0.value.0, count: $0.value.1) }
+        return Array(all.sorted { $0.time > $1.time }.prefix(10))
+    }
+    private func top(_ t: Total, _ most: Double) -> some View {
+        HStack(spacing: 13) {
+            Avatar(name: t.id, size: 38)
+            VStack(alignment: .leading, spacing: 6) { Text(t.id).font(.body.weight(.semibold)); ProgressView(value: min(1, t.time / max(most, 1))) }
+            VStack(alignment: .trailing) { Text(Self.span(t.time)).font(.subheadline.monospacedDigit().bold()); Text(t.count == 1 ? "1 visita" : "\(t.count) visitas").font(.caption).foregroundColor(.secondary) }
+        }
+    }
+    private func line(_ x: Visit) -> some View {
+        let live = x.out == 0
+        return HStack {
+            Circle().fill(live ? Color.green : Color.secondary).frame(width: 8, height: 8)
+            VStack(alignment: .leading) { Text(x.name); Text(Self.fmt.string(from: Date(timeIntervalSince1970: x.start))).font(.caption).foregroundColor(.secondary) }
+            Spacer()
+            Text(live ? "jugando" : Self.span(x.out - x.start)).font(.footnote).foregroundColor(live ? Color.green : Color.secondary)
+        }
+    }
     private static let fmt: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "es_MX"); f.dateFormat = "d MMM, h:mm a"; return f }()
     var body: some View {
-        let now = Date().timeIntervalSince1970, v = all
-        let totals = Dictionary(grouping: v, by: \.name).map { (n, x) in (n, x.reduce(0) { $0 + (($1.out > 0 ? $1.out : now) - $1.start) }, x.count) }.sorted { $0.1 > $1.1 }
-        List {
+        let v = all, t = totals(v)
+        return List {
             if v.isEmpty { Section { Empty(icon: "clock.badge.questionmark", title: "Todavía no hay visitas", text: "Se anotan desde esta versión, cada vez que alguien entra.") } }
             else {
-                Section("Más tiempo jugado") {
-                    ForEach(totals.prefix(10), id: \.0) { t in
-                        HStack(spacing: 13) {
-                            Avatar(name: t.0, size: 38)
-                            VStack(alignment: .leading, spacing: 6) { Text(t.0).font(.body.weight(.semibold)); ProgressView(value: t.1 / max(totals[0].1, 1)) }
-                            VStack(alignment: .trailing) { Text(Self.span(t.1)).font(.subheadline.monospacedDigit().bold()); Text(t.2 == 1 ? "1 visita" : "\(t.2) visitas").font(.caption).foregroundColor(.secondary) }
-                        }
-                    }
-                }
-                Section("Últimas") { ForEach(v.reversed().prefix(80), id: \.self) { x in HStack { Circle().fill(x.out == 0 ? Color.green : .secondary).frame(width: 8, height: 8); VStack(alignment: .leading) { Text(x.name); Text(Self.fmt.string(from: Date(timeIntervalSince1970: x.start))).font(.caption).foregroundColor(.secondary) }; Spacer(); Text(x.out == 0 ? "jugando" : Self.span(x.out - x.start)).font(.footnote).foregroundColor(x.out == 0 ? .green : .secondary) } } }
+                Section("Más tiempo jugado") { ForEach(t) { x in top(x, t[0].time) } }
+                Section("Últimas") { ForEach(Array(v.suffix(80).reversed()), id: \.self) { x in line(x) } }
             }
         }
         .listStyle(.insetGrouped).navigationTitle("Visitas").navigationBarTitleDisplayMode(.inline)
@@ -344,6 +368,18 @@ struct Schedule: Codable, Equatable { var on = false; var from = 16 * 60; var to
 
 struct PlannerView: View {
     @EnvironmentObject private var prefs: Prefs
+    private static let names = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+    private func day(_ i: Int) -> some View {
+        let on = prefs.c.plan.days.contains(i)
+        return Button {
+            Haptic.tap()
+            if on { prefs.c.plan.days.removeAll { $0 == i } } else { prefs.c.plan.days.append(i) }
+            Planner.shared.changed()
+        } label: {
+            Text(String(Self.names[i].prefix(1))).font(.subheadline.bold()).foregroundColor(on ? Color.white : Color.primary).frame(maxWidth: .infinity, minHeight: 38).background(on ? Color.accentColor : Color(.tertiarySystemFill), in: Circle())
+        }
+        .buttonStyle(Press()).accessibilityLabel(Self.names[i])
+    }
     private func time(_ k: WritableKeyPath<Schedule, Int>) -> Binding<Date> {
         Binding(get: { Calendar.current.date(bySettingHour: prefs.c.plan[keyPath: k] / 60, minute: prefs.c.plan[keyPath: k] % 60, second: 0, of: Date()) ?? Date() },
                 set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); prefs.c.plan[keyPath: k] = (c.hour ?? 0) * 60 + (c.minute ?? 0); Planner.shared.changed() })
@@ -358,11 +394,7 @@ struct PlannerView: View {
                     DatePicker(selection: time(\.to), displayedComponents: .hourAndMinute) { Row(icon: "moon.zzz.fill", color: .red, title: "Apagar", sub: prefs.c.plan.to <= prefs.c.plan.from ? "Al día siguiente" : nil) }
                 }
                 Section("Días") {
-                    HStack { ForEach(0..<7, id: \.self) { i in
-                        let on = prefs.c.plan.days.contains(i)
-                        Button { Haptic.tap(); if on { prefs.c.plan.days.removeAll { $0 == i } } else { prefs.c.plan.days.append(i) }; Planner.shared.changed() } label: { Text(["L", "M", "M", "J", "V", "S", "D"][i]).font(.subheadline.bold()).foregroundColor(on ? .white : .primary).frame(maxWidth: .infinity, minHeight: 38).background(on ? Color.accentColor : Color(.tertiarySystemFill), in: Circle()) }.buttonStyle(Press())
-                            .accessibilityLabel(["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"][i])
-                    } }
+                    HStack { ForEach(0..<7, id: \.self) { i in day(i) } }
                 }
             }
         }

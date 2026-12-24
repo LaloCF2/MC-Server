@@ -1,13 +1,19 @@
-CubeHost 1.0.0
+CubeHost 1.1.0
 
-**Nuevo**
+**Nuevo en 1.1.0**
+- **Control a distancia:** deja el servidor en casa y contrólalo desde cualquier lugar con otro Android o un iPhone. Se empareja con un QR, va cifrado y no hay que abrir puertos. Enciende, apaga, reinicia, consola, jugadores, comandos y respaldos.
+- **Horario:** el servidor se enciende y se apaga solo, los días que elijas. En Android también puede volver solo al prender el teléfono.
+- **Chat** para leer y escribir a los que juegan, y **Visitas** con quién entró y cuánto ha jugado.
+- **iPhone:** se corrigió por qué iOS cerraba el servidor al encender (código 137). Si vuelve a pasar, la app dice la causa que dejó iOS y reintenta con menos RAM.
+- Ya no se esperan 30 segundos cuando Paper acomoda las carpetas del mundo.
+
+**Lo que ya traía la 1.0.0**
 - **Automático:** el servidor saluda, da un regalo la primera vez, limpia el suelo, guarda, manda anuncios y se reinicia solo cuando tú digas.
 - **Nombre e icono** con colores, **Ajuste fino** de distancias y mobs, y **Opciones de Bedrock** (coordenadas, logros, gestos, texturas).
 - **Compartir informe:** un archivo con todo lo necesario para encontrar una falla.
 - **Mundos nuevos** de tipo plano, amplificado o de biomas grandes.
 - **Teléfonos de 32 bits (como muchos de 2 GB):** ya encienden. El Java para esos teléfonos traía dos fallos; la app lo cambia sola por uno corregido la primera vez que enciendes (unos 110 MB).
 - **CubeHost para iPhone:** app nativa en un IPA. Con jailbreak o TrollStore corre el servidor, con convertidor, skins, terrenos, texturas, webs y varios mundos; sin eso, controla uno que esté en otro teléfono.
-- **Control desde otro aparato:** en Ajustes, para manejar este servidor desde el iPhone.
 
 **Arreglos**
 - Si el teléfono cierra el servidor mientras se crea el mundo, la app lo repara sola. Antes ya no volvía a encender.
