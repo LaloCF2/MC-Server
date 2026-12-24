@@ -76,5 +76,9 @@ jobs:
       - name: Capturas para revisar
         if: always() && matrix.modo != 'low'
         run: |
-          mkdir -p /tmp/c && cd /tmp/c && for f in $GITHUB_WORKSPACE/capturas/*.png; do convert "$f" -resize 50% -quality 70 "$(basename "${f%.png}").jpg"; done
+          pip install -q pillow; mkdir -p /tmp/c && cd /tmp/c && python3 -c "
+          import glob,os,sys
+          from PIL import Image
+          for f in glob.glob(sys.argv[1]+'/capturas/*.png'):
+              i=Image.open(f).convert('RGB'); i.resize((i.width//2,i.height//2)).save(os.path.basename(f)[:-3]+'jpg',quality=75)" "$GITHUB_WORKSPACE"
           git init -q && git checkout -q -b c && git add . && git -c user.name=ci -c user.email=ci@x commit -qm "Capturas Android" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" c:capturas-prueba-low
