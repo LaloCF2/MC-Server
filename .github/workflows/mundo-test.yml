@@ -1,0 +1,30 @@
+name: Mundo a medias
+# Corta el primer encendido en distintos momentos y revisa que el mundo se pueda reparar como lo hace la app
+on:
+  workflow_dispatch:
+  push: { paths: [".github/workflows/mundo-test.yml"], branches: [cubehost-inicial] }
+jobs:
+  mundo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "25" }
+      - name: Probar
+        run: |
+          set +e; mkdir -p /tmp/srv && cd /tmp/srv && python3 "$GITHUB_WORKSPACE/.github/test/get_server.py" geyser floodgate
+          boot() { # nombre, carpeta, texto donde cortarlo, comando antes de cortar
+            cd $2; rm -f in; mkfifo in; sleep 400 > in & S=$!
+            java -Xmx1500M -Dterminal.jline=false -jar paper.jar --nogui < in > log.txt 2>&1 & P=$!
+            for i in $(seq 600); do sleep 0.3; [ -n "$3" ] && grep -q "$3" log.txt && break; grep -qE 'Done \(.*help, type|unexpected exception' log.txt && break; done
+            [ -n "$4" ] && { echo "$4" > in; sleep 4; }
+            kill -9 $P; kill $S; wait $P 2>/dev/null
+            echo "=== $1: $(grep -oE 'Done \([0-9.]+s\)! For|unexpected exception|Unable to read.*dimension minecraft:[a-z_]+' log.txt | tr '\n' ' ')"; (cd world && find . -name world_gen_settings.dat | sort | tr '\n' ' '); echo
+          }
+          nuevo() { rm -rf $1; cp -R /tmp/srv $1; echo eula=true > $1/eula.txt; printf 'view-distance=4\nsimulation-distance=3\n' > $1/server.properties; }
+          copiar() { O=$1/world/dimensions/minecraft/overworld/data/minecraft/world_gen_settings.dat; for d in the_nether the_end; do T=$1/world/dimensions/minecraft/$d/data/minecraft; [ -f $T/world_gen_settings.dat ] || { mkdir -p $T; cp $O $T/ && echo "copiado a $d"; }; done; }
+          nuevo /tmp/a; boot "A cortado creando" /tmp/a "Selecting spawn point"; boot "A segundo" /tmp/a; copiar /tmp/a; boot "A con fichas copiadas" /tmp/a; boot "A otra vez" /tmp/a; grep -E "WARN|ERROR" /tmp/a/log.txt | head
+          nuevo /tmp/b; boot "B cortado justo al quedar en línea" /tmp/b; boot "B segundo" /tmp/b
+          nuevo /tmp/c; boot "C en línea, guardado y cortado" /tmp/c "" "save-all flush"; boot "C segundo" /tmp/c
+          grep -vE '^\s*#|^\s*$' /tmp/c/plugins/Geyser-Spigot/config.yml | head -90
