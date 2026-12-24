@@ -100,6 +100,48 @@ enum Zip {
         if let e = err ?? inner { throw e }
     }
 
+    /// Comprime lo que hay dentro de la carpeta, sin la carpeta (así lo piden los .mcworld y .mcpack).
+    static func packContents(_ folder: URL, to dst: URL, skip: Set<String> = []) throws {
+        try? FileManager.default.removeItem(at: dst)
+        FileManager.default.createFile(atPath: dst.path, contents: nil)
+        let h = try FileHandle(forWritingTo: dst); defer { try? h.close() }
+        let base = folder.resolvingSymlinksInPath().path + "/"
+        var central = Data(), count = 0, at = 0
+        func p16(_ d: inout Data, _ v: Int) { d.append(UInt8(v & 255)); d.append(UInt8(v >> 8 & 255)) }
+        func p32(_ d: inout Data, _ v: Int) { p16(&d, v & 65535); p16(&d, v >> 16 & 65535) }
+        guard let e = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey]) else { throw Fail("No se pudo leer la carpeta") }
+        for case let u as URL in e where !skip.contains(u.lastPathComponent) {
+            guard (try? u.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
+            let name = Data(u.resolvingSymlinksInPath().path.replacingOccurrences(of: base, with: "").utf8)
+            let src = try FileHandle(forReadingFrom: u); defer { try? src.close() }
+            var crc: UInt = crc32(0, nil, 0), size = 0, comp = 0
+            func head(_ sign: Int, _ d: inout Data) { p32(&d, sign); if sign == 0x02014b50 { p16(&d, 20) }; p16(&d, 20); p16(&d, 0x0800); p16(&d, 8); p32(&d, 0x5a210000); p32(&d, Int(crc)); p32(&d, comp); p32(&d, size); p16(&d, name.count); p16(&d, 0) }
+            var local = Data(); head(0x04034b50, &local); try h.write(contentsOf: local + name)
+            let f = try OutputFilter(.compress, using: .zlib) { d in if let d = d { comp += d.count; try h.write(contentsOf: d) } }
+            while let b = try src.read(upToCount: 1 << 18), !b.isEmpty { crc = b.withUnsafeBytes { crc32(crc, $0.bindMemory(to: UInt8.self).baseAddress, uInt(b.count)) }; size += b.count; try f.write(b) }
+            try f.finalize()
+            guard at + comp < 0xF0000000, count < 65000 else { throw Fail("El mundo es demasiado grande para un solo archivo") }
+            local = Data(); head(0x04034b50, &local); try h.seek(toOffset: UInt64(at)); try h.write(contentsOf: local); try h.seekToEnd()
+            head(0x02014b50, &central); p16(&central, 0); p16(&central, 0); p16(&central, 0); p32(&central, 0); p32(&central, at); central.append(name)
+            at += local.count + name.count + comp; count += 1
+        }
+        var end = Data(); p32(&end, 0x06054b50); p32(&end, 0); p16(&end, count); p16(&end, count); p32(&end, central.count); p32(&end, at); p16(&end, 0)
+        try h.write(contentsOf: central + end)
+    }
+
+    /// Nombres de lo que trae un .zip, sin abrirlo.
+    static func names(_ zip: URL) -> [String] {
+        guard let d = try? Data(contentsOf: zip, options: .alwaysMapped), d.count > 22 else { return [] }
+        func u16(_ o: Int) -> Int { Int(d[o]) | Int(d[o + 1]) << 8 }
+        func u32(_ o: Int) -> Int { u16(o) | u16(o + 2) << 16 }
+        var e = d.count - 22
+        while e > 0, e > d.count - 66000, u32(e) != 0x06054b50 { e -= 1 }
+        guard u32(e) == 0x06054b50 else { return [] }
+        var p = u32(e + 16), out: [String] = []
+        for _ in 0..<u16(e + 10) { guard p + 46 <= d.count, u32(p) == 0x02014b50 else { break }; let n = u16(p + 28); guard p + 46 + n <= d.count else { break }; out.append(String(decoding: d[(p + 46)..<(p + 46 + n)], as: UTF8.self)); p += 46 + n + u16(p + 30) + u16(p + 32) }
+        return out
+    }
+
     static func unpack(_ zip: URL, to dst: URL) throws {
         let d = try Data(contentsOf: zip, options: .alwaysMapped)
         func u16(_ o: Int) -> Int { Int(d[o]) | Int(d[o + 1]) << 8 }

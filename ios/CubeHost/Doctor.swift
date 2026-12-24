@@ -12,7 +12,7 @@ struct Issue: Identifiable, Hashable {
         var icon: String { ["xmark.octagon.fill", "exclamationmark.circle.fill", "exclamationmark.triangle.fill", "info.circle.fill"][rawValue] }
     }
     let id: String; var grade: Grade; var title: String; var meaning: String; var solution: String; let source: String
-    let line: Int; var lastLine: Int; var lineId: Int; let text: String; var count = 1; var detail: [String] = []; var fix: String
+    let line: Int; var lastLine: Int; var lineId: Int; var text: String; var count = 1; var detail: [String] = []; var fix: String
 }
 
 /// Lee la consola y explica en español qué falló, en qué línea y cómo se arregla.
@@ -50,9 +50,7 @@ struct Issue: Identifiable, Hashable {
                 trace -= 1
                 if issues[i].grade != .note {
                     issues[i].detail.append(l.text.trimmed)
-                    if let m = l.text.match("([A-Za-z_][\\w$]*(?:Exception|Error))\\b"), issues[i].detail.count == 1 || l.text.contains("Caused by") {
-                        issues[i].meaning = (issues[i].meaning.components(separatedBy: " Causa:").first ?? "") + " Causa: " + Self.help(m[1])
-                    }
+                    if issues[i].detail.count == 1 || l.text.contains("Caused by") { improve(i, l.text) }
                 }
             }
             return
@@ -62,6 +60,19 @@ struct Issue: Identifiable, Hashable {
             return
         }
         if let r = GameData.shared.doctor.first(where: { l.text.has($0.rx) }) { add(l, clean, r) } else { generic(l, clean) }
+    }
+
+    /// La causa real viene en la segunda línea o en "Caused by": con ella se explica mucho mejor.
+    private func improve(_ i: Int, _ t: String) {
+        guard let m = t.match("([A-Za-z_][\\w$]*(?:Exception|Error))\\b") else { return }
+        if issues[i].text.count < 700 { issues[i].text += "\n" + t.trimmed.prefix(300) }
+        if let r = GameData.shared.doctor.first(where: { ["FATAL", "ERROR"].contains($0.level) && t.has($0.rx) }) {
+            let g = t.match(r.rx) ?? []
+            if r.title.contains("{") || issues[i].title.contains("falló al encender") { issues[i].meaning = (issues[i].meaning.components(separatedBy: " Causa:").first ?? "") + " Causa: " + fill(r.meaning, g) }
+            else { issues[i].grade = r.level == "FATAL" ? .fatal : .error; issues[i].title = r.title; issues[i].meaning = fill(r.meaning, g); issues[i].solution = r.solution; issues[i].fix = r.fix }
+            return
+        }
+        issues[i].meaning = (issues[i].meaning.components(separatedBy: " Causa:").first ?? "") + " Causa: " + Self.help(m[1])
     }
 
     private func source(_ s: String) -> String {

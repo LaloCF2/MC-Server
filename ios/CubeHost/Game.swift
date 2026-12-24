@@ -24,10 +24,12 @@ struct DoctorRule: Codable { let rx: String; let level: String; let title: Strin
 struct PluginDef: Codable, Identifiable, Hashable { let id: String; let name: String; let desc: String; let source: String; let project: String; let file: String; let core: Bool }
 struct ProtectionDef: Codable, Identifiable, Hashable { let id: String; let title: String; let plugin: String; let runtime: String; let what: String }
 
+struct Terrain: Codable, Identifiable, Hashable { let slug: String; let name: String; let desc: String; let icon: String; let worldgen: Bool; var id: String { slug } }
+
 struct GameData: Codable {
     let items: [ItemDef]; let enchants: [EnchDef]; let attrs: [AttrDef]; let colors: [Named]; let effects: [Named]; let kits: [Kit]
     let commands: [CmdGroup]; let structures: [String]; let biomes: [String]; let mobs: [String]; let rules: [RuleGroup]; let presets: [Preset]
-    let doctor: [DoctorRule]; let plugins: [PluginDef]; let protection: [ProtectionDef]; let icons: [String: String]
+    let doctor: [DoctorRule]; let plugins: [PluginDef]; let protection: [ProtectionDef]; let icons: [String: String]; let terrains: [Terrain]; let sites: [Site]
     static let shared: GameData = {
         let u = Bundle.main.url(forResource: "datos", withExtension: "json")!
         return try! JSONDecoder().decode(GameData.self, from: Data(contentsOf: u))

@@ -4,6 +4,7 @@ struct ConsoleView: View {
     @ObservedObject private var s = Server.shared
     @ObservedObject private var d = Doctor.shared
     @ObservedObject private var router = Router.shared
+    @EnvironmentObject private var prefs: Prefs
     @State private var filter = 0
     @State private var search = ""
     @State private var cmd = ""
@@ -73,7 +74,7 @@ struct ConsoleView: View {
     private func line(_ l: LogLine) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text("\(l.num)").font(.system(size: 10, design: .monospaced)).foregroundColor(.secondary).frame(width: 30, alignment: .trailing)
-            Text(l.text).font(.system(size: 12, design: .monospaced)).foregroundColor(l.level.color).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            Text(l.text).font(.system(size: CGFloat(prefs.c.consoleFont), design: .monospaced)).foregroundColor(l.level.color).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 1).background(mark == l.id ? Color.yellow.opacity(0.3) : .clear, in: RoundedRectangle(cornerRadius: 6)).id(l.id)
     }
@@ -96,6 +97,9 @@ struct ConsoleView: View {
     private var problems: some View {
         List {
             if d.worth.isEmpty { Section { Empty(icon: "checkmark.seal.fill", title: "Todo en orden", text: "Si algo falla, aquí sale en qué línea fue, qué significa y cómo se arregla.") } }
+            if !s.remote, !d.worth.isEmpty || s.state == .failed {
+                Section { Button { share = ShareItem(items: [Report.file()]) } label: { Row(icon: "square.and.arrow.up.fill", color: .blue, title: "Compartir informe", sub: "Un archivo con el error completo, para pedir ayuda") } }
+            }
             ForEach(d.worth) { i in Section { IssueRow(i: i) { filter = 0; search = ""; follow = false; mark = i.lineId; router.problems = false } } }
             if !d.notes.isEmpty { Section("Avisos normales, no hay que hacer nada") { ForEach(d.notes) { n in Row(icon: "info", color: .gray, title: n.title, sub: n.meaning, value: n.count > 1 ? "×\(n.count)" : nil) } } }
         }
@@ -110,14 +114,14 @@ struct IssueRow: View {
         DisclosureGroup(isExpanded: $open) {
             VStack(alignment: .leading, spacing: 12) {
                 block("Qué significa", i.meaning, "text.magnifyingglass"); block("Cómo se arregla", i.solution, "wrench.and.screwdriver.fill")
-                Text(i.text).font(.system(size: 11, design: .monospaced)).foregroundColor(.secondary).lineLimit(8).textSelection(.enabled).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                Text(i.text).font(.system(size: 11, design: .monospaced)).foregroundColor(.secondary).lineLimit(16).textSelection(.enabled).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
                 Button(action: show) { Label("Ver en la consola", systemImage: "terminal") }.buttonStyle(.borderless).font(.subheadline.bold())
             }
             .padding(.vertical, 6)
         } label: {
             HStack(spacing: 12) {
                 Badge(i.grade.icon, i.grade.color, size: 34)
-                VStack(alignment: .leading, spacing: 2) { Text(i.title).font(.subheadline.bold()).foregroundColor(.primary); if i.title.hasSuffix("del servidor") || i.title == "Advertencia" { Text(i.text).font(.caption).foregroundColor(.secondary).lineLimit(2) }; Text("Línea \(i.line) · \(i.source)" + (i.count > 1 ? " · se repitió \(i.count) veces" : "")).font(.caption).foregroundColor(.secondary) }
+                VStack(alignment: .leading, spacing: 2) { Text(i.title).font(.subheadline.bold()).foregroundColor(.primary); if i.title.hasSuffix("del servidor") || i.title == "Advertencia" { Text(i.detail.first ?? i.text).font(.caption).foregroundColor(.secondary).lineLimit(2) }; Text("Línea \(i.line) · \(i.source)" + (i.count > 1 ? " · se repitió \(i.count) veces" : "")).font(.caption).foregroundColor(.secondary) }
             }
         }
     }

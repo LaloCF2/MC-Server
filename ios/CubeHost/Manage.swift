@@ -55,14 +55,18 @@ struct WorldsView: View {
     @State private var importing = false
     @State private var restore: Worlds.Backup?
     @State private var fresh = false
-    @State private var seed = ""
     @State private var share: ShareItem?
+    @State private var erase: String?
     var body: some View {
         List {
             Section { Row(icon: "globe.americas.fill", color: .green, title: w.name, sub: w.folders.isEmpty ? "Se crea al encender" : "Mundo actual", value: bytes(w.size))
                 Button { Task { await w.backup() } } label: { HStack { Row(icon: "externaldrive.fill.badge.plus", color: .blue, title: w.busy ?? "Respaldar ahora"); if w.busy != nil { ProgressView() } } }.disabled(w.busy != nil)
                 Button { importing = true } label: { Row(icon: "square.and.arrow.down.fill", color: .teal, title: "Poner un mundo desde un .zip", sub: "De Java. El actual se guarda aparte") }
-                Button { fresh = true } label: { Row(icon: "sparkles", color: .purple, title: "Mundo nuevo") }
+                Button { fresh = true } label: { Row(icon: "sparkles", color: .purple, title: "Mundo nuevo", sub: "Normal, plano, amplificado… El actual no se borra") }
+                NavigationLink { ConvertView() } label: { Row(icon: "arrow.triangle.2.circlepath", color: .teal, title: "Traer uno de Bedrock") }
+            }
+            if w.all.count > 1 {
+                Section("Tus mundos") { ForEach(w.all, id: \.self) { n in Button { if n != w.name { w.change(to: n) } } label: { HStack { Row(icon: "globe", color: n == w.name ? .green : .gray, title: n, sub: n == w.name ? "En uso" : "Toca para usarlo"); if n == w.name { Image(systemName: "checkmark").foregroundColor(.accentColor) } } }.swipeActions { if n != w.name { Button(role: .destructive) { erase = n } label: { Label("Borrar", systemImage: "trash") } } } } }
             }
             Section("Respaldos automáticos") {
                 Picker("Cada", selection: $prefs.c.backupHours) { Text("Apagado").tag(0); ForEach([1, 3, 6, 12, 24], id: \.self) { Text("\($0) h").tag($0) } }
@@ -78,7 +82,8 @@ struct WorldsView: View {
         }
         .listStyle(.insetGrouped).navigationTitle("Mundos y respaldos").navigationBarTitleDisplayMode(.inline).sheet(item: $share) { Share(items: $0.items) }
         .confirmationDialog("¿Volver a este respaldo? El mundo actual se guarda aparte.", isPresented: Binding(get: { restore != nil }, set: { if !$0 { restore = nil } }), titleVisibility: .visible) { Button("Restaurar") { if let b = restore { Task { await w.restore(b.url) } } } }
-        .alert("Mundo nuevo", isPresented: $fresh) { TextField("Semilla (opcional)", text: $seed); Button("Crear") { if Server.shared.active { Hud.shared.bad("Apaga el servidor primero") } else { w.fresh(seed: seed.trimmed) } }; Button("Cancelar", role: .cancel) {} } message: { Text("El mundo actual se guarda aparte.") }
+        .confirmationDialog("¿Borrar \"\(erase ?? "")\" para siempre?", isPresented: Binding(get: { erase != nil }, set: { if !$0 { erase = nil } }), titleVisibility: .visible) { Button("Borrar", role: .destructive) { if let n = erase { w.remove(n) } } }
+        .sheet(isPresented: $fresh) { NewWorld() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.zip]) { r in
             guard case .success(let u) = r else { return }
             Task { let a = u.startAccessingSecurityScopedResource(); await w.restore(u); if a { u.stopAccessingSecurityScopedResource() } }
@@ -163,5 +168,25 @@ struct TextFileView: View {
             .navigationTitle(url.lastPathComponent).navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Guardar") { do { try text.write(to: url, atomically: true, encoding: .utf8); original = text; hideKeyboard(); Haptic.ok(); Hud.shared.show("Guardado") } catch { Hud.shared.bad(error.localizedDescription) } }.disabled(text == original) }
             .onAppear { original = (try? String(contentsOf: url, encoding: .utf8)) ?? ""; text = original }
+    }
+}
+
+struct NewWorld: View {
+    @Environment(\.presentationMode) private var mode
+    @State private var name = "", seed = "", type = "minecraft:normal", packs = true
+    private let types = [("minecraft:normal", "Normal", "Como siempre", "mountain.2.fill"), ("minecraft:flat", "Plano", "Ideal para construir", "square.fill"), ("minecraft:large_biomes", "Biomas grandes", "Todo queda más lejos", "map.fill"), ("minecraft:amplified", "Amplificado", "Montañas enormes. Pide más al iPhone", "arrow.up.and.down")]
+    var body: some View {
+        Nav {
+            List {
+                Section { TextField("Nombre", text: $name).disableAutocorrection(true).textInputAutocapitalization(.never); TextField("Semilla (opcional)", text: $seed).disableAutocorrection(true).textInputAutocapitalization(.never) }
+                Section("Tipo") { ForEach(types, id: \.0) { t in Button { type = t.0; Haptic.tap() } label: { HStack { Row(icon: t.3, color: .green, title: t.1, sub: t.2); if type == t.0 { Image(systemName: "checkmark").foregroundColor(.accentColor) } } } } }
+                if !Extras.shared.datapacks.isEmpty { Section { Toggle("Con los mismos terrenos del mundo actual", isOn: $packs) } }
+            }
+            .navigationTitle("Mundo nuevo").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { mode.wrappedValue.dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Crear") { Worlds.shared.create(name, seed: seed, type: type, packs: packs); mode.wrappedValue.dismiss() } }
+            }
+        }
     }
 }

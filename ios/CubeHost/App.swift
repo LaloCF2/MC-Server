@@ -14,7 +14,7 @@ struct CubeHostApp: App {
     var body: some Scene {
         WindowGroup {
             Root().environmentObject(prefs).tint(prefs.accent).accentColor(prefs.accent).preferredColorScheme(prefs.scheme)
-                .task { await Unlock.shared.check(); Server.shared.reattach() }
+                .task { await Unlock.shared.check(); Server.shared.reattach(); if prefs.c.autoStart, prefs.c.ready, !Server.shared.active, !Server.shared.remote, Server.shared.problem() == nil { Server.shared.start() } }
         }
     }
 }
@@ -43,8 +43,9 @@ struct Root: View {
         }
         .alert("CubeHost", isPresented: Binding(get: { server.error != nil }, set: { if !$0 { server.error = nil } })) {
             Button("Entendido", role: .cancel) {}
-            if !server.remote && doctor.bad > 0 { Button("Ver problemas") { router.tab = 1; router.problems = true } }
+            if !server.remote && doctor.bad > 0 { Button("Ver la causa") { router.tab = 1; router.problems = true } }
         } message: { Text(server.error ?? "") }
+        .transaction { t in if prefs.c.calm { t.animation = nil } }
         .onChange(of: server.active) { a in UIApplication.shared.isIdleTimerDisabled = a && !server.remote && prefs.c.keepAwake }
     }
     private var tabs: some View {

@@ -118,11 +118,15 @@ out["plugins"] = [{"id": a, "name": b_, "desc": c_, "source": d_, "project": e_,
                   re.findall(r'PluginDef\("(\w+)", "([^"]+)", "([^"]+)", "(\w+)", "([\w-]+)", "([^"]+)", (true|false)\)', s)]
 pr = read("tools/Protection.kt")
 out["protection"] = [{"id": a, "title": b_, "plugin": c_, "runtime": d_, "what": e_} for a, b_, c_, d_, e_ in re.findall(r'Item\("(\w+)", "([^"]+)", "([^"]+)", "([^"]+)", "\w+", "([^"]+)"\)', pr)]
+# ---- Terrenos y webs
+ct = read("tools/Content.kt")
+out["terrains"] = [{"slug": a, "name": b_, "desc": c_, "icon": "mc." + d_, "worldgen": e_ == "true"} for a, b_, c_, d_, e_ in re.findall(r'Pack\("([\w-]+)", "([^"]+)", "([^"]+)", "(\w+)", (true|false)\)', ct)]
+out["sites"] = [{"id": a, "name": b_, "url": c_, "desc": d_, "icon": "mc." + e_, "group": f_} for a, b_, c_, d_, e_, f_ in re.findall(r'Site\("(\w+)", "([^"]+)", "([^"]+)", "([^"]+)", "(\w+)", "([^"]+)"\)', ct)]
 # ---- Iconos del juego (Material Design Icons, Apache 2.0, y los dibujados para CubeHost)
 from fontTools.svgLib.path import parse_path
 from fontTools.pens.recordingPen import RecordingPen
 gi = read("ui/components/GameIcons.kt")
-used = {k["icon"][3:] for k in out["kits"]} | set("Sword Axe Pickaxe Shovel Hoe Spear Turtle Helmet Chestplate Leggings Boots Potion Flask Arrows Arrow Apple Steak Drumstick Bread Bed Torch Mace Trident BowArrow Crossbow WindGust Snowflake Pearl Elytra Shield Hook Shears Fire Water Totem Xp Firework Web Bomb Crystal Stick Compass CubeFull Pine Diamond".split())
+used = {k["icon"][3:] for n in ("kits", "terrains", "sites") for k in out[n]} | set("Sword Axe Pickaxe Shovel Hoe Spear Turtle Helmet Chestplate Leggings Boots Potion Flask Arrows Arrow Apple Steak Drumstick Bread Bed Torch Mace Trident BowArrow Crossbow WindGust Snowflake Pearl Elytra Shield Hook Shears Fire Water Totem Xp Firework Web Bomb Crystal Stick Compass CubeFull Pine Diamond".split())
 icons = {}
 for m in re.finditer(r'val (\w+) by (?:icon\("\w+", "([^"]+)"\)|lazy\(LazyThreadSafetyMode\.NONE\) \{(.*?)\n    \})', gi, re.S):
     if m.group(1) not in used: continue

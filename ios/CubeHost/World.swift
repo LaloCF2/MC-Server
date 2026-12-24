@@ -17,11 +17,18 @@ struct ToolsView: View {
                     NavigationLink { CommandsView() } label: { Row(icon: "command", color: .indigo, title: "Comandos", sub: "Más de 100, sin escribir nada") }
                 }
                 if !s.remote {
+                    Section("Contenido") {
+                        NavigationLink { ExtrasView() } label: { Row(icon: "mountain.2.fill", color: .green, title: "Terrenos y texturas", sub: "Biomas, estructuras y paquetes de Bedrock") }
+                        NavigationLink { ConvertView() } label: { Row(icon: "arrow.triangle.2.circlepath", color: .teal, title: "Convertidor", sub: "Mundos de Java ⇄ Bedrock") }
+                        NavigationLink { SkinsView() } label: { Row(icon: "tshirt.fill", color: .pink, title: "Skins", sub: "Con ropa y accesorios de Bedrock") }
+                        NavigationLink { SitesView() } label: { Row(icon: "safari.fill", color: .blue, title: "Webs", sub: "Mapa de tu semilla, plugins, skins…") }
+                    }
                     Section("Archivos del servidor") {
                         NavigationLink { PluginsView() } label: { Row(icon: "puzzlepiece.extension.fill", color: .teal, title: "Plugins", sub: "Buscar, instalar y actualizar") }
                         NavigationLink { WorldsView() } label: { Row(icon: "externaldrive.fill", color: .brown, title: "Mundos y respaldos") }
                         NavigationLink { PropertiesView() } label: { Row(icon: "doc.badge.gearshape.fill", color: .gray, title: "Propiedades", sub: "Nombre, dificultad, puertos…") }
                         NavigationLink { FilesView(dir: Paths.server) } label: { Row(icon: "folder.fill", color: .blue, title: "Archivos") }
+                        NavigationLink { CheckView() } label: { Row(icon: "stethoscope", color: .red, title: "Diagnóstico y ayuda", sub: "Revisa todo y arréglalo con un toque") }
                     }
                 }
             }

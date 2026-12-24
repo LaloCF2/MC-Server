@@ -79,7 +79,7 @@ struct PlayerView: View {
     @State private var x = ""; @State private var y = "100"; @State private var z = ""
     private var p: Player? { s.players.first { $0.name == name } }
     private var others: [Player] { s.players.filter { $0.name != name } }
-    private let tabs = ["Rápido", "Mover", "Objetos", "Control", "Diversión", "Permisos"]
+    private let tabs = ["Rápido", "Mover", "Objetos", "Control", "Diversión", "Skin", "Permisos"]
     private func r(_ c: String..., note: String? = nil) { s.run(c, note) }
 
     var body: some View {
@@ -122,6 +122,7 @@ struct PlayerView: View {
         case 2: items
         case 3: control
         case 4: fun
+        case 5: PlayerSkin(name: name)
         default: perms
         }
     }

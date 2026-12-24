@@ -51,6 +51,12 @@ final class Pruebas: XCTestCase {
         app.switches.firstMatch.tap(); if app.switches.firstMatch.value as? String == "0" { app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
         shot("listo"); tap("Empezar"); shot("inicio"); app.swipeUp(); shot("inicio_2"); app.swipeUp(); shot("inicio_3"); app.swipeDown(); app.swipeDown()
         app.buttons["encender"].firstMatch.tap(); sleep(3); shot("encendiendo")
+        // Lo que pasó en un iPhone de verdad: el primer encendido se corta mientras se crea el mundo
+        let making = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Abriendo el mundo' OR label BEGINSWITH 'Preparando el mundo'")).firstMatch.waitForExistence(timeout: 300)
+        log(making ? "OK llegó a crear el mundo" : "FALLA no llegó a crear el mundo")
+        app.buttons["encender"].firstMatch.tap(); tap("Guardar y apagar"); _ = app.staticTexts["Apagado"].waitForExistence(timeout: 90); shot("cortado")
+        app.terminate(); app.launchEnvironment = ["CUBE_SIN_MARCA": "1"]; app.launch(); sleep(3)
+        app.buttons["encender"].firstMatch.tap()
         var on = false
         for _ in 0..<180 { if app.staticTexts["En línea"].exists { on = true; break }; if app.alerts.firstMatch.exists { break }; sleep(5) }
         if app.alerts.firstMatch.exists { shot("alerta"); app.alerts.buttons.firstMatch.tap() }
@@ -75,7 +81,24 @@ final class Pruebas: XCTestCase {
         tap("Propiedades"); shot("propiedades"); back(); tap("Archivos"); shot("archivos"); back()
         tab("Ajustes"); scroll("ajustes", 1); app.swipeDown(); tap("Energía y RAM"); shot("energia"); back()
         tab("Servidor"); app.buttons["encender"].firstMatch.tap(); shot("apagar"); tap("Guardar y apagar")
-        let off = app.staticTexts["Apagado"].waitForExistence(timeout: 60); log(off ? "OK se apaga bien" : "FALLA no se apagó"); shot("apagado")
+        let off = app.staticTexts["Apagado"].waitForExistence(timeout: 60); log(off ? "OK se apaga bien" : "FALLA no se apagó"); shot("apagado"); XCTAssertTrue(on)
+        // Convertidor: el mundo del servidor a Bedrock, con el Java del iPhone
+        tab("Herramientas"); shot("herramientas_final"); tap("Convertidor"); sleep(1); shot("convertidor")
+        tap("Preparar el convertidor"); let ready = app.buttons["Convertir"].waitForExistence(timeout: 150); log(ready ? "OK convertidor preparado" : "FALLA convertidor no se preparó"); shot("convertidor_listo")
+        if ready { tap("Convertir"); sleep(6); shot("convirtiendo"); let done = app.buttons["Abrir en Minecraft"].waitForExistence(timeout: 400); log(done ? "OK mundo convertido a Bedrock" : "FALLA no convirtió"); XCTAssertTrue(done); app.swipeUp(); shot("convertido") }
+        back()
+    }
+
+    func test4Contenido() {
+        prefix = "d"; app.launch(); tab("Herramientas"); tap("Terrenos y texturas"); shot("terrenos")
+        app.buttons["Obtener"].firstMatch.tap(); let got = app.images["checkmark.circle.fill"].firstMatch.waitForExistence(timeout: 60) || app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'En \"'")).firstMatch.exists; log(got ? "OK terreno instalado" : "FALLA terreno"); shot("terreno_puesto"); tap("Texturas"); shot("texturas"); back()
+        tap("Skins"); shot("skins"); back(); tap("Webs"); shot("webs"); tap("Mapa de la semilla"); sleep(12); shot("web"); back(); back()
+        tap("Mundos y respaldos"); shot("mundos"); tap("Mundo nuevo"); shot("mundo_nuevo"); tap("Cancelar"); back()
+        tap("Diagnóstico y ayuda"); shot("diagnostico"); tap("Ayuda"); shot("ayuda"); back(); back()
+        tab("Ajustes"); shot("ajustes"); app.swipeUp(); shot("ajustes_2"); app.swipeUp(); shot("ajustes_3"); app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast)
+        tap("Automático"); shot("automatico"); app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); shot("automatico_saludo"); app.swipeUp(); shot("automatico_2"); back()
+        tap("Nombre e icono"); shot("nombre"); back(); tap("Control desde otro aparato"); app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); shot("control"); back()
+        tap("Ajuste fino"); app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); shot("ajuste_fino"); back()
     }
 
     func test3Oscuro() {

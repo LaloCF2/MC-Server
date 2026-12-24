@@ -13,21 +13,40 @@ struct SettingsView: View {
                     Picker(selection: $prefs.c.mode) { Text("En este iPhone").tag(Config.Mode.local); Text("Control remoto").tag(Config.Mode.remote) } label: { Row(icon: "arrow.triangle.branch", color: .indigo, title: "Servidor") }.disabled(s.active)
                     NavigationLink { RemoteView() } label: { Row(icon: "antenna.radiowaves.left.and.right", color: .blue, title: "Conexión remota", value: prefs.c.remote.host.isEmpty ? "Sin configurar" : prefs.c.remote.host) }
                 } footer: { Text(s.active ? "Apaga o desconecta para cambiarlo." : "El control remoto maneja un servidor que está en otro teléfono o PC.") }
+                Section("Tu servidor") {
+                    NavigationLink { AutoView() } label: { Row(icon: "clock.arrow.2.circlepath", color: .cyan, title: "Automático", sub: "Saludo, regalo, limpieza, anuncios y reinicio") }
+                    if prefs.c.mode == .local && u.full {
+                        NavigationLink { LookView() } label: { Row(icon: "paintbrush.fill", color: .pink, title: "Nombre e icono", sub: "Con colores, para Java y Bedrock") }
+                        NavigationLink { AllowRemoteView() } label: { Row(icon: "iphone.radiowaves.left.and.right", color: .blue, title: "Control desde otro aparato") }
+                    }
+                }
                 if prefs.c.mode == .local && u.full {
+                    Section("Encendido") {
+                        Toggle(isOn: $prefs.c.autoStart) { Row(icon: "power", color: .green, title: "Encender al abrir la app") }
+                        Toggle(isOn: $prefs.c.background) { Row(icon: "moon.fill", color: .indigo, title: "Seguir en segundo plano", sub: "Con la pantalla apagada o en otra app") }
+                        Picker(selection: $prefs.c.idleStopMin) { Text("Nunca").tag(0); ForEach([10, 20, 30, 60, 120], id: \.self) { Text("\($0) min").tag($0) } } label: { Row(icon: "hourglass", color: .brown, title: "Apagar si nadie juega") }.pickerStyle(.menu)
+                        Toggle(isOn: $prefs.c.notify) { Row(icon: "bell.badge.fill", color: .red, title: "Avisos", sub: "Cuando alguien entra o el servidor falla") }
+                    }
                     Section("Rendimiento") {
                         NavigationLink { PowerView() } label: { Row(icon: "bolt.fill", color: .orange, title: "Energía y RAM", value: "\(prefs.c.power.name) · \(prefs.heap) MB") }
+                        NavigationLink { FineView() } label: { Row(icon: "slider.horizontal.3", color: .purple, title: "Ajuste fino", value: prefs.c.fine.on ? "A mano" : "Automático") }
+                        Toggle(isOn: $prefs.c.heatGuard) { Row(icon: "thermometer.medium", color: .red, title: "Bajar el ritmo si se calienta") }
+                        Toggle(isOn: $prefs.c.pauseEmpty) { Row(icon: "pause.circle.fill", color: .teal, title: "Pausar si no hay nadie", sub: "Gasta menos. Los cultivos se detienen") }
                         Toggle(isOn: $prefs.c.autoRestart) { Row(icon: "arrow.clockwise", color: .green, title: "Encender de nuevo si falla") }
                         Toggle(isOn: $prefs.c.keepAwake) { Row(icon: "sun.max.fill", color: .yellow, title: "Pantalla encendida", sub: "Mientras el servidor esté en línea") }
                     }
                     Section("Descargas") {
                         ForEach(["paper", "geyser", "floodgate"], id: \.self) { id in Row(icon: id == "paper" ? "cube.fill" : "iphone", color: id == "paper" ? .teal : .purple, title: ["paper": "Paper", "geyser": "Geyser", "floodgate": "Floodgate"][id]!, value: pl.installed[id]?.label ?? "Falta") }
                         Button { Task { await SetupModel.shared.download() } } label: { HStack { Row(icon: "arrow.down.circle.fill", color: .blue, title: "Descargar o actualizar todo"); if SetupModel.shared.busy { ProgressView() } } }
+                        Toggle(isOn: $prefs.c.experimental) { Row(icon: "flask.fill", color: .orange, title: "Versiones de prueba de Paper", sub: "Solo si acaba de salir una versión de Minecraft") }
                     }
                 }
                 Section("Apariencia") {
                     Picker(selection: $prefs.c.look) { Text("Automático").tag(0); Text("Claro").tag(1); Text("Oscuro").tag(2) } label: { Row(icon: "circle.lefthalf.filled", color: .gray, title: "Tema") }
-                    HStack(spacing: 14) { ForEach(Prefs.accents.indices, id: \.self) { i in Circle().fill(Prefs.accents[i].1).frame(width: 34, height: 34).overlay(Image(systemName: "checkmark").font(.footnote.bold()).foregroundColor(.white).opacity(prefs.c.accent == i ? 1 : 0)).onTapGesture { withAnimation { prefs.c.accent = i }; Haptic.tap() }.accessibilityLabel(Prefs.accents[i].0) } }.padding(.vertical, 4)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 8)], spacing: 10) { ForEach(Prefs.accents.indices, id: \.self) { i in Circle().fill(Prefs.accents[i].1).frame(width: 34, height: 34).overlay(Image(systemName: "checkmark").font(.footnote.bold()).foregroundColor(.white).opacity(prefs.c.accent == i ? 1 : 0)).onTapGesture { withAnimation { prefs.c.accent = i }; Haptic.tap() }.accessibilityLabel(Prefs.accents[i].0) } }.padding(.vertical, 4)
                     Toggle(isOn: $prefs.c.haptics) { Row(icon: "hand.tap.fill", color: .pink, title: "Vibración al tocar") }
+                    Toggle(isOn: $prefs.c.calm) { Row(icon: "tortoise.fill", color: .green, title: "Sin animaciones") }
+                    Stepper(value: $prefs.c.consoleFont, in: 9...18) { Row(icon: "textformat.size", color: .indigo, title: "Letra de la consola", value: "\(prefs.c.consoleFont)") }
                 }
                 Section { Link(destination: URL(string: "https://github.com/LaloCF2/MC-Server")!) { Row(icon: "chevron.left.forwardslash.chevron.right", color: .black, title: "Código", value: "GitHub") }; Row(icon: "cube.fill", color: .green, title: "Versión", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") } header: { Text("Acerca de") } footer: { Text("\(Phone.name) · \(String(format: "%.0f", Double(Phone.ramMB) / 1024)) GB de RAM · \(Phone.cores) núcleos · iOS \(UIDevice.current.systemVersion)\nCubeHost no es de Mojang ni de Microsoft.") }
             }
@@ -77,6 +96,7 @@ struct PowerView: View {
             Section {
                 Toggle("Elegir la RAM sola", isOn: Binding(get: { prefs.c.heap == 0 }, set: { prefs.c.heap = $0 ? 0 : prefs.heap }))
                 if prefs.c.heap != 0 { VStack(alignment: .leading) { Text("\(prefs.c.heap) MB").font(.title3.bold().monospacedDigit()); Slider(value: Binding(get: { Double(prefs.c.heap) }, set: { prefs.c.heap = Int($0) / 128 * 128 }), in: 512...Double(Phone.maxHeap)) } } else { Text("\(prefs.heap) MB de \(Phone.ramMB) MB").foregroundColor(.secondary) }
+                HStack { Text("Opciones extra de Java").font(.subheadline); TextField("ninguna", text: $prefs.c.extraJava).multilineTextAlignment(.trailing).font(.footnote.monospaced()).disableAutocorrection(true).textInputAutocapitalization(.never) }
             } header: { Text("RAM para el servidor") } footer: { Text("Si le das demasiada, iOS cierra el servidor. Los cambios se aplican al volver a encender.") }
         }
         .listStyle(.insetGrouped).navigationTitle("Energía y RAM").navigationBarTitleDisplayMode(.inline)

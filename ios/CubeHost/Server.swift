@@ -47,6 +47,8 @@ struct Player: Identifiable, Hashable {
     private var lastCpu: (UInt64, Date)?
     private var listeners: [UUID: (String) -> Void] = [:]
     private var muteTps = Date.distantPast
+    private var brokenWorld = false, repaired = false, cooling = false
+    private var emptySince: Date?
     private var rcon: Rcon?
 
     // MARK: Encender y apagar
@@ -64,33 +66,39 @@ struct Player: Identifiable, Hashable {
         guard !active else { return }
         if remote { connect(); return }
         if let p = problem() { error = p; Haptic.warn(); return }
-        tries = 0; heapCut = 0
+        tries = 0; heapCut = 0; repaired = false
+        Keep.shared.ask()
         begin()
     }
 
     private func begin() {
-        state = .starting; wantOff = false; stage = "Preparando archivos"; stuck = false
+        state = .starting; wantOff = false; stage = "Preparando archivos"; stuck = false; brokenWorld = false; cooling = false; emptySince = nil
+        Keep.shared.on()
         lines = []; nums = 0; stackLevel = nil; players = []; tps = nil; bedrock = false; loadedPlugins = nil; Doctor.shared.clear()
         let c = Prefs.shared.c, power = c.power
+        if let m = WorldGuard.beforeStart() { system(m) }
         try? "# Aceptado desde CubeHost\neula=true\n".write(to: Paths.server.appendingPathComponent("eula.txt"), atomically: true, encoding: .utf8)
         Properties.defaults(motd: "§aServidor de CubeHost", players: Phone.ramMB < 3500 ? 5 : 10, view: power.view, sim: power.sim)
         maxPlayers = Int(Properties()["max-players"] ?? "") ?? 10
         tune(power, port: c.bedrockPort)
+        if let m = Skins.sync() { system(m) }
         for n in Pending.apply() { system("Actualización aplicada: \(n)") }
         let heap = max(512, Prefs.shared.heap - heapCut)
         var args = ["-Djava.io.tmpdir=\(Paths.tmp.path)", "-Duser.home=\(Paths.server.path)", "-Dfile.encoding=UTF-8", "-Dterminal.jline=false", "-Dterminal.ansi=false", "-Dpaper.disableChannelLimit=true",
                     "-Duser.language=en", "-Duser.country=US", "-Djava.awt.headless=true", "-Djava.library.path=\(Paths.natives.path)",
                     "-Xms\(min(256, heap))M", "-Xmx\(heap)M", "-Xss1M", "-XX:+UseSerialGC", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:MaxDirectMemorySize=160m",
                     "-XX:+UnlockExperimentalVMOptions", "-XX:+DisablePrimordialThreadGuardPages",
-                    "-Dio.netty.allocator.numDirectArenas=1", "-Dio.netty.allocator.numHeapArenas=1", "-Dio.netty.allocator.maxOrder=9"]
+                    "-Duser.timezone=\(TimeZone.current.identifier)", "-Dio.netty.allocator.numDirectArenas=1", "-Dio.netty.allocator.numHeapArenas=1", "-Dio.netty.allocator.maxOrder=9"]
         let rtc = Paths.natives.appendingPathComponent("libdatachannel-java.dylib"), sql = Paths.natives.appendingPathComponent("libsqlitejdbc.dylib")
         if Paths.exists(rtc) { args.append("-Dlibdatachannel.native.datachannel-java.path=\(rtc.path)") }
         if Paths.exists(sql) { args += ["-Dorg.sqlite.lib.path=\(Paths.natives.path)", "-Dorg.sqlite.lib.name=libsqlitejdbc.dylib"] }
+        if Phone.small || power.real == .saver { args += ["-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=64m"] }
+        args += c.extraJava.split(separator: " ").map(String.init)
         if let n = power.cpus, n < Phone.cores { args.append("-XX:ActiveProcessorCount=\(n)") }
         args += ["-cp", Paths.java.appendingPathComponent("arranque.jar").path + ":" + Paths.paper.path, "Arranque", "--nogui"]
         system("Encendiendo con Java 25 y \(heap) MB de RAM (modo \(power.real.name))…")
         do { try spawn([Paths.java.path, "\(heap + 900)"] + args) } catch {
-            state = .failed; self.error = error.localizedDescription; system(error.localizedDescription, .error); return
+            state = .failed; stage = ""; Keep.shared.off(); self.error = error.localizedDescription; system(error.localizedDescription, .error); return
         }
         started = Date(); lastLine = Date(); stage = "Abriendo Java"
         run()
@@ -98,9 +106,18 @@ struct Player: Identifiable, Hashable {
 
     private func tune(_ p: Power, port: Int) {
         let b = Paths.server.appendingPathComponent("bukkit.yml"), s = Paths.server.appendingPathComponent("spigot.yml")
-        Yaml.set(b, "spawn-limits.monsters", "\(p.monsters)")
+        let f = Prefs.shared.c.fine
+        Yaml.set(b, "spawn-limits.monsters", "\(f.on ? f.monsters : p.monsters)")
+        Yaml.set(b, "spawn-limits.animals", "\(f.on ? f.animals : p.real == .saver ? 6 : 8)")
+        var props = Properties()
+        if props.exists {
+            let pause = Prefs.shared.c.pauseEmpty ? "60" : "-1"
+            var dirty = props["pause-when-empty-seconds"] != pause; props["pause-when-empty-seconds"] = pause
+            if f.on, props["view-distance"] != "\(f.view)" || props["simulation-distance"] != "\(f.sim)" { props["view-distance"] = "\(f.view)"; props["simulation-distance"] = "\(f.sim)"; dirty = true }
+            if dirty { props.save() }
+        }
         Yaml.set(b, "ticks-per.monster-spawns", p.real == .saver ? "6" : p.real == .max ? "1" : "2")
-        Yaml.set(s, "world-settings.default.mob-spawn-range", p.real == .saver ? "3" : "5")
+        Yaml.set(s, "world-settings.default.mob-spawn-range", f.on ? "\(f.range)" : p.real == .saver ? "3" : "5")
         Yaml.set(Paths.server.appendingPathComponent("config/paper-global.yml"), "spark.enabled", "false")
         let g = Paths.plugins.appendingPathComponent("Geyser-Spigot/config.yml")
         Yaml.set(g, "bedrock.port", "\(port)"); Yaml.set(g, "bedrock.address", "0.0.0.0")
@@ -161,10 +178,12 @@ struct Player: Identifiable, Hashable {
         wantOff = true
         if remote { rconClose(); state = .off; return }
         if state == .starting && !lines.contains(where: { $0.text.contains("Starting minecraft server") }) { kill(pid, SIGKILL); return }
+        // Si apenas está encendiendo no hay partida que guardar: se espera poco
+        let grace: UInt64 = state == .starting ? 8 : 60
         state = .stopping; stage = "Guardando el mundo"
         write("stop")
         let p = pid
-        Task { try? await Task.sleep(nanoseconds: 45_000_000_000); if state == .stopping, pid == p { system("Tardó demasiado: se cerró a la fuerza", .warn); kill(p, SIGKILL) } }
+        Task { try? await Task.sleep(nanoseconds: grace * 1_000_000_000); if state == .stopping, pid == p { system("Tardó demasiado: se cerró a la fuerza", .warn); kill(p, SIGKILL) } }
     }
     func restart() {
         guard active else { start(); return }
@@ -183,7 +202,7 @@ struct Player: Identifiable, Hashable {
                 n += 1
                 pump()
                 if n % 8 == 0 { usage() }
-                if n % 20 == 0 { watch() }
+                if n % 20 == 0 { watch(); care(); Auto.shared.tick() }
                 if n % 120 == 60, state == .on { muteTps = Date().addingTimeInterval(3); write("tps") }
                 if n % 14400 == 14399 { await Worlds.autoBackup() }
                 var st: Int32 = 0
@@ -243,17 +262,20 @@ struct Player: Identifiable, Hashable {
             else if l.contains("Preparing level") || l.contains("Preparing start region") { stage = "Abriendo el mundo" }
             else if l.contains("Starting minecraft server") { stage = "Encendiendo Minecraft" }
         }
+        if l.contains("world gen settings file for dimension") { brokenWorld = true }
         if let m = l.match("Starting minecraft server version (\\S+)") { Mc.version = m[1] }
         if state == .starting, l.has("]: Done \\(") || (stage == "Reconectando" && l.contains("joined the game")) {
+            let back = stage == "Reconectando"
             state = .on; stuck = false; stage = ""; tries = 0; Haptic.ok(); Hud.shared.show("Servidor en línea", "bolt.fill")
+            WorldGuard.finished(); Auto.shared.reset(started: !back); Keep.shared.tell("Servidor en línea", "Ya pueden entrar tus amigos.")
         }
         if l.has("Started Geyser on|signaling started on") { bedrock = true }
         if let m = l.match("]: ([^\\s\\[]+) joined the game") { joined(m[1]) }
-        if let m = l.match("]: ([^\\s\\[]+) left the game") { players.removeAll { $0.name == m[1] } }
+        if let m = l.match("]: ([^\\s\\[]+) left the game") { players.removeAll { $0.name == m[1] }; if Prefs.shared.c.notify { Keep.shared.tell("\(m[1]) salió", "Quedan \(players.count) jugando.") } }
         if let m = l.match("TPS from last 1m, 5m, 15m: [^\\d]*([\\d.]+)") { tps = Double(m[1]) }
     }
     private func joined(_ n: String) {
-        if !players.contains(where: { $0.name == n }) { players.append(Player(name: n, since: Date())); if !remote { Hud.shared.show("\(n) entró", "person.fill.badge.plus", .blue) } }
+        if !players.contains(where: { $0.name == n }) { players.append(Player(name: n, since: Date())); if !remote { Hud.shared.show("\(n) entró", "person.fill.badge.plus", .blue) }; if Prefs.shared.c.notify { Keep.shared.tell("\(n) entró", "Hay \(players.count) jugando.") }; Auto.shared.joined(n); if !remote, Prefs.shared.c.skinOnJoin, n.hasPrefix(".") { Task { try? await Task.sleep(nanoseconds: 9_000_000_000); Skins.shared.refresh(n, quiet: true); Skins.shared.reload() } } }
         if !Prefs.shared.c.knownPlayers.contains(n) { Prefs.shared.c.knownPlayers.append(n) }
     }
 
@@ -265,6 +287,19 @@ struct Player: Identifiable, Hashable {
         let ns = c * UInt64(tb.numer) / UInt64(tb.denom), now = Date()
         if let l = lastCpu, ns >= l.0 { cpu = Double(ns - l.0) / 1e9 / max(0.1, now.timeIntervalSince(l.1)) / Double(Phone.cores) * 100 }
         lastCpu = (ns, now)
+    }
+
+    /// Cuida el teléfono: baja el ritmo con calor y se apaga si nadie juega.
+    private func care() {
+        guard state == .on else { return }
+        let c = Prefs.shared.c, hot = ProcessInfo.processInfo.thermalState
+        if c.heatGuard, !cooling, hot == .serious || hot == .critical {
+            cooling = true; write("tick rate 14"); system("El iPhone está muy caliente: el juego va un poco más lento hasta que se enfríe.", .warn)
+        } else if cooling, hot == .nominal || hot == .fair { cooling = false; write("tick rate 20"); system("Ya se enfrió: velocidad normal otra vez.") }
+        if c.idleStopMin > 0, players.isEmpty {
+            let t = emptySince ?? Date(); emptySince = t
+            if Date().timeIntervalSince(t) > Double(c.idleStopMin) * 60 { system("Nadie jugó en \(c.idleStopMin) min: se apaga para ahorrar batería"); emptySince = nil; stop() }
+        } else { emptySince = nil }
     }
 
     /// Nunca se queda "Encendiendo" para siempre: si no avanza, intenta una vez más con menos RAM y luego se detiene.
@@ -285,11 +320,18 @@ struct Player: Identifiable, Hashable {
         if inFd >= 0 { close(inFd); inFd = -1 }
         try? Paths.fm.removeItem(at: Paths.pid)
         pid = 0; players = []; ramMB = 0; cpu = 0; tps = nil; bedrock = false; started = nil; lastCpu = nil; stuck = false; loadedPlugins = nil
-        if wantOff || was == .stopping { state = .off; stage = ""; system("Servidor apagado"); return }
+        if wantOff || was == .stopping { Keep.shared.off(); state = .off; stage = ""; system("Servidor apagado"); return }
         state = .failed; stage = ""
         system("El servidor se cerró (código \(code)).", .error)
         if was == .starting {
+            if brokenWorld, !repaired {
+                repaired = true
+                let m = WorldGuard.repair(); begin(); system(m); return
+            }
             if tries == 1 { begin(); return }
+            // 137: iOS lo cerró, casi siempre por falta de memoria
+            if code == 137, tries == 0, Prefs.shared.heap - heapCut > 640 { tries = 2; heapCut += 256; begin(); system("iOS cerró el servidor por memoria: se intenta otra vez con menos RAM.", .warn); return }
+            Keep.shared.off(); Keep.shared.tell("El servidor no encendió", "Abre CubeHost para ver la causa.")
             error = code == 77 ? Unlock.shared.reason : Doctor.shared.bad > 0 ? "No pudo encender. En Consola → Problemas está la causa." : "No pudo encender. Lo último que dijo está en Consola."
             return
         }
@@ -297,7 +339,7 @@ struct Player: Identifiable, Hashable {
         if Prefs.shared.c.autoRestart, crashes.count <= 3 {
             system("Se enciende solo en 5 segundos…")
             Task { try? await Task.sleep(nanoseconds: 5_000_000_000); if state == .failed { begin() } }
-        }
+        } else { Keep.shared.off(); Keep.shared.tell("El servidor se detuvo", "Abre CubeHost para ver la causa.") }
     }
 
     // MARK: Comandos
@@ -359,7 +401,8 @@ struct Player: Identifiable, Hashable {
                 state = .on; stage = ""; Haptic.ok(); Hud.shared.show("Conectado", "antenna.radiowaves.left.and.right")
                 system("Conectado a \(Prefs.shared.c.remote.host). Aquí salen las respuestas de tus comandos.")
                 if let v = await rconRun("version").joined(separator: " ").match("MC: ([\\d.]+)") { Mc.version = v[1] }
-                while state == .on, rcon === r { await poll(); try? await Task.sleep(nanoseconds: 6_000_000_000) }
+                Auto.shared.reset(started: false)
+                while state == .on, rcon === r { await poll(); Auto.shared.tick(); try? await Task.sleep(nanoseconds: 6_000_000_000) }
             } catch { if rcon === r { state = .failed; stage = ""; self.error = error.localizedDescription; Haptic.warn() } }
         }
     }

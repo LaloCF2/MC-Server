@@ -136,6 +136,10 @@ struct HomeView: View {
                 if !s.remote {
                     NavigationLink { PluginsView() } label: { Tile(icon: "puzzlepiece.extension.fill", title: "Plugins", color: .teal) }
                     NavigationLink { WorldsView() } label: { Tile(icon: "externaldrive.fill", title: "Mundos y respaldos", color: .brown) }
+                    NavigationLink { ExtrasView() } label: { Tile(icon: "mountain.2.fill", title: "Terrenos y texturas", color: .mint) }
+                    NavigationLink { SkinsView() } label: { Tile(icon: "tshirt.fill", title: "Skins", color: .pink) }
+                    NavigationLink { AutoView() } label: { Tile(icon: "clock.arrow.2.circlepath", title: "Automático", color: .cyan) }
+                    NavigationLink { SitesView() } label: { Tile(icon: "safari.fill", title: "Webs", color: .blue) }
                 }
             }
             .buttonStyle(Press())
@@ -145,10 +149,15 @@ struct HomeView: View {
 
 struct Avatar: View {
     let name: String; var size: CGFloat = 40
+    @ObservedObject private var skins = Skins.shared
     private var clean: String { name.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: "*", with: "") }
     private var color: Color { [Color.blue, .green, .orange, .purple, .pink, .teal, .indigo, .red][clean.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 8] }
     var body: some View {
-        Text(clean.prefix(1).uppercased()).font(.system(size: size * 0.45, weight: .bold, design: .rounded)).foregroundColor(.white).frame(width: size, height: size)
+        Group {
+            if let f = skins.face(name) { Image(uiImage: f).interpolation(.none).resizable().frame(width: size * 0.74, height: size * 0.74).clipShape(RoundedRectangle(cornerRadius: size * 0.12)) }
+            else { Text(clean.prefix(1).uppercased()).font(.system(size: size * 0.45, weight: .bold, design: .rounded)).foregroundColor(.white) }
+        }
+        .frame(width: size, height: size)
             .background(LinearGradient(colors: [color.opacity(0.7), color], startPoint: .top, endPoint: .bottom), in: Circle())
             .overlay(alignment: .bottomTrailing) {
                 Image(systemName: name.hasPrefix(".") ? "iphone" : "laptopcomputer").font(.system(size: size * 0.2, weight: .bold)).foregroundColor(.white).padding(size * 0.07).background(Color(.systemGray), in: Circle())

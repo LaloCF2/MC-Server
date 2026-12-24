@@ -63,6 +63,7 @@ jobs:
           xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test1SinJailbreak > /tmp/test.log 2>&1; echo "resultado 1: $?"
           pkill -9 -f cubejava; sleep 2; xcrun simctl uninstall $SIM com.lalocf.cubehost
           xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test2Completo >> /tmp/test.log 2>&1; echo "resultado 2: $?"
+          xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test4Contenido >> /tmp/test.log 2>&1; echo "resultado 4: $?"
           xcrun simctl ui $SIM appearance dark; xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test3Oscuro >> /tmp/test.log 2>&1; echo "resultado 3: $?"
           grep -E "PRUEBA|error:|Test Case.*(passed|failed)" /tmp/test.log | sed "s|$GITHUB_WORKSPACE/||" | cut -c1-260 | sort -u | head -60; ls /tmp/capturas-ios
           L=$(find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Data -name consola.log | head -1); [ -n "$L" ] && { echo "--- avisos"; grep -nE "WARN|ERROR|WARNING" "$L" | cut -c1-260 | head -60; echo "--- final"; } && grep -vE '^\s+at ' "$L" | cut -c1-230 | tail -60

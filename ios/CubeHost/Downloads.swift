@@ -52,7 +52,7 @@ enum Sources {
         let vs = g.values.flatMap { $0 }.filter { $0.has("^\\d+(\\.\\d+)*$") }.sorted { compareVersions($0, $1) > 0 }
         for v in vs.prefix(8) {
             guard let bs = try? await Net.json("\(api)/versions/\(v)/builds") as? [[String: Any]] else { continue }
-            let ok = bs.filter { ["STABLE", "RECOMMENDED"].contains(($0["channel"] as? String ?? "STABLE").uppercased()) }
+            let ok = Prefs.allowTest ? bs : bs.filter { ["STABLE", "RECOMMENDED"].contains(($0["channel"] as? String ?? "STABLE").uppercased()) }
             guard let b = ok.max(by: { ($0["id"] as? Int ?? 0) < ($1["id"] as? Int ?? 0) }), let id = b["id"] as? Int, let d = (b["downloads"] as? [String: Any])?["server:default"] as? [String: Any],
                   let us = d["url"] as? String, let u = URL(string: us) else { continue }
             return Artifact(id: "paper", name: "Paper", key: "\(v)#\(id)", label: "\(v) · build \(id)", url: u, file: "paper.jar", sha256: (d["checksums"] as? [String: String])?["sha256"], sha512: nil)
@@ -230,6 +230,27 @@ enum Pending {
             }.value
             Hud.shared.show("Mundo listo", "globe.americas.fill")
         } catch { Hud.shared.bad(error.localizedDescription) }
+    }
+    /// Todos los mundos que hay en el servidor.
+    var all: [String] {
+        ((try? Paths.fm.contentsOfDirectory(at: Paths.server, includingPropertiesForKeys: nil)) ?? []).filter { u in Paths.exists(u.appendingPathComponent("level.dat")) && !["_nether", "_the_end", "_anterior", "_incompleto"].contains { u.lastPathComponent.hasSuffix($0) } }.map(\.lastPathComponent).sorted()
+    }
+    private var free: Bool { if Server.shared.active, !Server.shared.remote { Hud.shared.bad("Apaga el servidor primero"); return false }; return true }
+    func change(to n: String) { guard free else { return }; var p = Properties(); p["level-name"] = n; p.save(); reload(); Extras.shared.reload(); Hud.shared.show("Ahora se usa \"\(n)\"", "globe.americas.fill") }
+    func create(_ raw: String, seed: String, type: String, packs: Bool) {
+        guard free else { return }
+        var n = raw.trimmed.replacing(rx: "[^A-Za-z0-9_-]", with: "_"); if n.isEmpty { n = "mundo_\(Int(Date().timeIntervalSince1970) % 100_000)" }
+        guard !Paths.exists(Paths.server.appendingPathComponent(n + "/level.dat")) else { Hud.shared.bad("Ya existe un mundo llamado \(n)"); return }
+        let old = Paths.world.appendingPathComponent("datapacks"), dir = Paths.server.appendingPathComponent(n)
+        if packs, Paths.exists(old) { try? Paths.fm.createDirectory(at: dir, withIntermediateDirectories: true); try? Paths.fm.copyItem(at: old, to: dir.appendingPathComponent("datapacks")) }
+        var p = Properties(); p["level-name"] = n; p["level-seed"] = seed.trimmed; p["level-type"] = type; p.save()
+        reload(); Extras.shared.reload(); Hud.shared.show("\"\(n)\" se crea al encender", "sparkles")
+    }
+    func remove(_ n: String) {
+        guard free else { return }
+        guard n != name else { Hud.shared.bad("Primero cambia a otro mundo"); return }
+        for s in ["", "_nether", "_the_end"] { try? Paths.fm.removeItem(at: Paths.server.appendingPathComponent(n + s)) }
+        reload()
     }
     func fresh(seed: String) {
         for f in folders { let old = f.deletingLastPathComponent().appendingPathComponent(f.lastPathComponent + "_anterior"); try? Paths.fm.removeItem(at: old); try? Paths.fm.moveItem(at: f, to: old) }

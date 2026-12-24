@@ -14,6 +14,9 @@ mkdir -p natives srv && cd srv && python3 "$HERE/.github/test/get_server.py" gey
 N=$(unzip -Z1 srv/plugins/geyser.jar | grep -iE 'datachannel.*dylib$' | grep -iE 'arm64|aarch64' | head -1); echo "Geyser trae: $N"
 [ -n "$N" ] && unzip -p srv/plugins/geyser.jar "$N" > natives/libdatachannel-java.dylib
 curl -fsSL --retry 5 -o sq.jar https://maven-central.storage-download.googleapis.com/maven2/org/xerial/sqlite-jdbc/3.50.3.0/sqlite-jdbc-3.50.3.0.jar && unzip -p sq.jar org/sqlite/native/Mac/aarch64/libsqlitejdbc.dylib > natives/libsqlitejdbc.dylib
+# Skins de Bedrock con accesorios: la misma extensión de Geyser que usa Android
+mkdir -p ext && curl -fsSL --retry 5 --retry-all-errors -o gson.jar https://maven-central.storage-download.googleapis.com/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar \
+  && javac --release 21 -nowarn -cp srv/plugins/geyser.jar:gson.jar -d ext $(find "$HERE/geyser-extension/src" -name '*.java') && cp "$HERE/geyser-extension/extension.yml" ext/ && jar cf natives/cubehost-skins.jar -C ext . || exit 1
 pasar() { # carpeta, plataforma (2 iPhone, 7 simulador)
   find "$1" -type f | while read -r f; do
     file -b "$f" | grep -q Mach-O || continue
