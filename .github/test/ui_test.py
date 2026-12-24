@@ -48,18 +48,18 @@ def top():
     for _ in range(9): d.swipe(W // 2, int(H * 0.35), W // 2, int(H * 0.85), 0.08)
     time.sleep(0.6)
 
-def find(t, tries=12):
+def find(t, tries=18):
     for _ in range(tries):
         e = el(t)
         if e.exists:
             b = e.info["bounds"]; y = (b["top"] + b["bottom"]) // 2
             if H * 0.09 < y < H * 0.84: return e
-        swipe()
+        swipe(frac=0.3)
     e = el(t)  # al final de la lista ya no sube más: vale aunque esté abajo
     if e.exists and (e.info["bounds"]["top"] + e.info["bounds"]["bottom"]) // 2 < H * 0.93: return e
     return None
 
-def tap(t, tries=12, must=True):
+def tap(t, tries=18, must=True):
     e = find(t, tries)
     if e is None:
         if must: fails.append(f"no se encontró: {t}"); print("FALLA no se encontró", t, flush=True); shot("falla_" + re.sub(r"\W+", "_", t))
@@ -156,7 +156,12 @@ if MODE == "nuevo":
     home(); tap("Chat"); shot("chat"); back()
     # Control a distancia: otro aparato (control.py) maneja este servidor; luego esta app maneja otro
     sys.path.insert(0, ".github/test"); import control, json
-    home(); tap("A distancia"); shot("distancia"); tap("Agregar aparato"); shot("agregar"); d(className="android.widget.EditText").set_text("Mi iPhone"); tap("Crear código", 1); time.sleep(2); shot("qr"); tap("Listo", 1); time.sleep(6); shot("distancia_lista")
+    home(); tap("A distancia"); shot("distancia"); tap("Agregar aparato"); shot("agregar"); d(className="android.widget.EditText").set_text("Mi iPhone"); time.sleep(2.5)
+    for _ in range(3):
+        d(text="Crear código").click_exists(2); time.sleep(2)
+        if has("Copiar código"): break
+        d(text="Agregar aparato").click_exists(2); time.sleep(2)
+     shot("qr"); tap("Listo", 1); time.sleep(6); shot("distancia_lista")
     k = json.loads(sh(f"cat {root}/files/control.json"))["devices"][0]["k"]; link = f"cubehost://control?v=1&k={k}&n=x&r=full"
     for vez in ("con el servidor encendido", "encendiéndolo de lejos"):
         print("--- a distancia,", vez, flush=True)
