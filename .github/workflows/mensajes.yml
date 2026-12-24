@@ -1,0 +1,17 @@
+name: ¿Cómo escribe Minecraft el chat y las entradas?
+on:
+  workflow_dispatch:
+  push: { paths: [".github/workflows/mensajes.yml"], branches: [cubehost-inicial] }
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "25" }
+      - run: |
+          mkdir s && cd s && python3 ../.github/test/get_server.py; echo eula=true > eula.txt; java -Dpaperclip.patchonly=true -jar paper.jar | tail -2
+          J=$(find versions -name '*.jar' | head -1); mkdir x && cd x && unzip -q ../$J
+          for c in $(grep -rlE "System chat|Player chat|Not Secure|logged in with entity|lost connection: " net | head -20); do n=${c%.class}; echo "== $n"; javap -c -p -constants $c | grep -E "String .*(chat|Not Secure|joined|logged in|lost connection|%s)" | sort | uniq -c | cut -c1-200 | head -14; done
+          cd .. ; mkfifo in; (sleep 200 > in &); (java -Xmx1500M -jar paper.jar --nogui < in > log.txt 2>&1 &); for i in $(seq 60); do sleep 3; grep -q "Done (" log.txt && break; done
+          (echo "say hola a todos"; echo "tellraw @a hola"; echo list; echo tps; echo "me saluda"; echo "save-all"; echo "gamerule keep_inventory"; echo "data get entity Nadie Pos"; echo "locate structure minecraft:village_plains"; echo "op Nadie"; echo "time query day") > in; sleep 12; tail -25 log.txt
