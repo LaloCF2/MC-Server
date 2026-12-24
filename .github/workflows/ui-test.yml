@@ -2,9 +2,10 @@ name: Prueba en emulador
 
 on:
   workflow_dispatch:
+  push: { paths: [".github/workflows/ui-test.yml", ".github/test/ui_test.py"], branches: [cubehost-inicial] }
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -73,3 +74,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "capturas-${{ matrix.modo }}", path: capturas }
+      - name: Capturas para revisar
+        if: always() && matrix.modo == 'full'
+        run: |
+          mkdir -p /tmp/c && cd /tmp/c && for f in $GITHUB_WORKSPACE/capturas/*.png; do convert "$f" -resize 50% -quality 70 "$(basename "${f%.png}").jpg"; done
+          git init -q && git checkout -q -b c && git add . && git -c user.name=ci -c user.email=ci@x commit -qm "Capturas Android" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" c:capturas-prueba-low

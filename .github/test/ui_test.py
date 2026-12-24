@@ -124,6 +124,17 @@ def start_server(limit):
     return ok
 
 if MODE == "low":
+    # Android cierra el servidor mientras se crea el mundo: la app debe reparar el mundo y encender sola
+    home(); tap("Iniciar servidor"); time.sleep(4)
+    if d(textMatches="(?i)allow|permitir").exists: d(textMatches="(?i)allow|permitir").click()
+    for _ in range(900):
+        if "Preparing level" in sh(f"cat {srv}/logs/latest.log 2>/dev/null"): break
+        time.sleep(1)
+    time.sleep(6); sh("pkill -9 -w java || kill -9 $(pidof java)"); print("cortado:", sh(f"ls {root}/files; ls {srv}/world {srv}/world/dimensions/minecraft"), flush=True); time.sleep(3); shot("cortado")
+    ok = wait("En línea", 1500); check(ok, "después de un corte al crear el mundo, enciende sola"); shot("reparado")
+    print(sh(f"ls {root}/files {srv}; tail -5 {srv}/logs/latest.log"), flush=True); time.sleep(20)
+    check("creando-world" not in sh(f"ls {root}/files"), "el mundo quedó marcado como terminado")
+    d(text="Detener").click_exists(3); time.sleep(3); d(textMatches="(?i)detener|apagar").click_exists(3); time.sleep(60)
     start_server(1500); shot("en_linea")
     tap("Consola", 1, False); d(description="Consola").click_exists(2); time.sleep(2); shot("consola")
     print(sh(f"cat {srv}/server.properties | grep -E 'distance|pause|max-players'"))
@@ -230,9 +241,11 @@ def _():
 @section('Todas las pantallas 6')
 def _():
     go_tab("Más"); tour("mas", 2); top(); swipe(); swipe(); tap("Ajustes"); shot("ajustes")
-    for t in ["Encendido y Bedrock", "Minecraft y Java", "Actualizaciones y respaldos", "Permisos del teléfono", "Acerca de", "Apariencia"]:
+    for t in ["Automático", "Nombre e icono", "Ajuste fino", "Opciones de Bedrock", "Control desde otro aparato", "Encendido y Bedrock", "Minecraft y Java", "Actualizaciones y respaldos", "Permisos del teléfono", "Acerca de", "Apariencia"]:
         tap(t); tour("ajustes_" + t, 0); back()
     check(has("Elige qué quieres cambiar"), "atrás dentro de Ajustes regresa a Ajustes")
+    tap("Automático"); tap("Saludar al entrar"); shot("auto_saludo"); tap("Regalo la primera vez"); shot("auto_regalo"); tap("Limpiar el suelo"); swipe(); shot("auto_tiempos"); back()
+    tap("Ajuste fino"); tap("Ajustar a mano"); shot("fino_abierto"); back()
 
 @section('Todas las pantallas 7')
 def _():
