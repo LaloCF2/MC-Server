@@ -1,0 +1,14 @@
+name: Revisar relevos del control a distancia
+on:
+  workflow_dispatch:
+  push: { paths: [".github/workflows/relevo.yml", ".github/test/control.py"], branches: [cubehost-inicial] }
+jobs:
+  relevos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ¿Contestan los relevos y se entienden dos aparatos?
+        run: |
+          pip install -q cryptography; cd .github/test; python3 control.py relevos
+          (python3 control.py servir 45 > s.txt &) ; for i in $(seq 40); do grep -q ENLACE s.txt && break; sleep 1; done
+          python3 control.py controlar "$(grep ENLACE s.txt | cut -d' ' -f2)" list enc list; sleep 12; cat s.txt | cut -c1-200
