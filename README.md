@@ -26,6 +26,12 @@ CubeHost • Hecho por LaloCF
 - Si el servidor está apagado se instalan al momento; si está encendido se guardan y **se aplican al siguiente arranque**.
 - Avisa cuando sale una versión nueva de Minecraft y hace respaldo de los mundos antes de convertirlos.
 
+### Si el encendido se corta mientras se crea el mundo
+Paper guarda una ficha por dimensión (`world_gen_settings.dat`). Si el teléfono cierra el servidor en ese momento, el mundo queda a medias y después falla con `Encountered an unexpected exception`. `WorldGuard` (Android y iPhone) lo repara solo: si nadie había jugado, lo crea otra vez y conserva los terrenos instalados; si ya habían jugado, solo repone lo que falta y nunca reemplaza el mundo. `mundo-test.yml` prueba esos cortes con Paper.
+
+### El servidor hace cosas solo
+Ajustes → *Automático*: saludo y regalo al entrar, limpieza del suelo, guardado, reinicio programado, anuncios y comandos al encender o al entrar alguien. También hay *Nombre e icono*, *Ajuste fino* (distancias y mobs) y *Opciones de Bedrock*.
+
 ### Bedrock 26.60+ y NetherNet
 Desde Bedrock 26.60 los jugadores entran solo por **NetherNet (WebRTC)**. Geyser necesita la librería nativa
 `libdatachannel-java`, que no existe para Android, por eso salía `NetherNet will not start! Cannot identify the JVM's libc`.
@@ -123,13 +129,14 @@ Carpeta `ios/`. App nativa (iOS 15 o superior) con pestañas Servidor, Consola, 
 
 | iPhone | Qué se puede hacer |
 |---|---|
-| **Con jailbreak o TrollStore** | Todo: el servidor corre en el iPhone, plugins, mundos, respaldos, archivos y propiedades, más lo de abajo. |
+| **Con jailbreak o TrollStore** | Todo: el servidor corre en el iPhone, plugins, varios mundos, respaldos, convertidor Java ⇄ Bedrock, skins con accesorios, terrenos, texturas, webs, diagnóstico, archivos y propiedades, más lo de abajo. |
 | **Sin jailbreak** | Control remoto por RCON de otro CubeHost (o de cualquier servidor): jugadores, mundo, reglas, Forja, arena, protección y comandos. |
 
 - **Por qué pide jailbreak:** iOS no deja que una app abra otro proceso ni que Java cree código mientras corre. `ios/permisos.plist` pide salir del sandbox, y `ios/helper/main.c` (`cubejava`) abre Java como proceso aparte, activa el permiso de crear código y sube el límite de memoria. La app lo comprueba de verdad antes de desbloquear el servidor (`Unlock.swift`).
 - **Cómo instalar:** con TrollStore, o con AppSync Unified desde Filza o Sileo. Si se vuelve a firmar con Sideloadly, AltStore o SideStore se pierden esos permisos y queda solo el control remoto.
 - **Java:** viene dentro del IPA (OpenJDK 25 para iOS de [Angel Aura](https://github.com/AngelAuraMC/angelauramc-openjdk-build), GPLv2 con Classpath Exception).
 - **Control remoto:** en Android, Ajustes → *Control desde otro aparato* activa RCON y muestra dirección, puerto y contraseña. La conexión no va cifrada: solo en tu red o por VPN.
+- **Segundo plano:** mientras el servidor está encendido la app reproduce silencio para que iOS no la duerma (Ajustes → *Seguir en segundo plano*).
 - **Contenido compartido:** `ios/tools/datos.py` saca objetos, kits, comandos, reglas y fallos explicados del código de Android y los guarda en `ios/CubeHost/Resources/datos.json`.
 
 ---
