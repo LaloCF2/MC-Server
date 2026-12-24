@@ -111,7 +111,7 @@ object Content {
 
     /** Mundos que hay en el servidor (carpetas con level.dat). */
     fun worlds(): List<String> = (AppPaths.serverDir.listFiles() ?: emptyArray())
-        .filter { it.isDirectory && File(it, "level.dat").exists() && !it.name.endsWith("_incompleto") && !it.name.endsWith("_nether") && !it.name.endsWith("_the_end") }
+        .filter { it.isDirectory && File(it, "level.dat").exists() && !it.name.contains("_incompleto") && !it.name.endsWith("_nether") && !it.name.endsWith("_the_end") }
         .map { it.name }.sorted()
 
     fun switchTo(name: String) {

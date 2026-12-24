@@ -33,7 +33,8 @@ import UserNotifications
 
     /// Paper dijo que le falta la ficha de una dimensión.
     static func repair() -> String {
-        if played(), Paths.exists(card("overworld")) {
+        if played() {
+            guard Paths.exists(card("overworld")) else { return "El mundo tiene partidas guardadas y le faltan archivos. No se tocó nada: si no enciende, restaura un respaldo en Mundos y respaldos." }
             for d in ["the_nether", "the_end"] where !Paths.exists(card(d)) {
                 try? Paths.fm.createDirectory(at: card(d).deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? Paths.fm.copyItem(at: card("overworld"), to: card(d))
@@ -46,8 +47,9 @@ import UserNotifications
     }
 
     private static func again(keep: Bool) {
-        let w = Paths.world, old = Paths.server.appendingPathComponent(name + "_incompleto")
-        try? Paths.fm.removeItem(at: old)
+        let w = Paths.world
+        var old = Paths.server.appendingPathComponent(name + "_incompleto"), i = 2
+        while Paths.exists(old) { old = Paths.server.appendingPathComponent("\(name)_incompleto\(i)"); i += 1 }
         guard (try? Paths.fm.moveItem(at: w, to: old)) != nil else { return }
         // Los terrenos y estructuras que se instalaron se conservan
         let packs = old.appendingPathComponent("datapacks")

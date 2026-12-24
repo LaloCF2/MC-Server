@@ -233,7 +233,7 @@ enum Pending {
     }
     /// Todos los mundos que hay en el servidor.
     var all: [String] {
-        ((try? Paths.fm.contentsOfDirectory(at: Paths.server, includingPropertiesForKeys: nil)) ?? []).filter { u in Paths.exists(u.appendingPathComponent("level.dat")) && !["_nether", "_the_end", "_anterior", "_incompleto"].contains { u.lastPathComponent.hasSuffix($0) } }.map(\.lastPathComponent).sorted()
+        ((try? Paths.fm.contentsOfDirectory(at: Paths.server, includingPropertiesForKeys: nil)) ?? []).filter { u in Paths.exists(u.appendingPathComponent("level.dat")) && !u.lastPathComponent.has("(_nether|_the_end|_anterior|_incompleto\\d*)$") }.map(\.lastPathComponent).sorted()
     }
     private var free: Bool { if Server.shared.active, !Server.shared.remote { Hud.shared.bad("Apaga el servidor primero"); return false }; return true }
     func change(to n: String) { guard free else { return }; var p = Properties(); p["level-name"] = n; p.save(); reload(); Extras.shared.reload(); Hud.shared.show("Ahora se usa \"\(n)\"", "globe.americas.fill") }

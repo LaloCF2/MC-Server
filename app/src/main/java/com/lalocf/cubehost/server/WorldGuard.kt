@@ -38,7 +38,8 @@ object WorldGuard {
     /** Paper dijo que le falta la ficha de una dimensión. */
     fun repair(): String {
         val main = card("overworld")
-        if (played() && main.exists()) {
+        if (played()) {
+            if (!main.exists()) return "El mundo tiene partidas guardadas y le faltan archivos. No se tocó nada: si no enciende, restaura un respaldo en Mundos."
             listOf("the_nether", "the_end").map(::card).filter { !it.exists() }.forEach { it.parentFile?.mkdirs(); main.copyTo(it, overwrite = true) }
             return "Al mundo le faltaban archivos por un apagado a medias. Se repararon sin tocar lo que ya habían construido."
         }
@@ -48,8 +49,9 @@ object WorldGuard {
     }
 
     private fun recreate(keep: Boolean) {
-        val old = File(AppPaths.serverDir, "${level}_incompleto")
-        old.deleteRecursively()
+        var old = File(AppPaths.serverDir, "${level}_incompleto")
+        var i = 2
+        while (old.exists()) old = File(AppPaths.serverDir, "${level}_incompleto${i++}")
         if (!world.renameTo(old)) return
         // Los terrenos y estructuras que se instalaron se conservan
         File(old, "datapacks").takeIf { it.isDirectory }?.copyRecursively(File(world, "datapacks"), overwrite = true)
