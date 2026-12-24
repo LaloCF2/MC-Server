@@ -1,4 +1,4 @@
-"""Usa la app de verdad en un emulador: la instala, enciende el servidor, entra a todas las pantallas y guarda capturas."""
+"""Usa la app de verdad (sin trucos) en un emulador: la instala, enciende el servidor, entra a todas las pantallas y guarda capturas."""
 import os, re, subprocess, sys, time
 import uiautomator2 as u2
 

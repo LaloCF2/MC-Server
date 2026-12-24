@@ -201,6 +201,11 @@ class Nav {
         if (t != Tab.HOME) history.add(Place(t, null, ++ids))
     }
 
+    /** Inicio desde cero, arriba del todo (al cambiar de servidor). */
+    fun restart() {
+        closed.addAll(history.map { it.id }); history.clear(); history.add(Place(Tab.HOME, null, ++ids))
+    }
+
     fun pop(): Boolean {
         if (history.size <= 1) return false
         closed.add(history.removeAt(history.size - 1).id)
@@ -244,8 +249,11 @@ private fun MainScaffold() {
     var wlDialog by remember { mutableStateOf<com.lalocf.cubehost.server.WhitelistKick?>(null)}
 
     BackHandler(enabled = nav.canGoBack) { nav.pop() }
-    com.lalocf.cubehost.ui.screens.RemoteInboxDialog { nav.selectTab(Tab.HOME) }
+    com.lalocf.cubehost.ui.screens.RemoteInboxDialog {}
     val far = com.lalocf.cubehost.remote.RemoteStore.state.collectAsState().value.using.isNotEmpty()
+    val using = com.lalocf.cubehost.remote.RemoteStore.state.collectAsState().value.using
+    var shownFor by remember { mutableStateOf(using) }
+    LaunchedEffect(using) { if (using != shownFor) { shownFor = using; nav.restart() } }
     val resumed by UiBus.resumeTick.collectAsState()
     LaunchedEffect(resumed) { com.lalocf.cubehost.remote.RemoteClient.wake() }
 

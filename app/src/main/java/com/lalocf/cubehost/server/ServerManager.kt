@@ -198,7 +198,7 @@ object ServerManager {
         var last = 0L
         val l: (String) -> Unit = { got += clean(it); last = System.currentTimeMillis() }
         // Lo que el otro aparato pregunta por su cuenta no llena la consola
-        val mute: (String) -> Boolean = { it.contains("entity data") || it.contains("No entity was found") || it.contains("gamerule", true) || it.contains("Gamerule") || it.contains("TPS from last") || it.contains("The time is") || it.contains("The difficulty is") }
+        val mute: (String) -> Boolean = { it.contains("entity data") || it.contains("No entity was found") || it.contains("gamerule", true) || it.contains("Gamerule") || it.contains("TPS from last") || it.contains("The time is") || it.contains("Timeline ") || it.contains("The difficulty is") }
         synchronized(lineListeners) { lineListeners += l }
         if (!echo) synchronized(muted) { muted += mute }
         try {
@@ -485,7 +485,8 @@ object ServerManager {
     }
 
     private fun handleLine(rawLine: String) {
-        val line = rawLine.replace(ansi, "").trimEnd()
+        // Desde Minecraft 26.3 los mensajes del juego (entradas, salidas, respuestas) traen "System chat: " adelante
+        val line = rawLine.replace(ansi, "").replaceFirst("]: System chat: ", "]: ").trimEnd()
         if (line.isEmpty()) return
         lastLineAt = System.currentTimeMillis()
         if (state.value == ServerState.STARTING) trackBoot(line)
