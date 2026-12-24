@@ -305,21 +305,24 @@ private fun WorldsCard() {
         var name by remember { mutableStateOf("mundo_nuevo") }
         var seed by remember { mutableStateOf("") }
         var packs by remember { mutableStateOf(true) }
+        var type by remember { mutableStateOf(Content.WORLD_TYPES[0].first) }
         AlertDialog(
             onDismissRequest = { creating = false },
             containerColor = Palette.CardHi,
             title = { Text("Mundo nuevo") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     OutlinedTextField(name, { name = it.take(32) }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(seed, { seed = it.take(40) }, label = { Text("Semilla (vacío = al azar)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Content.WORLD_TYPES.forEach { (id, n, d) -> ToggleRow(n, d, Icons.Rounded.Public, type == id, { type = id }, Palette.Ok) }
                     SettingSwitch("Con los terrenos y datapacks", "Los del mundo actual", packs, { packs = it })
                 }
             },
             confirmButton = {
                 TextButton({
-                    runCatching { UiBus.toast(Content.createWorld(name, seed, packs)) }.onFailure { UiBus.toast(it.message ?: "Error") }
+                    runCatching { UiBus.toast(Content.createWorld(name, seed, packs, type)) }.onFailure { UiBus.toast(it.message ?: "Error") }
                     worlds = Content.worlds(); current = Content.levelName; creating = false
                 }) { Text("Crear") }
             },

@@ -342,6 +342,10 @@ private fun ColumnScope.ProblemsTab(issues: List<Issue>, nav: Nav, onSeeLine: (I
                 )
             }
         }
+        if (real.isNotEmpty()) item(key = "informe") {
+            val ctx = LocalContext.current
+            SoftButton("Compartir informe completo", Icons.Rounded.Share, { com.lalocf.cubehost.tools.Report.share(ctx) }, Modifier.fillMaxWidth())
+        }
         items(real, key = { it.key }) { i -> IssueCard(i, nav) { onSeeLine(i) } }
         if (notes.isNotEmpty()) {
             item(key = "normales") {

@@ -157,6 +157,10 @@ fun SettingsScreen(nav: Nav, section: String?, onBack: () -> Unit) {
     val sections = listOf(
         Triple("energia", "Energía y RAM", "Calor, batería y memoria") to (GameIcons.Speed to Palette.Bedrock),
         Triple("servidor", "Encendido y Bedrock", "Arranque, avisos, puerto y skins") to (GameIcons.Server to Palette.Ok),
+        Triple("automatico", "Automático", "Saludo, regalo, limpieza, anuncios y reinicio") to (GameIcons.Clock to Palette.Bedrock),
+        Triple("nombre", "Nombre e icono", "Cómo se ve tu servidor, con colores") to (GameIcons.Palette to Palette.Warn),
+        Triple("fino", "Ajuste fino", "Distancias y mobs a mano") to (GameIcons.Scale to Palette.Ok),
+        Triple("bedrock", "Opciones de Bedrock", "Coordenadas, logros, gestos y texturas") to (Icons.Rounded.PhoneAndroid to Palette.Bedrock),
         Triple("control", "Control desde otro aparato", "Maneja este servidor desde un iPhone u otro teléfono") to (GameIcons.Server to Palette.Info),
         Triple("version", "Minecraft y Java", "Cambiar de versión o reinstalar Java") to (GameIcons.CubeFull to Palette.Java),
         Triple("actualizaciones", "Actualizaciones y respaldos", "Qué se descarga y se guarda solo") to (Icons.Rounded.SystemUpdate to Palette.Info),
@@ -360,6 +364,10 @@ fun SettingsScreen(nav: Nav, section: String?, onBack: () -> Unit) {
 
                 }
                 "control" -> RemoteControlSection()
+                "automatico" -> AutomationSection()
+                "nombre" -> LookSection()
+                "fino" -> FineSection()
+                "bedrock" -> BedrockSection()
                 "permisos" -> {
             val resume by UiBus.resumeTick.collectAsState()
             val power = remember(resume) { com.lalocf.cubehost.tools.Notices.power(ctx) }

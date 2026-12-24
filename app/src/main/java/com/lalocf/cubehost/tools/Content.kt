@@ -111,7 +111,7 @@ object Content {
 
     /** Mundos que hay en el servidor (carpetas con level.dat). */
     fun worlds(): List<String> = (AppPaths.serverDir.listFiles() ?: emptyArray())
-        .filter { it.isDirectory && File(it, "level.dat").exists() && !it.name.endsWith("_nether") && !it.name.endsWith("_the_end") }
+        .filter { it.isDirectory && File(it, "level.dat").exists() && !it.name.endsWith("_incompleto") && !it.name.endsWith("_nether") && !it.name.endsWith("_the_end") }
         .map { it.name }.sorted()
 
     fun switchTo(name: String) {
@@ -120,8 +120,13 @@ object Content {
         refresh()
     }
 
+    val WORLD_TYPES = listOf(
+        Triple("minecraft:normal", "Normal", "Como siempre"), Triple("minecraft:flat", "Plano", "Ideal para construir"),
+        Triple("minecraft:large_biomes", "Biomas grandes", "Todo queda más lejos"), Triple("minecraft:amplified", "Amplificado", "Montañas enormes. Pide más al teléfono"),
+    )
+
     /** Crea un mundo nuevo (se genera al encender) con los datapacks del mundo actual. El actual no se borra. */
-    fun createWorld(rawName: String, seed: String, copyPacks: Boolean): String {
+    fun createWorld(rawName: String, seed: String, copyPacks: Boolean, type: String = "minecraft:normal"): String {
         if (ServerManager.isActive) throw IOException("Detén el servidor para crear otro mundo")
         val name = rawName.trim().replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "mundo_" + System.currentTimeMillis() / 1000 }
         val dir = File(AppPaths.serverDir, name)
@@ -132,6 +137,7 @@ object Content {
         PropertiesFile().apply {
             this["level-name"] = name
             this["level-seed"] = seed.trim()
+            this["level-type"] = type
             save()
         }
         refresh()

@@ -108,6 +108,9 @@ object ServerManager {
     @Volatile private var lastLineAt = 0L
     /** Encendidos seguidos que no llegaron a "En línea". */
     private var bootFails = 0
+    /** Paper dijo que el mundo quedó a medias. */
+    @Volatile private var brokenWorld = false
+    private var repaired = false
     /** Cuánta RAM se le quitó porque Android lo cerró por falta de memoria. */
     @Volatile private var heapCut = 0
     private var stackLevel: LogLevel? = null
@@ -160,7 +163,7 @@ object ServerManager {
 
     /** Encender porque el usuario lo pidió: se olvidan los intentos fallidos anteriores. */
     fun start(ctx: Context = App.ctx) {
-        bootFails = 0
+        bootFails = 0; repaired = false
         begin(ctx)
     }
 
@@ -242,6 +245,9 @@ object ServerManager {
         File(AppPaths.serverDir, "eula.txt").writeText("# Aceptado desde CubeHost\neula=true\n")
         PropertiesFile.writeDefaults("§aServidor de CubeHost", if (Tuning.lightJava) 5 else 10)
         bootStage.value = "Preparando archivos"; bootStuck.value = false
+        brokenWorld = false
+        com.lalocf.cubehost.tools.Automations.load()
+        WorldGuard.beforeStart()?.let { system(it) }
         AndroidFixes.apply().forEach { system(it) }
         Tuning.apply().takeIf { it.isNotEmpty() }?.let { system("Optimizado para tu teléfono: ${it.joinToString()}") }
         val props = PropertiesFile()
@@ -416,6 +422,7 @@ object ServerManager {
         if (line.isEmpty()) return
         lastLineAt = System.currentTimeMillis()
         if (state.value == ServerState.STARTING) trackBoot(line)
+        if (line.contains("world gen settings file for dimension")) brokenWorld = true
         val lvl = levelRx.find(line)?.groupValues?.get(1)
         // Las líneas de un error largo ("at com.…", "Caused by: …") no traen nivel: siguen siendo del mismo error
         if (lvl != null) stackLevel = if (lvl == "WARN") LogLevel.WARN else if (lvl == "ERROR" || lvl == "FATAL") LogLevel.ERROR else null
@@ -438,6 +445,8 @@ object ServerManager {
             javaReady.value = true
             bootFails = 0
             bootStage.value = ""
+            scope.launch { WorldGuard.finished() }
+            com.lalocf.cubehost.tools.Automations.online()
         }
         if (line.contains("Started Geyser on") || line.contains("Built-in signaling started")) bedrockReady.value = true
         if (line.contains("NetherNet will not start") || line.contains("Built-in signaling could not start")) {
@@ -484,6 +493,7 @@ object ServerManager {
             if (players.value.none { it.name == name }) players.value = players.value + OnlinePlayer(name, System.currentTimeMillis(), null)
             events.tryEmit(ServerEvent.PlayerJoined(name))
             PlayerAlerts.joined(name)
+            com.lalocf.cubehost.tools.Automations.joined(name)
             if (Settings.current.skinFixOnJoin && name.startsWith(".") &&
                 (com.lalocf.cubehost.tools.Skins.bedrockFixInstalled || com.lalocf.cubehost.tools.Skins.skinsRestorerInstalled)
             ) {
@@ -578,7 +588,8 @@ object ServerManager {
         val diedStarting = state.value == ServerState.STARTING
         cooling.value = false
         system("El servidor se cerró (código $code)", if (code == 0 || wasUser) LogLevel.SYSTEM else LogLevel.ERROR)
-        val crashed = !wasUser && code != 0
+        // Cuando Paper no puede abrir el mundo se cierra "bien" (código 0), pero no encendió
+        val crashed = !wasUser && (code != 0 || diedStarting)
         state.value = if (crashed) ServerState.CRASHED else ServerState.STOPPED
         if ((code == 137 || code == 9) && !wasUser) {
             events.tryEmit(ServerEvent.Killed(code))
@@ -587,6 +598,13 @@ object ServerManager {
                 heapCut += 128
                 system("Android cerró el servidor. La próxima vez usará $heapNow MB de RAM para dejarle espacio.", LogLevel.WARN)
             }
+        }
+
+        // El mundo quedó a medias en un encendido anterior: se repara y se enciende otra vez
+        if (crashed && brokenWorld && !repaired) {
+            repaired = true
+            scope.launch(Dispatchers.IO) { val m = runCatching { WorldGuard.repair() }.getOrElse { "No se pudo reparar el mundo: ${it.message}" }; delay(1500); begin(); delay(500); system(m, LogLevel.WARN) }
+            return
         }
 
         // Java no conoce una opción: se quita sola y se vuelve a intentar
@@ -736,6 +754,7 @@ object ServerManager {
                     }
                 } else emptySince = 0L
             }
+            com.lalocf.cubehost.tools.Automations.tick()
             // Respaldos automáticos
             if (st.autoBackupHours > 0 && state.value == ServerState.RUNNING && nowMs - lastBackup > st.autoBackupHours * 3600_000L) {
                 lastBackup = nowMs

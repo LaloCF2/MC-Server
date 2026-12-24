@@ -68,19 +68,22 @@ object Tuning {
                 put("view-distance", p.viewDistance.toString()); put("simulation-distance", p.simulationDistance.toString())
                 out += "distancia de visión ${p.viewDistance}"
             }
+            val f = com.lalocf.cubehost.tools.Automations.fine.value
+            if (f.on) { put("view-distance", f.view.toString()); put("simulation-distance", f.sim.toString()) }
             if (dirty) props.save()
         }
         val bukkit = File(AppPaths.serverDir, "bukkit.yml")
         val spigot = File(AppPaths.serverDir, "spigot.yml")
         var n = 0
         fun set(f: File, path: String, v: Any) { if (YamlPatch.set(f, path, v.toString())) n++ }
-        set(bukkit, "spawn-limits.monsters", p.monsters)
-        set(bukkit, "spawn-limits.animals", p.animals)
+        val fine = com.lalocf.cubehost.tools.Automations.fine.value
+        set(bukkit, "spawn-limits.monsters", if (fine.on) fine.monsters else p.monsters)
+        set(bukkit, "spawn-limits.animals", if (fine.on) fine.animals else p.animals)
         set(bukkit, "spawn-limits.water-animals", p.water)
         set(bukkit, "spawn-limits.water-ambient", p.water * 2)
         set(bukkit, "spawn-limits.ambient", p.ambient)
         set(bukkit, "ticks-per.monster-spawns", p.monsterTicks)
-        set(spigot, "world-settings.default.mob-spawn-range", p.spawnRange)
+        set(spigot, "world-settings.default.mob-spawn-range", if (fine.on) fine.range else p.spawnRange)
         set(spigot, "world-settings.default.entity-activation-range.monsters", p.activationMonsters)
         set(spigot, "world-settings.default.entity-activation-range.animals", p.activationAnimals)
         set(spigot, "world-settings.default.entity-activation-range.misc", p.activationMisc)
