@@ -5,6 +5,7 @@ struct HomeView: View {
     @ObservedObject private var worlds = Worlds.shared
     @EnvironmentObject private var prefs: Prefs
     @ObservedObject private var far = FarLink.shared
+    @ObservedObject private var join = Join.shared
     @State private var share: ShareItem?
     @State private var asking = false
     @State private var saying = false
@@ -84,18 +85,21 @@ struct HomeView: View {
     }
 
     private var address: some View {
-        let host = s.far ? (far.info.address.isEmpty ? "Sin dirección" : far.info.address) : s.remote ? prefs.c.remote.host : (Phone.ip ?? "Sin Wi-Fi"), bed = s.far ? far.info.port : prefs.c.bedrockPort
+        let best = s.remote ? nil : join.places.first
+        let host = s.far ? (far.info.address.isEmpty ? "Sin dirección" : far.info.address) : s.remote ? prefs.c.remote.host : (best?.host ?? "Sin Wi-Fi"), bed = s.far ? far.info.port : best?.port ?? prefs.c.bedrockPort
+        let open = s.far ? !far.info.address.isEmpty && (!Upnp.hidden(host) || host.contains(where: \.isLetter)) : best.map { $0.id != "En casa" } ?? false
         let java = Properties()["server-port"] ?? "25565"
         return Card(title: "Para entrar", icon: "wifi") {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(host).font(.title3.bold().monospacedDigit()).textSelection(.enabled)
-                    Text(s.far ? "En la red de tu casa · Bedrock: puerto \(String(bed))" : s.remote ? "Dirección del servidor" : "Bedrock: puerto \(String(prefs.c.bedrockPort)) · Java: puerto \(java)").font(.footnote).foregroundColor(.secondary)
+                    Text(s.remote && !s.far ? "Dirección del servidor" : (open ? "Desde cualquier lugar" : "Solo en el Wi-Fi de tu casa") + " · Puerto \(String(bed))").font(.footnote).foregroundColor(.secondary)
                 }
                 Spacer()
                 Button { UIPasteboard.general.string = host; Haptic.ok(); Hud.shared.show("Copiado", "doc.on.doc.fill", .blue) } label: { Image(systemName: "doc.on.doc").frame(width: 40, height: 40).background(Color.accentColor.opacity(0.15), in: Circle()) }.accessibilityLabel("Copiar")
-                Button { share = ShareItem(items: ["Entra a mi servidor de Minecraft\nDirección: \(host)\nBedrock: puerto \(prefs.c.bedrockPort)\nJava: puerto \(java)"]) } label: { Image(systemName: "square.and.arrow.up").frame(width: 40, height: 40).background(Color.accentColor.opacity(0.15), in: Circle()) }.accessibilityLabel("Compartir")
+                Button { share = ShareItem(items: ["Entra a mi servidor de Minecraft\nDirección: \(host)\nPuerto: \(bed)" + (best?.java == true ? "\nEn Java: puerto \(java)" : "")]) } label: { Image(systemName: "square.and.arrow.up").frame(width: 40, height: 40).background(Color.accentColor.opacity(0.15), in: Circle()) }.accessibilityLabel("Compartir")
             }
+            if !s.remote { NavigationLink { JoinView() } label: { HStack(spacing: 8) { Image(systemName: "globe"); Text(open ? "Más formas de entrar" : "Jugar con amigos de otros lugares"); Spacer(minLength: 0); Image(systemName: "chevron.right").font(.footnote.bold()) }.font(.subheadline.weight(.semibold)).foregroundColor(.accentColor).padding(.horizontal, 14).padding(.vertical, 11).background(Color.accentColor.opacity(0.14), in: Capsule()) }.buttonStyle(Press()) }
         }
     }
 

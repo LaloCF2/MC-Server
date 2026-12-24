@@ -333,6 +333,15 @@ object ServerManager {
                 system("Proton VPN: no se pudo abrir puerto (${e.message}). ¿Está conectada la VPN de WireGuard con NAT-PMP?", LogLevel.WARN)
             }
         }
+        // El puerto se pide antes: Geyser necesita saber la dirección al encender
+        if (Settings.current.openPorts) {
+            bootStage.value = "Abriendo el puerto del módem"
+            val d = com.lalocf.cubehost.tools.Upnp.open()
+            if (d == null) system("Puerto del módem: ${com.lalocf.cubehost.tools.Upnp.state.value.error}", LogLevel.WARN)
+            else if (d.hidden) system("El módem abrió el puerto, pero tu compañía de internet no deja entrar desde fuera (${d.ip})", LogLevel.WARN)
+            else system("Puerto abierto: tus amigos entran con ${d.ip}, puerto ${d.bedrock}")
+            bootStage.value = "Preparando archivos"
+        }
         if (Settings.current.bedrockOnline) {
             com.lalocf.cubehost.tools.OnlineAddress.beforeStart()?.let { system(it) }
         }
@@ -405,6 +414,7 @@ object ServerManager {
         monitorJob = scope.launch(Dispatchers.IO) { monitor(p) }
         scope.launch { watchBoot(p) }
         if (Settings.current.protonPf) com.lalocf.cubehost.tools.ProtonPf.startRenewing { process === p }
+        if (Settings.current.openPorts) com.lalocf.cubehost.tools.Upnp.keep { process === p }
     }
 
     /**

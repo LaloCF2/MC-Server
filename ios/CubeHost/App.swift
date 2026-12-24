@@ -15,8 +15,8 @@ struct CubeHostApp: App {
         WindowGroup {
             Root().environmentObject(prefs).tint(prefs.accent).accentColor(prefs.accent).preferredColorScheme(prefs.scheme)
                 .onOpenURL { FarLink.shared.offer($0.absoluteString) }
-                .onChange(of: phase) { p in if p == .active { FarLink.shared.wake(); Task { FarHost.shared.sync() } } }
-                .task { await Unlock.shared.check(); Server.shared.reattach(); FarHost.shared.sync(); Planner.shared.start(); if let l = ProcessInfo.processInfo.environment["CUBE_ENLACE"] { FarLink.shared.offer(l) } else if Server.shared.far { FarLink.shared.start() }; if prefs.c.autoStart, prefs.c.ready, !Server.shared.active, !Server.shared.remote, Server.shared.problem() == nil { Server.shared.start() } }
+                .onChange(of: phase) { p in if p == .active { FarLink.shared.wake(); if Unlock.shared.full { cube_keep_app() }; Task { FarHost.shared.sync() } } }
+                .task { AppCrash.look(); await Unlock.shared.check(); if Unlock.shared.full { cube_keep_app() }; Server.shared.reattach(); FarHost.shared.sync(); Planner.shared.start(); if let l = ProcessInfo.processInfo.environment["CUBE_ENLACE"] { FarLink.shared.offer(l) } else if Server.shared.far { FarLink.shared.start() }; if prefs.c.autoStart, prefs.c.ready, !Server.shared.active, !Server.shared.remote, Server.shared.problem() == nil { Server.shared.start() } }
         }
     }
 }

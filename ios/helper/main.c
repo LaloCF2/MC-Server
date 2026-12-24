@@ -25,6 +25,7 @@ static int jit_ready(void) { return 1; }
 static void enable_jit(const char *self, int own) { (void)self; (void)own; }
 static void raise_memory(int mb) { (void)mb; }
 static int trace_child(void) { return 0; }
+void cube_keep_app(void) {}
 #else
 #define PT_TRACE_ME 0
 #define PT_DETACH 11
@@ -67,6 +68,14 @@ static void raise_memory(int mb) {
     if (memorystatus_control(2, getpid(), 0, &prio, sizeof(prio)) != 0) b = errno;
     printf("[cubejava] Darwin %s: límite %d MB (%s), prioridad %d (%s)\n", rel, mb, a ? strerror(a) : "bien", prio.priority, b ? strerror(b) : "bien");
     fflush(stdout);
+}
+
+// La app comparte la RAM con el servidor: con poca memoria libre, iOS la cerraba a ella primero.
+void cube_keep_app(void) {
+    char rel[32] = ""; size_t n = sizeof(rel) - 1;
+    sysctlbyname("kern.osrelease", rel, &n, NULL, 0);
+    struct { int32_t priority; uint64_t user_data; } prio = {13 * (atoi(rel) >= 22 ? 10 : 1), 0};
+    memorystatus_control(2, getpid(), 0, &prio, sizeof(prio));
 }
 #endif
 

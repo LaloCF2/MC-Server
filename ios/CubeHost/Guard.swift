@@ -136,7 +136,7 @@ import UserNotifications
         let s = Server.shared, c = Prefs.shared.c, p = Properties()
         var o = ["CubeHost \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") para iPhone", "\(Phone.name) · iOS \(UIDevice.current.systemVersion) · \(Phone.ramMB) MB de RAM · \(Phone.cores) núcleos · \(Unlock.shared.title)",
                  "Modo \(c.power.real.name) · RAM \(Prefs.shared.heap) MB · libre en disco \(bytes(Paths.free))", "Estado: \(s.state.name) \(s.stage)\(s.lastDeath.isEmpty ? "" : " · iOS lo cerró: " + s.lastDeath)", "Mundo: \(Paths.world.lastPathComponent) · visión \(p["view-distance"] ?? "?") · en creación: \(c.creating.joined(separator: ", "))",
-                 "", "== Instalado"]
+                 AppCrash.last.isEmpty ? "" : "\n== La app se cerró sola\n\(AppCrash.last)", "", "== Instalado"]
         o += Plugins.shared.installed.map { "\($0.value.name): \($0.value.label)" }.sorted() + Plugins.shared.jars.map { "\($0.id)\($0.on ? "" : " (apagado)")" }
         o += ["", "== Problemas"] + Doctor.shared.worth.map { "[\($0.grade.name)] \($0.title) (línea \($0.line))\n\($0.text)" }
         if let f = (try? Paths.fm.contentsOfDirectory(at: Paths.crashes, includingPropertiesForKeys: nil))?.max(by: { $0.lastPathComponent < $1.lastPathComponent }), let t = try? String(contentsOf: f, encoding: .utf8) { o += ["", "== \(f.lastPathComponent)", String(t.prefix(20_000))] }
@@ -196,5 +196,44 @@ enum Death {
             return Cause(title: "Java se cerró por un error", meaning: "iOS anotó: \(ns) \(what).", solution: "Comparte el informe desde Consola → Problemas para revisarlo.", memory: false)
         }
         return nil
+    }
+}
+
+/// Si la app se cerró de golpe, guarda lo que anotó iOS para mandarlo en el informe.
+enum AppCrash {
+    private static let key = "ultimo-cierre", seen = "ultimo-cierre-visto"
+    static var last: String { UserDefaults.standard.string(forKey: key) ?? "" }
+    static func look() {
+        #if !targetEnvironment(simulator)
+        let since = Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: seen))
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: seen)
+        guard since.timeIntervalSince1970 > 0 else { return }
+        Task.detached(priority: .utility) {
+            let dir = URL(fileURLWithPath: "/var/mobile/Library/Logs/CrashReporter")
+            let all = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+            func when(_ u: URL) -> Date { (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+            let mine = all.filter { ($0.lastPathComponent.hasPrefix("CubeHost") || $0.lastPathComponent.hasPrefix("JetsamEvent")) && when($0) > since }.sorted { when($0) > when($1) }
+            for f in mine.prefix(5) {
+                guard let t = try? String(contentsOf: f, encoding: .utf8) else { continue }
+                if let d = detail(t) { UserDefaults.standard.set("\(f.lastPathComponent)\n\(d)", forKey: key); return }
+                if let c = Death.parse(t) { UserDefaults.standard.set("\(f.lastPathComponent)\n\(c.title). \(c.meaning)", forKey: key); return }
+            }
+        }
+        #endif
+    }
+    /// Lo útil de un informe de cierre: el tipo de error y en qué función pasó.
+    static func detail(_ t: String) -> String? {
+        guard let i = t.firstIndex(of: "\n"), let j = try? JSONSerialization.jsonObject(with: Data(t[i...].utf8)) as? [String: Any], let threads = j["threads"] as? [[String: Any]] else { return nil }
+        let images = j["usedImages"] as? [[String: Any]] ?? [], k = j["faultingThread"] as? Int ?? 0
+        func frames(_ a: [[String: Any]]) -> [String] {
+            a.prefix(22).map { f in
+                let n = f["imageIndex"] as? Int ?? -1, name = images.indices.contains(n) ? images[n]["name"] as? String ?? "?" : "?"
+                return "  \(name) \(f["symbol"] as? String ?? "+\(f["imageOffset"] ?? "?")")"
+            }
+        }
+        var o = ["\(j["exception"] ?? "")", "\(j["termination"] ?? "")", "\(j["asi"] ?? "")"]
+        if let e = j["lastExceptionBacktrace"] as? [[String: Any]] { o += ["Excepción:"] + frames(e) }
+        if threads.indices.contains(k) { o += ["Hilo \(k):"] + frames(threads[k]["frames"] as? [[String: Any]] ?? []) }
+        return String(o.joined(separator: "\n").prefix(6000))
     }
 }

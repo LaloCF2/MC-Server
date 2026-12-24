@@ -70,6 +70,9 @@ data class AppSettings(
     val notifyPlayers: Boolean = true,
     val reduceMotion: Boolean = false,
     val protonPf: Boolean = false,
+    /** Pedirle al módem que abra los puertos (UPnP). */
+    val openPorts: Boolean = false,
+    val doorLine: String = "",
     val nxsLockedId: String = "",
     val nxsLockedAddress: String = "",
     val nxsCountry: String = "",
@@ -135,6 +138,8 @@ object Settings {
             notifyPlayers = sp.getBoolean("notifyPlayers", d.notifyPlayers),
             reduceMotion = sp.getBoolean("reduceMotion", d.reduceMotion),
             protonPf = sp.getBoolean("protonPf", d.protonPf),
+            openPorts = sp.getBoolean("openPorts", d.openPorts),
+            doorLine = sp.getString("doorLine", d.doorLine) ?: "",
             nxsLockedId = sp.getString("nxsLockedId", "") ?: "",
             nxsLockedAddress = sp.getString("nxsLockedAddress", "") ?: "",
             nxsCountry = sp.getString("nxsCountry", "") ?: "",
@@ -203,6 +208,8 @@ object Settings {
             .putString("skinRelay", n.skinRelay)
             .putBoolean("converterMaps", n.converterMaps)
             .putBoolean("protonPf", n.protonPf)
+            .putBoolean("openPorts", n.openPorts)
+            .putString("doorLine", n.doorLine)
             .putBoolean("autoRam", n.autoRam)
             .putString("powerMode", n.powerMode.name)
             .putBoolean("heatGuard", n.heatGuard)

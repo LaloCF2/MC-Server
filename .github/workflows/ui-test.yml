@@ -68,7 +68,7 @@ jobs:
           disk-size: 8192M
           cores: 4
           disable-animations: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: adb install -r -g apk/*.apk && python3 .github/test/ui_test.py
       - uses: actions/upload-artifact@v4
         if: always()

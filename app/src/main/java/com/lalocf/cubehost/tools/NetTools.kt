@@ -104,6 +104,14 @@ object NetTools {
     fun bestLanIp(): String? = localAddresses().firstOrNull { it.kind == "Wi-Fi" || it.kind.startsWith("Zona") }?.ip
         ?: localAddresses().firstOrNull()?.ip
 
+    /** "https://algo.com" → algo.com y puerto 443: Minecraft pide los dos por separado. */
+    fun split(address: String, normal: Int): Pair<String, Int> {
+        val t = address.trim().trimEnd('.', ',', '/')
+        if ("://" in t) try { java.net.URI(t).let { u -> if (u.host != null) return u.host to (if (u.port > 0) u.port else if (u.scheme == "http") 80 else 443) } } catch (_: Exception) { }
+        val p = t.split(':')
+        return if (p.size == 2) p[0] to (p[1].toIntOrNull() ?: normal) else t to normal
+    }
+
     suspend fun publicIp(): String? = try {
         Http.text("https://api.ipify.org").trim()
     } catch (e: Exception) {

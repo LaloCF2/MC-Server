@@ -3,6 +3,7 @@
   control.py relevos                      ¿qué servidores de relevo contestan y cuánto tardan?
   control.py controlar <enlace> <orden…>  hace de aparato que controla
   control.py probar <enlace>              enciende, manda comandos y apaga un CubeHost de verdad
+  control.py modem <ip> <segundos>        hace de módem que abre puertos (UPnP)
   control.py servir <segundos>            hace de servidor: imprime su enlace y contesta
 
 Todo va cifrado de punta a punta (AES-256-GCM). La clave solo viaja en el enlace o el QR; el relevo ve bytes sin sentido.
@@ -156,6 +157,33 @@ class Servidor:
                 if int(time.time()) % 5 == 0: self.estado()
             except Exception as e: print("servir:", repr(e)[:100])
 
+def modem(ip, seg):
+    """Un módem de mentiras: contesta la búsqueda y anota los puertos que le piden abrir y cerrar."""
+    import http.server, re
+    T = "urn:schemas-upnp-org:service:WANIPConnection:1"; abiertos = {}
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        def log_message(self, *a): pass
+        def di(self, code, x):
+            d = x.encode(); self.send_response(code); self.send_header("Content-Type", "text/xml"); self.send_header("Content-Length", str(len(d))); self.end_headers(); self.wfile.write(d)
+        def do_GET(self): self.di(200, f"<?xml version='1.0'?><root><device><deviceList><device><serviceList><service>\n<serviceType>urn:otra:cosa:1</serviceType><controlURL>/no</controlURL></service><service><serviceType>{T}</serviceType><serviceId>x</serviceId><controlURL>/ctl</controlURL></service></serviceList></device></deviceList></device></root>")
+        def do_POST(self):
+            b = self.rfile.read(int(self.headers["Content-Length"])).decode(); a = self.headers["SOAPAction"].strip('"').split("#")[1]
+            v = lambda t: (re.search(f"<{t}>(.*?)</{t}>", b) or [0, ""])[1]; r = ""
+            if self.path != "/ctl": return self.di(404, "")
+            # Como muchos módems reales: no acepta renta por tiempo, solo "para siempre"
+            if a == "AddPortMapping" and v("NewLeaseDuration") != "0": print("MODEM rechaza la renta por una hora", flush=True); return self.di(500, "<s:Envelope><errorCode>725</errorCode><errorDescription>OnlyPermanentLeasesSupported</errorDescription></s:Envelope>")
+            if a == "AddPortMapping": abiertos[v("NewExternalPort"), v("NewProtocol")] = v("NewInternalClient"); print("MODEM abre", v("NewProtocol"), v("NewExternalPort"), "hacia", v("NewInternalClient"), flush=True)
+            if a == "DeletePortMapping": abiertos.pop((v("NewExternalPort"), v("NewProtocol")), None); print("MODEM cierra", v("NewProtocol"), v("NewExternalPort"), flush=True)
+            if a == "GetExternalIPAddress": r = "<NewExternalIPAddress>203.0.113.9</NewExternalIPAddress>"
+            self.di(200, f"<s:Envelope><s:Body><u:{a}Response>{r}</u:{a}Response></s:Body></s:Envelope>")
+    w = http.server.ThreadingHTTPServer(("0.0.0.0", 0), H); threading.Thread(target=w.serve_forever, daemon=True).start()
+    u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); u.bind(("0.0.0.0", 1900)); u.settimeout(1); print("MODEM listo", flush=True); end = time.time() + seg
+    while time.time() < end:
+        try: d, q = u.recvfrom(2048)
+        except socket.timeout: continue
+        if b"M-SEARCH" in d: u.sendto(f"HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=120\r\nST: upnp:rootdevice\r\nLOCATION: http://{ip}:{w.server_port}/d.xml\r\n\r\n".encode(), q)
+
 if __name__ == "__main__":
     if sys.argv[1] == "relevos":
         for r in RELEVOS:
@@ -182,6 +210,7 @@ if __name__ == "__main__":
         n = c.n; v = len(c.lineas); c.pub({"op": "cmd", "cmd": "say repetido", "c": c.c, "s": c.s, "n": n, "l": c.last}); time.sleep(3); ok(not any("repetido" in x for x in c.lineas[v:]), "una orden copiada no se repite")
         r = c.pide("copia", t=120); ok(r and r.get("ok"), f"hace un respaldo {r}")
         r = c.pide("apa"); ok(r and r.get("ok"), f"acepta la orden de apagar {r}"); ok(espera(("off",), 120), "se apagó a distancia")
+    elif sys.argv[1] == "modem": modem(sys.argv[2], float(sys.argv[3]))
     elif sys.argv[1] == "servir":
         s = Servidor(); print("ENLACE", s.enlace, flush=True); time.sleep(float(sys.argv[2])); print("ORDENES", s.ordenes)
     else:

@@ -255,6 +255,9 @@ object RemoteHost {
         val s = ServerManager; val now = System.currentTimeMillis(); val last = s.samples.value.lastOrNull(); val on = s.isActive
         val b = App.ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val temp = (b?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10f
+        // La dirección que sirve desde fuera, si la hay
+        val bed = Settings.current.bedrockPort; val door = com.lalocf.cubehost.tools.Upnp.state.value.door
+        val best = s.onlineAddress.value?.let { NetTools.split(it, bed) } ?: door?.takeIf { !it.hidden && it.ip.isNotEmpty() }?.let { it.ip to it.bedrock } ?: (NetTools.bestLanIp().orEmpty() to bed)
         return JSONObject().put("op", "est")
             .put("st", when (s.state.value) { ServerState.STOPPED -> "off"; ServerState.STARTING -> "starting"; ServerState.RUNNING -> "on"; ServerState.STOPPING -> "stopping"; ServerState.CRASHED -> "failed" })
             .put("stage", if (s.state.value == ServerState.STARTING) s.bootStage.value else "")
@@ -265,7 +268,7 @@ object RemoteHost {
             .put("bd", s.bedrockReady.value).put("ver", s.versionLine.value ?: com.lalocf.cubehost.updates.InstalledState.paper.value?.mcVersion.orEmpty())
             .put("bat", b?.let { it.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / it.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1) } ?: -1)
             .put("chg", (b?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0).put("tmp", if (temp > 0) String.format(java.util.Locale.US, "%.1f °C", temp) else "")
-            .put("addr", s.onlineAddress.value ?: NetTools.bestLanIp().orEmpty()).put("port", Settings.current.bedrockPort)
+            .put("addr", best.first).put("port", best.second)
     }
 }
 

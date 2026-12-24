@@ -130,6 +130,22 @@ final class Pruebas: XCTestCase {
         log(off ? "OK otro aparato lo apagó" : "FALLA nadie lo apagó"); shot("apagado_por_otro")
     }
 
+    /// Entrar desde fuera de casa: modo en línea y puerto del módem (el módem lo hace control.py).
+    func test7Amigos() {
+        prefix = "g"; app.launchEnvironment = ["CUBE_IGD": "127.0.0.1"]; app.launch(); sleep(3)
+        tap("Jugar con amigos de otros lugares"); shot("amigos")
+        func flip(_ id: String) { let s = app.switches[id].firstMatch; for _ in 0..<4 where !s.isHittable { app.swipeUp(velocity: .slow) }; s.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); sleep(1) }
+        flip("en_linea"); flip("puerto")
+        let open = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '203.0.113.9'")).firstMatch.waitForExistence(timeout: 20); log(open ? "OK el módem abrió el puerto" : "FALLA el módem no abrió el puerto"); XCTAssertTrue(open); shot("puerto")
+        app.swipeDown(); app.swipeDown(); if app.segmentedControls.buttons["Puerto abierto"].exists { app.segmentedControls.buttons["Puerto abierto"].tap() }; tap("QR"); shot("qr_amigos"); tap("Ocultar")
+        tap("Pestaña Amigos"); shot("xbox"); back(); tap("VPN gratis"); shot("vpn"); back(); app.swipeDown(); app.swipeDown(); back()
+        app.buttons["encender"].firstMatch.tap(); var on = false
+        for _ in 0..<150 { if app.staticTexts["En línea"].exists { on = true; break }; sleep(3) }
+        log(on ? "OK enciende con el modo en línea" : "FALLA no enciende con el modo en línea"); XCTAssertTrue(on); sleep(20); shot("en_linea")
+        tap("Más formas de entrar"); sleep(1); shot("amigos_en_linea"); let dir = app.staticTexts["direccion"].firstMatch; log("AVISO dirección: \(dir.exists ? dir.label : "ninguna")"); app.swipeUp(); shot("amigos_en_linea_2"); app.swipeDown(); back()
+        app.buttons["encender"].firstMatch.tap(); tap("Guardar y apagar"); let off = app.staticTexts["Apagado"].waitForExistence(timeout: 60); log(off ? "OK se apaga" : "FALLA no se apagó"); sleep(6)
+    }
+
     func test3Oscuro() {
         prefix = "c"; app.launch(); shot("oscuro_inicio"); tab("Herramientas"); shot("oscuro_herramientas"); tap("Forja"); shot("oscuro_forja"); tap("Objeto"); shot("oscuro_objetos"); tap("Cerrar"); tab("Consola"); shot("oscuro_consola"); tab("Ajustes"); shot("oscuro_ajustes")
     }

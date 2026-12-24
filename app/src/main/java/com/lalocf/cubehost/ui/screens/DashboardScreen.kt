@@ -244,6 +244,7 @@ fun DashboardScreen(nav: Nav) {
             if (!far) com.lalocf.cubehost.ui.components.NoticeList(notices, onAction = { nav.handleNotice(ctx, it) })
 
             // Dirección en línea que dio Geyser
+            val online = com.lalocf.cubehost.tools.NetTools.split(onlineAddress ?: "", settings.bedrockPort)
             AnimatedVisibility(onlineAddress != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 GlassCard(Modifier.fillMaxWidth().padding(top = 12.dp), highlight = Palette.Ok) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -251,10 +252,11 @@ fun DashboardScreen(nav: Nav) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Dirección en línea (Bedrock)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(onlineAddress ?: "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(online.first, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Puerto ${online.second}", style = MaterialTheme.typography.bodyMedium)
                             Text("Tus amigos pueden entrar desde cualquier lugar con esta dirección", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = { copyText(ctx, onlineAddress ?: "") }) { Icon(Icons.Rounded.ContentCopy, "Copiar") }
+                        IconButton(onClick = { copyText(ctx, online.first) }) { Icon(Icons.Rounded.ContentCopy, "Copiar") }
                     }
                 }
             }

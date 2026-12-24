@@ -258,6 +258,22 @@ object GeyserConfig {
                 if (YamlPatch.ensure(f, "bedrock.signaling.nxs.token", tok)) changes += "token del servicio en línea"
             }
         }
+        // Con el puerto del módem abierto, Geyser también debe anunciar la dirección de internet
+        val cur = com.lalocf.cubehost.core.Settings.current
+        val key = "bedrock.signaling.advertise-addresses"
+        val now = YamlPatch.get(f, key)
+        val d = com.lalocf.cubehost.tools.Upnp.state.value.door
+        if (cur.openPorts && d != null && !d.hidden && d.ip.isNotEmpty()) {
+            val v = "[\"${d.lan}\", \"${d.ip}\"]"
+            // Vacío es una lista escrita a mano: no se toca
+            if (now == null || now.startsWith("[")) {
+                if (YamlPatch.ensure(f, key, v)) changes += "dirección de internet"
+                com.lalocf.cubehost.core.Settings.update { it.copy(doorLine = v) }
+            }
+        } else if (cur.doorLine.isNotEmpty() && now == cur.doorLine) {
+            YamlPatch.set(f, key, "[]")
+            com.lalocf.cubehost.core.Settings.update { it.copy(doorLine = "") }
+        }
         return changes
     }
 }

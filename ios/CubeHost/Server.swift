@@ -73,7 +73,10 @@ struct Player: Identifiable, Hashable {
         if let p = problem() { error = p; Haptic.warn(); return }
         tries = 0; heapCut = 0; kills = 0; repaired = false; lastDeath = ""
         Keep.shared.ask()
-        begin()
+        guard Prefs.shared.c.openDoor else { begin(); return }
+        // El puerto se pide antes: Geyser necesita saber la dirección al encender
+        state = .starting; wantOff = false; stage = "Abriendo el puerto del módem"
+        Task { await Join.shared.openDoor(); if state == .starting, !wantOff, pid == 0 { begin() } }
     }
 
     private func begin() {
@@ -91,6 +94,7 @@ struct Player: Identifiable, Hashable {
             // Minecraft 26.3 la trae encendida de fábrica y así no entraría nadie
             if p["white-list"] == "true", who.isEmpty { p["white-list"] = "false"; p.save(); system("Minecraft había encendido la lista blanca sin nadie permitido: se apagó para que puedan entrar tus amigos.") }
         }
+        Join.shared.reset()
         maxPlayers = Int(Properties()["max-players"] ?? "") ?? 10
         tune(power, port: c.bedrockPort)
         if let m = Skins.sync() { system(m) }
@@ -135,6 +139,7 @@ struct Player: Identifiable, Hashable {
         Yaml.set(g, "bedrock.port", "\(port)"); Yaml.set(g, "bedrock.address", "0.0.0.0")
         if Paths.exists(Paths.plugins.appendingPathComponent("floodgate-spigot.jar")) { Yaml.set(g, "remote.auth-type", "floodgate"); Yaml.set(g, "java.auth-type", "floodgate") }
         Yaml.set(g, "command-suggestions", "false"); Yaml.set(g, "gameplay.command-suggestions", "false")
+        Join.shared.patch(g)
         // CoreProtect guarda con DuckDB, que no existe para iPhone. Con SQLite sí funciona
         if Plugins.has("coreprotect") {
             let f = Paths.plugins.appendingPathComponent("CoreProtect/config.yml")
@@ -178,6 +183,7 @@ struct Player: Identifiable, Hashable {
         pid = p; inFd = open(Paths.input.path, O_RDWR | O_NONBLOCK); offset = 0; tail = Data(); nums = 0
         state = .starting; started = Date(); lastLine = Date(); stage = "Reconectando"
         run()
+        if Prefs.shared.c.openDoor { Task { await Join.shared.openDoor(quiet: true) } }
     }
     private static func isOurs(_ p: pid_t) -> Bool {
         var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, p], info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride
@@ -290,7 +296,8 @@ struct Player: Identifiable, Hashable {
             state = .on; stuck = false; stage = ""; tries = 0; Haptic.ok(); Hud.shared.show("Servidor en línea", "bolt.fill")
             WorldGuard.finished(); Auto.shared.reset(started: !back); Keep.shared.tell("Servidor en línea", "Ya pueden entrar tus amigos.")
         }
-        if l.has("Started Geyser on|signaling started on") { bedrock = true }
+        if l.has("Started Geyser on|signaling started on|Registered with the external signaling") { bedrock = true }
+        if !remote { Join.shared.line(l) }
         if let m = l.match("]: ([^\\s\\[]+) joined the game") { joined(m[1]) }
         if let m = l.match("]: ([^\\s\\[]+) left the game") { Visits.shared.left(m[1]); players.removeAll { $0.name == m[1] }; if Prefs.shared.c.notify { Keep.shared.tell("\(m[1]) salió", "Quedan \(players.count) jugando.") } }
         if let m = l.match("TPS from last 1m, 5m, 15m: [^\\d]*([\\d.]+)") { tps = Double(m[1]) }
@@ -341,9 +348,9 @@ struct Player: Identifiable, Hashable {
         let was = state
         if inFd >= 0 { close(inFd); inFd = -1 }
         try? Paths.fm.removeItem(at: Paths.pid)
-        Visits.shared.closed()
+        Visits.shared.closed(); Join.shared.reset()
         pid = 0; players = []; ramMB = 0; cpu = 0; tps = nil; bedrock = false; started = nil; lastCpu = nil; stuck = false; loadedPlugins = nil
-        if wantOff || was == .stopping { state = .off; stage = ""; Keep.shared.off(); system("Servidor apagado"); return }
+        if wantOff || was == .stopping { Join.shared.closeDoor(); state = .off; stage = ""; Keep.shared.off(); system("Servidor apagado"); return }
         state = .failed; stage = ""
         system("El servidor se cerró (código \(code)).", .error)
         let born = bornAt, peak137 = Int(peakMB), gaveUp = code == 137 && !(was == .starting && kills < 2 && Prefs.shared.heap - heapCut > 512)

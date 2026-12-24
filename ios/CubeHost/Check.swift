@@ -39,7 +39,7 @@ struct CheckView: View {
 struct HelpView: View {
     private let faq: [(String, String, String)] = [
         ("person.2.fill", "¿Cómo entran mis amigos de Bedrock?", "En Minecraft: Jugar → Servidores → Agregar servidor. Pon la dirección y el puerto que salen en Servidor. Deben estar en tu misma red Wi-Fi."),
-        ("globe", "¿Y desde otra casa?", "Usen una VPN de red privada, como Tailscale o ZeroTier, en los dos aparatos. Después entra con la dirección que da la VPN."),
+        ("globe", "¿Y desde otra casa?", "Herramientas → Jugar con amigos. Activa el modo en línea y comparte la dirección. Si no conecta, abre el puerto del módem o usa la VPN gratis."),
         ("moon.fill", "¿Puedo apagar la pantalla?", "Sí, con \"Seguir en segundo plano\" encendido en Ajustes. No cierres la app desde el selector de apps: eso puede cortar el servidor."),
         ("exclamationmark.triangle.fill", "No enciende", "Abre Consola → Problemas. Ahí sale qué falló y cómo se arregla. Si no queda claro, usa \"Compartir informe\"."),
         ("speedometer", "Va lento", "Baja la distancia en Ajustes → Ajuste fino, o usa el modo Fresco. Cierra otras apps y quítale la funda si se calienta."),

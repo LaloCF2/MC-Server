@@ -10,6 +10,7 @@
 	<key>com.apple.private.memorystatus</key><true/>
 	<key>com.apple.developer.kernel.extended-virtual-addressing</key><true/>
 	<key>com.apple.developer.kernel.increased-memory-limit</key><true/>
+	<key>com.apple.developer.networking.multicast</key><true/>
 	<key>com.apple.security.exception.mach-lookup.global-name</key>
 	<array><string>com.apple.nsurlsessiond</string><string>com.apple.nsurlsessiond.NSURLSessionProxyService</string><string>com.apple.nsurlstorage-cache</string></array>
 </dict>

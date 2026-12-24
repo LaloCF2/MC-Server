@@ -12,6 +12,7 @@ struct ToolsView: View {
                     NavigationLink { ProtectionView() } label: { Row(icon: "shield.fill", color: .blue, title: "Protección", sub: "Ver quién rompió algo y deshacerlo") }
                 }
                 Section("Tus amigos") {
+                    if !s.remote { NavigationLink { JoinView() } label: { Row(icon: "globe", color: .green, title: "Jugar con amigos", sub: "Que entren desde otra casa o ciudad") } }
                     NavigationLink { ChatView() } label: { Row(icon: "bubble.left.and.bubble.right.fill", color: .green, title: "Chat", sub: "Lee y escribe a los que juegan") }
                     NavigationLink { VisitsView() } label: { Row(icon: "clock.fill", color: .indigo, title: "Visitas", sub: "Quién entró y cuánto ha jugado") }
                 }

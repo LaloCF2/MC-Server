@@ -1,5 +1,4 @@
 import AVFoundation
-import CoreImage.CIFilterBuiltins
 import SwiftUI
 
 /// Control a distancia: dejar este iPhone en casa o manejar otro aparato.
@@ -22,7 +21,7 @@ struct FarView: View {
         }
         .listStyle(.insetGrouped).navigationTitle("Control a distancia").navigationBarTitleDisplayMode(.inline)
         .onAppear { side = !u.full || s.far || (prefs.c.pairs.isEmpty && !prefs.c.fars.isEmpty) ? 1 : 0; url = prefs.c.broker }
-        .sheet(isPresented: $adding) { NewPair { code = $0 } }
+        .sheet(isPresented: $adding) { NewPair() }
         .sheet(item: $code) { CodeSheet(code: $0) }
         .alert("Mi propio relevo", isPresented: $relay) {
             TextField("mqtts://usuario:clave@servidor:8883", text: $url).textInputAutocapitalization(.never).disableAutocorrection(true)
@@ -46,6 +45,7 @@ struct FarView: View {
                 .onDelete { i in prefs.c.pairs.remove(atOffsets: i); host.sync() }
                 Button { adding = true } label: { Label("Agregar aparato", systemImage: "plus.circle.fill").font(.body.weight(.semibold)) }
             } header: { Text("Quién lo puede controlar") } footer: { Text("Desliza a la izquierda para quitar uno: su código deja de servir de inmediato.") }
+            Section { NavigationLink { JoinView() } label: { Row(icon: "gamecontroller.fill", color: .green, title: "Jugar con amigos de otros lugares", sub: "Esto de aquí es para controlar. Para que entren a jugar, toca aquí") } }
             Section {
                 Button { relay = true } label: { Row(icon: "point.3.connected.trianglepath.dotted", color: .indigo, title: "Mi propio relevo", sub: prefs.c.broker.isEmpty ? "Ahora usa dos públicos y gratuitos" : prefs.c.broker) }
                 NavigationLink { AllowRemoteView() } label: { Row(icon: "wifi", color: .cyan, title: "Control en la misma red", sub: "Con dirección y contraseña, sin internet") }
@@ -111,12 +111,14 @@ private struct Hero: View {
 
 enum Ago { static func text(_ t: Double) -> String { let f = RelativeDateTimeFormatter(); f.locale = Locale(identifier: "es_MX"); return f.localizedString(for: Date(timeIntervalSince1970: t), relativeTo: Date()) } }
 
+/// Primero el nombre y luego el QR, en la misma hoja.
 private struct NewPair: View {
-    let done: (FarCode) -> Void
+    @State private var made: FarCode?
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var full = true
-    var body: some View {
+    var body: some View { if let c = made { CodeSheet(code: c) } else { form } }
+    private var form: some View {
         Nav {
             Form {
                 Section { TextField("Nombre, por ejemplo Mi Samsung", text: $name) }
@@ -125,10 +127,9 @@ private struct NewPair: View {
             .navigationTitle("Agregar aparato").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Crear código") { let n = name.trimmed; let c = FarHost.shared.pair(n.isEmpty ? "Aparato \(Prefs.shared.c.pairs.count + 1)" : n, full: full); dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { done(c) } } }
+                ToolbarItem(placement: .confirmationAction) { Button("Crear código") { let n = name.trimmed; hideKeyboard(); made = FarHost.shared.pair(n.isEmpty ? "Aparato \(Prefs.shared.c.pairs.count + 1)" : n, full: full) } }
             }
         }
-        .half()
     }
 }
 
@@ -140,16 +141,11 @@ struct CodeSheet: View {
     @State private var share: ShareItem?
     private var pair: Pair? { prefs.c.pairs.first { $0.key == code.secret.b64 } }
     private var here: Bool { pair.map { host.active.contains($0.id) } ?? false }
-    static func qr(_ s: String) -> UIImage? {
-        let f = CIFilter.qrCodeGenerator(); f.message = Data(s.utf8); f.correctionLevel = "M"
-        guard let o = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10)), let c = CIContext().createCGImage(o, from: o.extent) else { return nil }
-        return UIImage(cgImage: c)
-    }
     var body: some View {
         Nav {
             ScrollView {
                 VStack(spacing: 20) {
-                    if let i = Self.qr(code.text) { Image(uiImage: i).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 270).padding(18).background(.white, in: RoundedRectangle(cornerRadius: 28, style: .continuous)).accessibilityLabel("QR del control a distancia") }
+                    if let i = QR.image(code.text) { Image(uiImage: i).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 270).padding(18).background(.white, in: RoundedRectangle(cornerRadius: 28, style: .continuous)).accessibilityLabel("QR del control a distancia") }
                     if here { Label("Conectado", systemImage: "checkmark.circle.fill").font(.headline).foregroundColor(.green) }
                     else { Text("En el otro aparato abre CubeHost → Control a distancia → Controlar otro, y lee este QR o pega el código.").font(.subheadline).foregroundColor(.secondary).multilineTextAlignment(.center) }
                     HStack(spacing: 12) {

@@ -18,6 +18,7 @@ struct SettingsView: View {
                     NavigationLink { AutoView() } label: { Row(icon: "clock.arrow.2.circlepath", color: .cyan, title: "Automático", sub: "Saludo, regalo, limpieza, anuncios y reinicio") }
                     if prefs.c.mode == .local && u.full {
                         NavigationLink { LookView() } label: { Row(icon: "paintbrush.fill", color: .pink, title: "Nombre e icono", sub: "Con colores, para Java y Bedrock") }
+                        NavigationLink { JoinView() } label: { Row(icon: "globe", color: .green, title: "Jugar con amigos", sub: "Que entren desde otra casa o ciudad") }
                         NavigationLink { BedrockView() } label: { Row(icon: "iphone", color: .purple, title: "Bedrock", sub: "Coordenadas, logros, texturas y puerto") }
                         NavigationLink { PlannerView() } label: { Row(icon: "clock.fill", color: .indigo, title: "Horario", sub: "Encender y apagar solo", value: prefs.c.plan.on ? "Activo" : nil) }
                     }

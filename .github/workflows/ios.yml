@@ -71,9 +71,18 @@ jobs:
           xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test6DejarEnCasa >> /tmp/test.log 2>&1; echo "resultado 6: $?"
           ($C servir 500 > /tmp/servir.txt 2>&1 &); for i in $(seq 60); do grep -q ENLACE /tmp/servir.txt && break; sleep 1; done
           TEST_RUNNER_ENLACE="$(grep ENLACE /tmp/servir.txt | cut -d' ' -f2)" xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test5Controlar >> /tmp/test.log 2>&1; echo "resultado 5: $?"
+          ($C modem 127.0.0.1 1200 > /tmp/modem.txt 2>&1 &); xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test7Amigos >> /tmp/test.log 2>&1; echo "resultado 7: $?"; echo "--- módem"; sort /tmp/modem.txt | uniq -c
+          # ¿Se puede leer el QR que dibuja la app?
+          /tmp/v/bin/pip install -q opencv-python-headless; /tmp/v/bin/python3 -c "
+          import cv2, glob
+          for f in sorted(glob.glob('/tmp/capturas-ios/*_qr*.png')):
+              t = cv2.QRCodeDetector().detectAndDecode(cv2.imread(f))[0]; print('OK   ' if t else 'FALLA', 'QR de', f.split('/')[-1], '->', t.replace(chr(10), ' | ')[:120])"
           echo "--- a distancia"; cut -c1-300 /tmp/probar.txt; grep -v ENLACE /tmp/servir.txt | cut -c1-200
           grep -E "PRUEBA|error:|Test Case.*(passed|failed)" /tmp/test.log | sed "s|$GITHUB_WORKSPACE/||" | cut -c1-260 | sort -u | head -60; ls /tmp/capturas-ios
-          L=$(find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Data -name consola.log | head -1); [ -n "$L" ] && { echo "--- avisos"; grep -n "a medias\|desde cero\|world gen settings" "$L" | head; grep -nE "WARN|ERROR|WARNING" "$L" | cut -c1-260 | head -60; echo "--- final"; } && grep -vE '^\s+at ' "$L" | cut -c1-230 | tail -60
+          L=$(find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Data -name consola.log | head -1)
+          G=$(find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Data -path "*Geyser-Spigot/config.yml" | head -1); echo "--- en línea"; grep -nE "advertise-addresses|assisted-joins|deregister|  mode:" "$G"; grep -hE "external signaling|STUN discovery|NXS" "$L" | cut -c1-300
+          U=$(grep -ohE "Players can join at [^ ]+" "$L" | tail -1 | sed 's/.* at //; s/[.,]$//'); [ -n "$U" ] && { H=$(echo "$U" | sed -E 's#https?://##; s#[:/].*##'); for p in 443 19132 80; do nc -z -w 6 "$H" $p && echo "$H contesta en $p" || echo "$H no contesta en $p"; done; curl -s -m 10 -o /dev/null -w "$U %{http_code}\n" "$U"; }
+          [ -n "$L" ] && { echo "--- avisos"; grep -n "a medias\|desde cero\|world gen settings" "$L" | head; grep -nE "WARN|ERROR|WARNING" "$L" | cut -c1-260 | head -60; echo "--- final"; } && grep -vE '^\s+at ' "$L" | cut -c1-230 | tail -60
       - name: Capturas para revisar
         if: always()
         run: |

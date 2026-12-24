@@ -6,7 +6,7 @@ struct Pair: Codable, Identifiable, Hashable { var id = Data.random(6).b64; var 
 /// Un servidor de otro aparato que se controla desde aquí.
 struct FarServer: Codable, Identifiable, Hashable { var id = Data.random(6).b64; var name: String; var key: String; var full = true; var broker = "" }
 
-private func later(_ f: @escaping @MainActor () -> Void) { DispatchQueue.main.async { MainActor.assumeIsolated(f) } }
+private func later(_ f: @escaping @MainActor () -> Void) { DispatchQueue.main.async { f() } }
 
 /// El iPhone que se queda en casa con el servidor: escucha órdenes aunque el servidor esté apagado.
 @MainActor final class FarHost: ObservableObject {
@@ -148,7 +148,7 @@ private func later(_ f: @escaping @MainActor () -> Void) { DispatchQueue.main.as
         d.isBatteryMonitoringEnabled = true
         return ["op": "est", "st": s.state.rawValue, "stage": s.stage, "tps": s.tps.map { $0 as Any } ?? NSNull(), "ram": Int(s.ramMB), "cpu": Int(s.cpu), "heap": Prefs.shared.heap, "tot": Phone.ramMB,
                 "up": s.active ? Int(now.timeIntervalSince(s.started ?? now)) : 0, "max": s.maxPlayers, "pl": s.players.map { [$0.name, Int(now.timeIntervalSince($0.since))] as [Any] }, "bd": s.bedrock, "ver": Mc.version,
-                "bat": d.batteryLevel < 0 ? -1 : Int(d.batteryLevel * 100), "chg": d.batteryState == .charging || d.batteryState == .full, "tmp": Phone.temp.0, "addr": Phone.ip ?? "", "port": Prefs.shared.c.bedrockPort]
+                "bat": d.batteryLevel < 0 ? -1 : Int(d.batteryLevel * 100), "chg": d.batteryState == .charging || d.batteryState == .full, "tmp": Phone.temp.0, "addr": Join.shared.places.first?.host ?? "", "port": Join.shared.places.first?.port ?? Prefs.shared.c.bedrockPort]
     }
 }
 

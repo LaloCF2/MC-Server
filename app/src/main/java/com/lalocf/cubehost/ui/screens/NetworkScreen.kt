@@ -109,6 +109,7 @@ fun NetworkScreen(onBack: () -> Unit) {
     val bedrockProblem by ServerManager.bedrockProblem.collectAsState()
     val resume by UiBus.resumeTick.collectAsState()
     val stun by ServerManager.stun.collectAsState()
+    val door by com.lalocf.cubehost.tools.Upnp.state.collectAsState()
     val pf by com.lalocf.cubehost.tools.ProtonPf.state.collectAsState()
     var ips by remember(resume) { mutableStateOf(NetTools.localAddresses()) }
     var publicIp by remember { mutableStateOf<String?>(null) }
@@ -282,7 +283,7 @@ fun NetworkScreen(onBack: () -> Unit) {
                         UiBus.toast(if (ServerManager.isActive) "Reinicia el servidor para aplicar" else "Se aplicará al iniciar el servidor")
                     },
                 )
-                onlineAddress?.let { AddressRow(it, "Dirección para tus amigos") { copyText(ctx, it) } }
+                onlineAddress?.let { a -> val (h, p) = NetTools.split(a, settings.bedrockPort); AddressRow(h, "Dirección para tus amigos · Puerto $p") { copyText(ctx, h) } }
                 if (settings.bedrockOnline && onlineAddress == null && running) {
                     Text(
                         if (onlineRegistered) "Registrado. Las direcciones las administra el servicio; revisa la consola." else "Esperando registro… revisa la consola (busca \"external signaling\").",
@@ -411,9 +412,24 @@ fun NetworkScreen(onBack: () -> Unit) {
             }
             Method(
                 n = 11, icon = Icons.Rounded.Router, color = Palette.Warn, title = "Abrir puertos del módem",
-                subtitle = "Para jugar sin apps extra. Requiere entrar a la configuración del módem.",
-                status = publicIp ?: "Avanzado", ok = false,
+                subtitle = "Para jugar sin apps extra. CubeHost se lo puede pedir solo a tu módem.",
+                status = when { door.busy -> "Abriendo…"; door.door?.hidden == true -> "Tu compañía no deja"; door.door != null -> "Abierto"; settings.openPorts -> "Activado"; else -> "Apagado" },
+                ok = door.door?.hidden == false,
             ) {
+                SettingSwitch(
+                    "Abrir el puerto automáticamente", "Se lo pide a tu módem por UPnP y lo cierra al apagar el servidor",
+                    settings.openPorts, { v ->
+                        Settings.update { it.copy(openPorts = v) }
+                        if (v) scope.launch { com.lalocf.cubehost.tools.Upnp.open(); if (ServerManager.isActive) UiBus.toast("Reinicia el servidor para aplicar") } else com.lalocf.cubehost.tools.Upnp.close()
+                    },
+                )
+                door.door?.let { d ->
+                    if (d.hidden) Text("El módem abrió el puerto, pero tu compañía de internet te tiene detrás de otra red (${d.ip}). Por aquí no podrán entrar: usa el método 8 o 9.", style = MaterialTheme.typography.bodySmall, color = Palette.Warn)
+                    else AddressRow(d.ip, "Para tus amigos · Bedrock ${d.bedrock} · Java ${d.java}") { copyText(ctx, d.ip) }
+                }
+                door.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Bad) }
+                Spacer(Modifier.height(8.dp))
+                Text("Si no se puede solo, a mano:", style = MaterialTheme.typography.titleSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Tu IP pública", style = MaterialTheme.typography.titleSmall)

@@ -25,7 +25,9 @@ import com.lalocf.cubehost.core.Fmt
 import com.lalocf.cubehost.core.Settings
 import com.lalocf.cubehost.core.UiBus
 import com.lalocf.cubehost.server.ServerManager
+import com.lalocf.cubehost.tools.NetTools
 import com.lalocf.cubehost.tools.OnlineAddress
+import com.lalocf.cubehost.tools.Upnp
 import com.lalocf.cubehost.tools.SavedAddress
 import com.lalocf.cubehost.tools.XboxBroadcast
 import com.lalocf.cubehost.ui.components.*
@@ -58,7 +60,8 @@ fun OnlineAddressPanel() {
         Spacer(Modifier.height(8.dp))
         val shown = current ?: settings.nxsLockedAddress.ifEmpty { null }
         if (shown != null) {
-            Text(shown, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
+            val (host, port) = NetTools.split(shown, settings.bedrockPort)
+            Text("$host\nPuerto $port", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
             Text(
                 if (current == null) "Se usará al encender el servidor" else if (locked && currentSaved?.id == settings.nxsLockedId) "Esta dirección ya no cambiará" else "Dirección actual",
                 style = MaterialTheme.typography.bodySmall, color = Palette.TextDim,
@@ -75,7 +78,7 @@ fun OnlineAddressPanel() {
             }
             SoftButton("Cambiar dirección", Icons.Rounded.Autorenew, { confirmNew = true }, enabled = busy == null && settings.bedrockOnline)
             if (locked) SoftButton("Soltar", Icons.Rounded.LockOpen, { OnlineAddress.unlock() }, tint = Palette.TextDim)
-            current?.let { c -> SoftButton("Copiar", Icons.Rounded.ContentCopy, { copyText(ctx, c) }, tint = Palette.Info) }
+            current?.let { c -> SoftButton("Copiar", Icons.Rounded.ContentCopy, { copyText(ctx, NetTools.split(c, settings.bedrockPort).first) }, tint = Palette.Info) }
             link?.let { l -> SoftButton("Panel del servicio", Icons.Rounded.OpenInNew, { openSafe(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(l))) }, tint = Palette.Bedrock) }
         }
         busy?.let {
@@ -221,15 +224,17 @@ fun XboxPanel() {
 fun ShareCard(lan: String, bedrockPort: Int, javaPort: Int, online: String?) {
     val ctx = LocalContext.current
     val settings by Settings.state.collectAsState()
+    val door by Upnp.state.collectAsState()
     val options = buildList {
-        add("Casa (Wi-Fi)" to lan)
-        online?.let { add("En línea" to it) }
-        if (settings.duckDomain.isNotBlank()) add("Nombre" to (settings.duckDomain.removeSuffix(".duckdns.org") + ".duckdns.org"))
+        online?.let { NetTools.split(it, bedrockPort).let { (h, p) -> add(Triple("En línea", h, p)) } }
+        door.door?.takeIf { !it.hidden && it.ip.isNotEmpty() }?.let { add(Triple("Puerto abierto", it.ip, it.bedrock)) }
+        add(Triple("Casa (Wi-Fi)", lan, bedrockPort))
+        if (settings.duckDomain.isNotBlank()) add(Triple("Nombre", settings.duckDomain.removeSuffix(".duckdns.org") + ".duckdns.org", bedrockPort))
     }
     var sel by remember { mutableIntStateOf(0) }
     var showQr by remember { mutableStateOf(false) }
-    val (label, addr) = options[sel.coerceIn(0, options.size - 1)]
-    val text = "¡Únete a mi servidor de Minecraft!\nDirección: $addr\nPuerto Bedrock: $bedrockPort\nPuerto Java: $javaPort"
+    val (label, addr, bed) = options[sel.coerceIn(0, options.size - 1)]
+    val text = "¡Únete a mi servidor de Minecraft!\nDirección: $addr\nPuerto: $bed" + if (label == "En línea") "" else "\nEn Java: $addr:$javaPort"
 
     GlassCard(Modifier.fillMaxWidth().enterAnim(0)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -242,9 +247,9 @@ fun ShareCard(lan: String, bedrockPort: Int, javaPort: Int, online: String?) {
         }
         Spacer(Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            options.forEachIndexed { i, (l, _) -> SoftChip(sel == i, { sel = i }, label = { Text(l) }) }
+            options.forEachIndexed { i, (l) -> SoftChip(sel == i, { sel = i }, label = { Text(l) }) }
         }
-        Text("$addr · Bedrock $bedrockPort · Java $javaPort", style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 6.dp))
+        Text(addr + "\nBedrock: puerto $bed" + if (label == "En línea") "" else " · Java: $javaPort", style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton("Compartir", Icons.Rounded.Share, {
                 val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)

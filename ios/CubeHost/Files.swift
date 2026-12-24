@@ -82,6 +82,23 @@ enum Yaml {
             l[i] = n; return true
         }
     }
+    /// Como set, pero si la clave no existe la agrega dentro de su sección.
+    @discardableResult static func ensure(_ f: URL, _ path: String, _ v: String) -> Bool {
+        if get(f, path) != nil { return set(f, path, v) }
+        guard var lines = (try? String(contentsOf: f, encoding: .utf8))?.components(separatedBy: "\n") else { return false }
+        let parts = path.components(separatedBy: ".")
+        var depth = parts.count - 1, at = -1, indent = 0
+        while depth > 0, at < 0 {
+            let want = parts.prefix(depth).joined(separator: ".")
+            _ = walk(f) { _, i, p, m in if p == want, at < 0, m[4].trimmed.isEmpty || m[4].trimmed.hasPrefix("#") { at = i; indent = m[1].count }; return false }
+            if at < 0 { depth -= 1 }
+        }
+        let base = at >= 0 ? indent + 2 : 0
+        let new = (depth..<parts.count).map { i in String(repeating: " ", count: base + (i - depth) * 2) + parts[i] + ":" + (i == parts.count - 1 ? " " + v : "") }
+        if at >= 0 { lines.insert(contentsOf: new, at: at + 1) } else { lines += new }
+        try? lines.joined(separator: "\n").write(to: f, atomically: true, encoding: .utf8)
+        return true
+    }
     static func get(_ f: URL, _ path: String) -> String? {
         var r: String?
         _ = walk(f) { _, _, p, m in if p == path { r = m[4].components(separatedBy: " #")[0].trimmed.trimmingCharacters(in: CharacterSet(charactersIn: "\"'")) }; return false }

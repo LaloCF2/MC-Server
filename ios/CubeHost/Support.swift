@@ -98,9 +98,10 @@ enum Phone {
         var i = utsname(); uname(&i)
         return withUnsafeBytes(of: &i.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
     }
-    static var ip: String? {
+    /// Direcciones IPv4 por tarjeta de red: en0 es el Wi-Fi, bridge100 compartir internet, utun una VPN.
+    static var all: [String: String] {
         var out: [String: String] = [:]; var p: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&p) == 0 else { return nil }
+        guard getifaddrs(&p) == 0 else { return [:] }
         defer { freeifaddrs(p) }
         var c = p
         while let a = c {
@@ -111,8 +112,9 @@ enum Phone {
             }
             c = a.pointee.ifa_next
         }
-        return out["en0"] ?? out["bridge100"] ?? out.first { $0.key.hasPrefix("en") || $0.key.hasPrefix("utun") }?.value
+        return out
     }
+    static var ip: String? { let a = all; return a["en0"] ?? a["bridge100"] ?? a.first { $0.key.hasPrefix("en") }?.value }
     static var temp: (String, Color) {
         switch ProcessInfo.processInfo.thermalState {
         case .nominal: return ("Fresco", .green)
@@ -179,6 +181,10 @@ struct Config: Codable {
     var fars: [FarServer] = []
     var far = ""
     var plan = Schedule()
+    // Jugar con amigos de otros lugares
+    var online = false
+    var openDoor = false
+    var doorLine = ""
     /// Ya se revisó que Minecraft no dejara la lista blanca encendida sin nadie.
     var listChecked = false
     /// Mundos que se empezaron a crear y todavía no llegan a "En línea".
