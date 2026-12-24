@@ -52,12 +52,12 @@ final class Pruebas: XCTestCase {
         XCTAssertTrue(app.buttons["Empezar"].waitForExistence(timeout: 240), "descarga"); 
         app.switches.firstMatch.tap(); if app.switches.firstMatch.value as? String == "0" { app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
         shot("listo"); tap("Empezar"); shot("inicio"); app.swipeUp(); shot("inicio_2"); app.swipeUp(); shot("inicio_3"); app.swipeDown(); app.swipeDown()
+        // Lo que pasó en un iPhone de verdad: el primer encendido se corta mientras se crea el mundo y después ya no abre
+        app.terminate(); app.launchEnvironment = ["CUBE_CORTAR": "1"]; app.launch(); sleep(2)
         app.buttons["encender"].firstMatch.tap(); sleep(3); shot("encendiendo")
-        // Lo que pasó en un iPhone de verdad: el primer encendido se corta mientras se crea el mundo
-        var making = false
-        for _ in 0..<150 { let t = app.staticTexts["etapa"].firstMatch; if t.exists, t.label.contains("el mundo") { making = true; break }; if app.staticTexts["En línea"].exists { break }; sleep(2) }
-        log(making ? "OK llegó a crear el mundo" : "FALLA no llegó a crear el mundo")
-        app.buttons["encender"].firstMatch.tap(); tap("Guardar y apagar"); _ = app.staticTexts["Apagado"].waitForExistence(timeout: 90); shot("cortado")
+        var cut = false
+        for _ in 0..<150 { if app.staticTexts["Apagado"].exists { cut = true; break }; sleep(2) }
+        log(cut ? "OK se cortó creando el mundo" : "FALLA no se cortó"); shot("cortado")
         app.terminate(); app.launchEnvironment = ["CUBE_SIN_MARCA": "1"]; app.launch(); sleep(3)
         app.buttons["encender"].firstMatch.tap()
         var on = false
@@ -65,7 +65,10 @@ final class Pruebas: XCTestCase {
         if app.alerts.firstMatch.exists { shot("alerta"); app.alerts.buttons.firstMatch.tap() }
         log(on ? "OK servidor en línea" : "FALLA el servidor no encendió"); XCTAssertTrue(on)
         sleep(4); shot("en_linea")
-        tab("Consola"); shot("consola"); tap("Problemas"); shot("problemas"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'En vivo'")).firstMatch.tap()
+        tab("Consola"); shot("consola")
+        let fixed = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'quedó a medias'")).firstMatch
+        for _ in 0..<14 where !fixed.exists { app.swipeDown(velocity: .fast) }
+        log(fixed.exists ? "OK el mundo a medias se reparó solo" : "AVISO no se vio el mensaje de reparación"); shot("reparado"); tap("Problemas"); shot("problemas"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'En vivo'")).firstMatch.tap()
         let f = app.textFields.firstMatch; f.tap(); f.typeText("list\n"); sleep(2); shot("consola_comando")
         let ans = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'players online'")).firstMatch.waitForExistence(timeout: 5)
         log(ans ? "OK contesta comandos" : "FALLA no contestó list"); XCTAssertTrue(ans)

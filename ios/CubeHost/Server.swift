@@ -33,6 +33,7 @@ struct Player: Identifiable, Hashable {
     var active: Bool { state != .off && state != .failed }
     var online: Bool { state == .on }
     let maxLines = 1500
+    private static let cutTest = ProcessInfo.processInfo.environment["CUBE_CORTAR"] == "1"
 
     private var pid: pid_t = 0
     private var inFd: Int32 = -1
@@ -263,6 +264,8 @@ struct Player: Identifiable, Hashable {
             else if l.contains("Starting minecraft server") { stage = "Encendiendo Minecraft" }
         }
         if l.contains("world gen settings file for dimension") { brokenWorld = true }
+        // Solo para la prueba automática: corta el servidor justo mientras se crea el mundo
+        if Self.cutTest, l.contains("Selecting spawn point"), l.contains("the_nether") { wantOff = true; kill(pid, SIGKILL) }
         if let m = l.match("Starting minecraft server version (\\S+)") { Mc.version = m[1] }
         if state == .starting, l.has("]: Done \\(") || (stage == "Reconectando" && l.contains("joined the game")) {
             let back = stage == "Reconectando"
