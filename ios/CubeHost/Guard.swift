@@ -61,27 +61,48 @@ import UserNotifications
 /// Mantiene viva la app con la pantalla apagada y manda avisos.
 @MainActor final class Keep {
     static let shared = Keep()
-    private var player: AVAudioPlayer?
     private var watching = false
+
+    /// El audio de iOS puede tardar en contestar: nunca se toca desde el hilo de la pantalla.
+    private final class Sound: @unchecked Sendable {
+        private let q = DispatchQueue(label: "cubehost.silencio", qos: .utility)
+        private var player: AVAudioPlayer?
+        func on() {
+            q.async {
+                if self.player == nil {
+                    try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                    self.player = try? AVAudioPlayer(data: Keep.silence)
+                    self.player?.numberOfLoops = -1; self.player?.volume = 0
+                }
+                guard self.player?.isPlaying == false else { return }
+                try? AVAudioSession.sharedInstance().setActive(true)
+                self.player?.play()
+            }
+        }
+        func off() { q.async { guard self.player != nil else { return }; self.player?.stop(); self.player = nil; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) } }
+        func reset() { q.async { self.player = nil }; on() }
+    }
+    private let sound = Sound()
 
     /// iOS duerme las apps en segundo plano, menos las que suenan: se reproduce silencio mientras el servidor está encendido.
     func on() {
-        guard Prefs.shared.c.background, player == nil else { player?.play(); return }
-        let s = AVAudioSession.sharedInstance()
-        try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-        try? s.setActive(true)
-        player = try? AVAudioPlayer(data: Self.silence)
-        player?.numberOfLoops = -1; player?.volume = 0; player?.play()
+        guard Prefs.shared.c.background else { return }
+        sound.on()
         guard !watching else { return }
         watching = true
         // Después de una llamada o alarma hay que volver a empezar
         for n in [AVAudioSession.interruptionNotification, AVAudioSession.mediaServicesWereResetNotification, UIApplication.didEnterBackgroundNotification] {
-            NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in Task { @MainActor in if Server.shared.active, !Server.shared.remote { try? AVAudioSession.sharedInstance().setActive(true); Keep.shared.on() } } }
+            NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in
+                Task { @MainActor in
+                    guard Server.shared.active, !Server.shared.remote, Prefs.shared.c.background else { return }
+                    if n == AVAudioSession.mediaServicesWereResetNotification { Keep.shared.sound.reset() } else { Keep.shared.sound.on() }
+                }
+            }
         }
     }
-    func off() { player?.stop(); player = nil; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+    func off() { sound.off() }
 
-    private static let silence: Data = {
+    nonisolated private static let silence: Data = {
         let rate: UInt32 = 8000, n = rate * 2
         var d = Data("RIFF".utf8)
         func p32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
