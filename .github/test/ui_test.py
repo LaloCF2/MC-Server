@@ -161,7 +161,7 @@ if MODE == "nuevo":
         d(text="Crear código").click_exists(2); time.sleep(2)
         if has("Copiar código"): break
         d(text="Agregar aparato").click_exists(2); time.sleep(2)
-     shot("qr"); tap("Listo", 1); time.sleep(6); shot("distancia_lista")
+    shot("qr"); tap("Listo", 1); time.sleep(6); shot("distancia_lista")
     k = json.loads(sh(f"cat {root}/files/control.json"))["devices"][0]["k"]; link = f"cubehost://control?v=1&k={k}&n=x&r=full"
     for vez in ("con el servidor encendido", "encendiéndolo de lejos"):
         print("--- a distancia,", vez, flush=True)
