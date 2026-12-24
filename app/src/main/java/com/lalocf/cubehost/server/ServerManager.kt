@@ -311,6 +311,7 @@ object ServerManager {
 
         File(AppPaths.serverDir, "eula.txt").writeText("# Aceptado desde CubeHost\neula=true\n")
         PropertiesFile.writeDefaults("§aServidor de CubeHost", if (Tuning.lightJava) 5 else 10)
+        Whitelist.openOnce()?.let { system(it) }
         bootStage.value = "Preparando archivos"; bootStuck.value = false
         brokenWorld = false
         com.lalocf.cubehost.tools.Automations.load()

@@ -84,6 +84,13 @@ struct Player: Identifiable, Hashable {
         if let m = WorldGuard.beforeStart() { system(m); Hud.shared.show("Se vuelve a crear el mundo", "wrench.and.screwdriver.fill", .blue) }
         try? "# Aceptado desde CubeHost\neula=true\n".write(to: Paths.server.appendingPathComponent("eula.txt"), atomically: true, encoding: .utf8)
         Properties.defaults(motd: "§aServidor de CubeHost", players: Phone.ramMB < 3500 ? 5 : 10, view: power.view, sim: power.sim)
+        if !c.listChecked {
+            Prefs.shared.c.listChecked = true
+            var p = Properties()
+            let who = (try? Data(contentsOf: Paths.server.appendingPathComponent("whitelist.json"))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [Any] } ?? []
+            // Minecraft 26.3 la trae encendida de fábrica y así no entraría nadie
+            if p["white-list"] == "true", who.isEmpty { p["white-list"] = "false"; p.save(); system("Minecraft había encendido la lista blanca sin nadie permitido: se apagó para que puedan entrar tus amigos.") }
+        }
         maxPlayers = Int(Properties()["max-players"] ?? "") ?? 10
         tune(power, port: c.bedrockPort)
         if let m = Skins.sync() { system(m) }
@@ -244,7 +251,8 @@ struct Player: Identifiable, Hashable {
     func system(_ t: String, _ l: Level = .system) { ids += 1; nums += 1; push([LogLine(id: ids, num: nums, text: t, level: l)]) }
 
     private func handle(_ s: String) -> LogLine? {
-        let line = s.trimmingCharacters(in: .newlines)
+        // Desde Minecraft 26.3 los mensajes del juego (entradas, salidas, respuestas) traen "System chat: " adelante
+        let line = s.trimmingCharacters(in: .newlines).replacingOccurrences(of: "]: System chat: ", with: "]: ")
         // iOS mete sus propios avisos en la salida del servidor; no son de Minecraft
         if line.trimmed.isEmpty || line.has("^\\d{4}-\\d\\d-\\d\\d [\\d:.+-]+ \\w+\\[\\d+:\\w+]") { return nil }
         lastLine = Date()
@@ -252,7 +260,7 @@ struct Player: Identifiable, Hashable {
         track(line)
         if Date() < muteTps, line.contains("TPS from last") { return nil }
         // Lo que el otro aparato pregunta por su cuenta no llena la consola
-        if hush > 0, line.has("entity data|No entity was found|gamerule|TPS from last|The time is|The difficulty is|players online") { return nil }
+        if hush > 0, line.has("entity data|No entity was found|gamerule|TPS from last|The time is|Timeline |The difficulty is|players online") { return nil }
         let lv = line.match("^\\[\\d{2}:\\d{2}:\\d{2} (INFO|WARN|ERROR|FATAL|DEBUG)]")?[1]
         if let v = lv { stackLevel = v == "WARN" ? .warn : v == "ERROR" || v == "FATAL" ? .error : nil }
         let level: Level = lv == nil && stackLevel != nil && Doctor.isTrace(line) ? stackLevel! : lv == "WARN" ? .warn : lv == "ERROR" || lv == "FATAL" ? .error : line.contains("[Geyser") || line.contains("[floodgate") ? .bedrock : .info

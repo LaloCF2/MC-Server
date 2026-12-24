@@ -179,6 +179,8 @@ struct Config: Codable {
     var fars: [FarServer] = []
     var far = ""
     var plan = Schedule()
+    /// Ya se revisó que Minecraft no dejara la lista blanca encendida sin nadie.
+    var listChecked = false
     /// Mundos que se empezaron a crear y todavía no llegan a "En línea".
     var creating: [String] = []
 

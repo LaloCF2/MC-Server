@@ -51,7 +51,7 @@ struct Properties {
         var p = Properties()
         guard !p.exists else { return }
         for (k, v) in [("motd", motd), ("server-port", "25565"), ("max-players", "\(players)"), ("view-distance", "\(min(view, 8))"), ("simulation-distance", "\(sim)"), ("online-mode", "true"),
-                       ("enforce-secure-profile", "false"), ("spawn-protection", "0"), ("difficulty", "normal"), ("pause-when-empty-seconds", "-1")] { p[k] = v }
+                       ("enforce-secure-profile", "false"), ("spawn-protection", "0"), ("white-list", "false"), ("difficulty", "normal"), ("pause-when-empty-seconds", "-1")] { p[k] = v }
         p.save()
     }
 }

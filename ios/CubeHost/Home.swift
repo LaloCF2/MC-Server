@@ -24,7 +24,7 @@ struct HomeView: View {
                 .padding(.horizontal, 16).padding(.bottom, 24)
             }
             .background(Backdrop(tint: s.state == .off ? prefs.accent : s.state.color))
-            .navigationTitle(s.remote ? "Control remoto" : "CubeHost")
+            .navigationTitle(s.far ? "A distancia" : s.remote ? "Control remoto" : "CubeHost")
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) { heat } }
         }
         .sheet(item: $share) { Share(items: $0.items) }

@@ -14,14 +14,14 @@ struct SettingsView: View {
                     if u.full && !s.far { Picker(selection: $prefs.c.mode) { Text("En este iPhone").tag(Config.Mode.local); Text("Control remoto").tag(Config.Mode.remote) } label: { Row(icon: "arrow.triangle.branch", color: .indigo, title: "Servidor") }.disabled(s.active) }
                     if prefs.c.mode == .remote && !s.far { NavigationLink { RemoteView() } label: { Row(icon: "wifi", color: .cyan, title: "Conexión en la misma red", value: prefs.c.remote.host.isEmpty ? "Sin configurar" : prefs.c.remote.host) } }
                 } footer: { Text(s.active && !s.far ? "Apaga o desconecta para cambiarlo." : "Deja el servidor en casa y contrólalo desde otro aparato.") }
-                Section("Tu servidor") {
-                    if !s.far { NavigationLink { AutoView() } label: { Row(icon: "clock.arrow.2.circlepath", color: .cyan, title: "Automático", sub: "Saludo, regalo, limpieza, anuncios y reinicio") } }
+                if !s.far { Section("Tu servidor") {
+                    NavigationLink { AutoView() } label: { Row(icon: "clock.arrow.2.circlepath", color: .cyan, title: "Automático", sub: "Saludo, regalo, limpieza, anuncios y reinicio") }
                     if prefs.c.mode == .local && u.full {
                         NavigationLink { LookView() } label: { Row(icon: "paintbrush.fill", color: .pink, title: "Nombre e icono", sub: "Con colores, para Java y Bedrock") }
                         NavigationLink { BedrockView() } label: { Row(icon: "iphone", color: .purple, title: "Bedrock", sub: "Coordenadas, logros, texturas y puerto") }
                         NavigationLink { PlannerView() } label: { Row(icon: "clock.fill", color: .indigo, title: "Horario", sub: "Encender y apagar solo", value: prefs.c.plan.on ? "Activo" : nil) }
                     }
-                }
+                } }
                 if prefs.c.mode == .local && u.full {
                     Section("Encendido") {
                         Toggle(isOn: $prefs.c.autoStart) { Row(icon: "power", color: .green, title: "Encender al abrir la app") }

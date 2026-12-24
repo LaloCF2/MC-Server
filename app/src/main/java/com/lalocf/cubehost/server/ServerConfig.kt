@@ -111,6 +111,8 @@ class PropertiesFile(val file: File = File(AppPaths.serverDir, "server.propertie
             p["online-mode"] = "true"
             p["enforce-secure-profile"] = "false"
             p["spawn-protection"] = "0"
+            // Minecraft 26.3 la trae encendida de fábrica y así no entraría nadie
+            p["white-list"] = "false"
             p["network-compression-threshold"] = "256"
             p["difficulty"] = "normal"
             p.save()
@@ -262,6 +264,20 @@ object GeyserConfig {
 
 /** Ayuda para la lista blanca (el error "You are not whitelisted on this server!"). */
 object Whitelist {
+    /** Una sola vez: si quedó encendida de fábrica y sin nadie permitido, se apaga para que puedan entrar. */
+    fun openOnce(): String? {
+        val mark = File(com.lalocf.cubehost.core.AppPaths.root, "lista-revisada")
+        if (mark.exists()) return null
+        val p = PropertiesFile()
+        if (!p.exists) return null
+        runCatching { mark.createNewFile() }
+        val f = File(com.lalocf.cubehost.core.AppPaths.serverDir, "whitelist.json")
+        val empty = runCatching { org.json.JSONArray(f.readText()).length() == 0 }.getOrDefault(true)
+        if (p["white-list"] != "true" || !empty) return null
+        p["white-list"] = "false"; p.save()
+        return "Minecraft había encendido la lista blanca sin nadie permitido: se apagó para que puedan entrar tus amigos. La puedes activar en Jugadores → Permitidos."
+    }
+
     fun enabled(): Boolean = if (ServerManager.remote) com.lalocf.cubehost.remote.RemoteClient.lists.value.whitelist else PropertiesFile()["white-list"] == "true"
 
     fun disable() {
