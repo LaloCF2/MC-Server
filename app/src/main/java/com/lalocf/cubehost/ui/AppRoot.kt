@@ -252,6 +252,8 @@ private fun MainScaffold() {
     }
     // La primera vez que se enciende, preguntar directo por la batería (Permitir o Rechazar)
     LaunchedEffect(state) {
+        // Si ya volvió a encender, el aviso de que Android lo cerró sobra
+        if (state == ServerState.RUNNING) killedDialog = null
         if (state == ServerState.STARTING && !Settings.current.batteryAsked) {
             Settings.update { it.copy(batteryAsked = true) }
             if (!com.lalocf.cubehost.tools.Notices.power(view.context).ignoringOptimizations) com.lalocf.cubehost.tools.Notices.askBattery(view.context)

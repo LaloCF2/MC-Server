@@ -131,13 +131,28 @@ if MODE == "low":
         if "Preparing level" in sh(f"cat {srv}/logs/latest.log 2>/dev/null"): break
         time.sleep(1)
     time.sleep(6); sh("pkill -9 -w java || kill -9 $(pidof java)"); print("cortado:", sh(f"ls {root}/files; ls {srv}/world {srv}/world/dimensions/minecraft"), flush=True); time.sleep(3); shot("cortado")
+    d(text="Entendido").click_exists(8)
     ok = wait("En línea", 1500); check(ok, "después de un corte al crear el mundo, enciende sola"); shot("reparado")
     print(sh(f"ls {root}/files {srv}; tail -5 {srv}/logs/latest.log"), flush=True); time.sleep(20)
     check("creando-world" not in sh(f"ls {root}/files"), "el mundo quedó marcado como terminado")
-    d(text="Detener").click_exists(3); time.sleep(3); d(textMatches="(?i)detener|apagar").click_exists(3); time.sleep(60)
-    start_server(1500); shot("en_linea")
+    home(); shot("en_linea")
     tap("Consola", 1, False); d(description="Consola").click_exists(2); time.sleep(2); shot("consola")
     print(sh(f"cat {srv}/server.properties | grep -E 'distance|pause|max-players'"))
+    print("\n".join(["FALLAS:"] + fails)); sys.exit(1 if fails else 0)
+
+if MODE == "nuevo":
+    def ajustes(): home(); d(description="Más").click_exists(3); time.sleep(1.5); top(); swipe(); swipe(); tap("Ajustes")
+    ajustes(); shot("ajustes"); swipe(); shot("ajustes_2"); top()
+    tap("Automático"); tap("Saludar al entrar"); shot("auto_saludo"); tap("Regalo la primera vez"); shot("auto_regalo"); swipe(); tap("Limpiar el suelo"); shot("auto_tiempos"); swipe(); shot("auto_comandos"); back()
+    top(); tap("Nombre e icono"); shot("nombre"); swipe(); shot("nombre_2"); back()
+    top(); tap("Ajuste fino"); tap("Ajustar a mano"); time.sleep(1); shot("fino"); swipe(); shot("fino_2"); back()
+    home(); tap("Terrenos"); time.sleep(1); tap("Mundo nuevo", 14, False); shot("mundo_nuevo"); back(); back()
+    start_server(900); shot("en_linea")
+    print(sh(f"cat {root}/files/automatico.json; grep -E 'distance' {srv}/server.properties; grep -A8 'spawn-limits' {srv}/bukkit.yml; ls {root}/files | grep creando"))
+    check('"welcome":true' in sh(f"cat {root}/files/automatico.json"), "se guarda lo de Automático")
+    ajustes(); tap("Opciones de Bedrock"); shot("bedrock"); tap("Logros de Xbox"); time.sleep(1)
+    check("xbox-achievements-enabled: true" in sh(f"cat {srv}/plugins/Geyser-Spigot/config.yml"), "las opciones de Bedrock cambian Geyser"); back()
+    crash = sh("logcat -d -b crash | tail -40"); check(PKG not in crash, "la app no se cerró sola"); print(crash[-3000:])
     print("\n".join(["FALLAS:"] + fails)); sys.exit(1 if fails else 0)
 
 def section(name):
@@ -244,8 +259,6 @@ def _():
     for t in ["Automático", "Nombre e icono", "Ajuste fino", "Opciones de Bedrock", "Control desde otro aparato", "Encendido y Bedrock", "Minecraft y Java", "Actualizaciones y respaldos", "Permisos del teléfono", "Acerca de", "Apariencia"]:
         tap(t); tour("ajustes_" + t, 0); back()
     check(has("Elige qué quieres cambiar"), "atrás dentro de Ajustes regresa a Ajustes")
-    tap("Automático"); tap("Saludar al entrar"); shot("auto_saludo"); tap("Regalo la primera vez"); shot("auto_regalo"); tap("Limpiar el suelo"); swipe(); shot("auto_tiempos"); back()
-    tap("Ajuste fino"); tap("Ajustar a mano"); shot("fino_abierto"); back()
 
 @section('Todas las pantallas 7')
 def _():

@@ -603,7 +603,7 @@ object ServerManager {
         // El mundo quedó a medias en un encendido anterior: se repara y se enciende otra vez
         if (crashed && brokenWorld && !repaired) {
             repaired = true
-            scope.launch(Dispatchers.IO) { val m = runCatching { WorldGuard.repair() }.getOrElse { "No se pudo reparar el mundo: ${it.message}" }; delay(1500); begin(); delay(500); system(m, LogLevel.WARN) }
+            scope.launch(Dispatchers.IO) { val m = runCatching { WorldGuard.repair() }.getOrElse { "No se pudo reparar el mundo: ${it.message}" }; delay(1500); begin(); delay(500); system(m, LogLevel.WARN); events.tryEmit(ServerEvent.Message("Se reparó el mundo y se enciende otra vez")) }
             return
         }
 

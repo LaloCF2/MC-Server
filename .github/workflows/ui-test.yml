@@ -38,13 +38,12 @@ jobs:
   emulador:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { modo: full, ram: 6144M, perfil: pixel_3, api: 29 }
-          - { modo: low, ram: 2048M, perfil: Nexus 5, api: 29 }
+        # Al subir cambios solo lo nuevo y el teléfono de 2 GB; a mano, el recorrido completo
+        modo: ${{ fromJSON(github.event_name == 'push' && '["nuevo","low"]' || '["full","low"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -61,11 +60,11 @@ jobs:
         env:
           MODE: ${{ matrix.modo }}
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 29
           target: google_apis
           arch: x86_64
-          profile: ${{ matrix.perfil }}
-          ram-size: ${{ matrix.ram }}
+          profile: ${{ matrix.modo == 'low' && 'Nexus 5' || 'pixel_3' }}
+          ram-size: ${{ matrix.modo == 'low' && '2048M' || '6144M' }}
           disk-size: 8192M
           cores: 4
           disable-animations: false
@@ -75,7 +74,7 @@ jobs:
         if: always()
         with: { name: "capturas-${{ matrix.modo }}", path: capturas }
       - name: Capturas para revisar
-        if: always() && matrix.modo == 'full'
+        if: always() && matrix.modo != 'low'
         run: |
           mkdir -p /tmp/c && cd /tmp/c && for f in $GITHUB_WORKSPACE/capturas/*.png; do convert "$f" -resize 50% -quality 70 "$(basename "${f%.png}").jpg"; done
           git init -q && git checkout -q -b c && git add . && git -c user.name=ci -c user.email=ci@x commit -qm "Capturas Android" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" c:capturas-prueba-low

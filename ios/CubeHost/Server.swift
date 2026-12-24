@@ -77,7 +77,7 @@ struct Player: Identifiable, Hashable {
         Keep.shared.on()
         lines = []; nums = 0; stackLevel = nil; players = []; tps = nil; bedrock = false; loadedPlugins = nil; Doctor.shared.clear()
         let c = Prefs.shared.c, power = c.power
-        if let m = WorldGuard.beforeStart() { system(m) }
+        if let m = WorldGuard.beforeStart() { system(m); Hud.shared.show("Se vuelve a crear el mundo", "wrench.and.screwdriver.fill", .blue) }
         try? "# Aceptado desde CubeHost\neula=true\n".write(to: Paths.server.appendingPathComponent("eula.txt"), atomically: true, encoding: .utf8)
         Properties.defaults(motd: "§aServidor de CubeHost", players: Phone.ramMB < 3500 ? 5 : 10, view: power.view, sim: power.sim)
         maxPlayers = Int(Properties()["max-players"] ?? "") ?? 10
@@ -329,7 +329,7 @@ struct Player: Identifiable, Hashable {
         if was == .starting {
             if brokenWorld, !repaired {
                 repaired = true
-                let m = WorldGuard.repair(); begin(); system(m); return
+                let m = WorldGuard.repair(); begin(); system(m); Hud.shared.show("Se reparó el mundo y se enciende otra vez", "wrench.and.screwdriver.fill", .blue); NSLog("REPARADO %@", m); return
             }
             if tries == 1 { begin(); return }
             // 137: iOS lo cerró, casi siempre por falta de memoria
