@@ -1,0 +1,39 @@
+name: Diagnóstico iPhone
+# Repite el arranque con las limitaciones de un iPhone real para encontrar el error "Encountered an unexpected exception"
+on:
+  workflow_dispatch:
+  push: { paths: [".github/workflows/ios-diag.yml"], branches: [cubehost-inicial] }
+jobs:
+  diag:
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, xcode-27] } }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - run: brew install ldid 2>&1 | tail -1; ios/tools/preparar_java.sh /tmp/j | tail -3
+      - name: Variantes
+        run: |
+          set +e; D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in sorted(d.items()) if '.iOS-' in k for x in v if 'iPhone' in x['name']][-1])")
+          xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
+          cat > /tmp/lim.c <<'C'
+          #include <sys/resource.h>
+          #include <stdio.h>
+          #include <stdlib.h>
+          #include <unistd.h>
+          int main(int c, char **v) { struct rlimit r; getrlimit(RLIMIT_NOFILE, &r); fprintf(stderr, "fd antes %llu/%llu\n", r.rlim_cur, r.rlim_max); int n = atoi(v[1]); if (n) { r.rlim_cur = r.rlim_max = n; fprintf(stderr, "set %d\n", setrlimit(RLIMIT_NOFILE, &r)); } execv(v[2], v + 2); perror("exec"); return 1; }
+          C
+          xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=15.0 -o /tmp/lim /tmp/lim.c && codesign -f -s - /tmp/lim
+          boot() { # nombre, carpeta, límite de archivos, texto donde matarlo, opciones
+            N=$1; S=$2; L=$3; K=$4; shift 4; cd $S; rm -f in; mkfifo in; (sleep 400 > in & echo $! > /tmp/sl); export SIMCTL_CHILD_CUBE_CWD=$S
+            (xcrun simctl spawn $D /tmp/lim $L /tmp/j/sim/cubejava /tmp/j/sim/java 0 -Djava.io.tmpdir=/tmp/j -Xss1M -XX:+UseSerialGC -XX:+UnlockExperimentalVMOptions -XX:+DisablePrimordialThreadGuardPages -Djava.library.path=/tmp/j/sim/natives -Dlibdatachannel.native.datachannel-java.path=/tmp/j/sim/natives/libdatachannel-java.dylib -Dterminal.jline=false -Dterminal.ansi=false "$@" -cp /tmp/j/sim/java/arranque.jar:paper.jar Arranque --nogui < in > log.txt 2>&1; echo "FIN" >> log.txt) &
+            M=0; for i in $(seq 300); do sleep 0.7; P=$(pgrep -f "sim/java/arranque.jar" | tail -1); F=$(lsof -p ${P:-0} 2>/dev/null | wc -l); [ $F -gt $M ] && M=$F; [ -n "$K" ] && grep -q "$K" log.txt && break; grep -qE '^FIN|Done \(.*help, type' log.txt && break; done
+            pkill -9 -f sim/java/arranque.jar; kill $(cat /tmp/sl); sleep 2
+            echo "=================== $N · archivos abiertos máx $M · líneas $(wc -l < log.txt)"; grep -n -A28 -E "unexpected exception|crash report|Too many|OutOfMemory" log.txt | cut -c1-230 | head -70; grep -E "Paper version|FIN|Done \(|Preparing level|fd |^set" log.txt | cut -c1-200; tail -3 log.txt | cut -c1-200
+          }
+          nuevo() { rm -rf $1; mkdir -p $1; cp -R /tmp/j/srv/* $1/; echo eula=true > $1/eula.txt; printf 'view-distance=4\nsimulation-distance=3\n' > $1/server.properties; }
+          nuevo /tmp/s1; boot "cortado al crear el mundo" /tmp/s1 0 "Selecting spawn point" -Xmx1200M; boot "segundo intento tras el corte" /tmp/s1 0 "" -Xmx1200M
+          nuevo /tmp/s2; boot "límite 256 archivos" /tmp/s2 256 "" -Xmx1200M
+          nuevo /tmp/s3; boot "como iPhone de 3 GB" /tmp/s3 0 "" -Xmx1024M -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=160m
+          true
