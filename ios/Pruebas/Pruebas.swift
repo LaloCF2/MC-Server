@@ -97,7 +97,7 @@ final class Pruebas: XCTestCase {
         tap("Diagnóstico y ayuda"); shot("diagnostico"); tap("Ayuda"); shot("ayuda"); back(); back()
         tab("Ajustes"); shot("ajustes"); app.swipeUp(); shot("ajustes_2"); app.swipeUp(); shot("ajustes_3"); app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast)
         tap("Automático"); shot("automatico"); app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); shot("automatico_saludo"); app.swipeUp(); shot("automatico_2"); back()
-        tap("Nombre e icono"); shot("nombre"); back(); tap("Control desde otro aparato"); app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); shot("control"); back()
+        tap("Nombre e icono"); shot("nombre"); back(); tap("Bedrock"); shot("bedrock"); back(); tap("Control desde otro aparato"); app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); shot("control"); back()
         tap("Ajuste fino"); app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); shot("ajuste_fino"); back()
     }
 

@@ -17,6 +17,7 @@ struct SettingsView: View {
                     NavigationLink { AutoView() } label: { Row(icon: "clock.arrow.2.circlepath", color: .cyan, title: "Automático", sub: "Saludo, regalo, limpieza, anuncios y reinicio") }
                     if prefs.c.mode == .local && u.full {
                         NavigationLink { LookView() } label: { Row(icon: "paintbrush.fill", color: .pink, title: "Nombre e icono", sub: "Con colores, para Java y Bedrock") }
+                        NavigationLink { BedrockView() } label: { Row(icon: "iphone", color: .purple, title: "Bedrock", sub: "Coordenadas, logros, texturas y puerto") }
                         NavigationLink { AllowRemoteView() } label: { Row(icon: "iphone.radiowaves.left.and.right", color: .blue, title: "Control desde otro aparato") }
                     }
                 }

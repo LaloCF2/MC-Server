@@ -144,7 +144,9 @@ struct ColorText: View {
 /// Nombre, icono y cómo se ve el servidor en la lista.
 struct LookView: View {
     @State private var p = Properties()
-    @State private var one = "", two = "", bedrock = "", kind = "minecraft:normal"
+    @State private var one = ""
+    @State private var two = ""
+    @State private var bedrock = ""
     @State private var icon: UIImage?
     @State private var picking = false
     @State private var loaded = false
@@ -263,5 +265,23 @@ struct AllowRemoteView: View {
             }
         }
         .listStyle(.insetGrouped).navigationTitle("Control desde otro aparato").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Cómo se juega desde Bedrock (configuración de Geyser).
+struct BedrockView: View {
+    @State private var on: [String: Bool] = [:]
+    @EnvironmentObject private var prefs: Prefs
+    private var file: URL { Paths.geyser.appendingPathComponent("config.yml") }
+    static let all = [("gameplay.show-coordinates", "Coordenadas en pantalla", "Quien juega puede verlas", "location.fill"), ("gameplay.emotes-enabled", "Gestos", "Los de Bedrock ven los gestos de los demás", "figure.wave"), ("gameplay.force-resource-packs", "Texturas obligatorias", "Para entrar hay que aceptar los paquetes", "paintpalette.fill"),
+                      ("gameplay.xbox-achievements-enabled", "Logros de Xbox", "Se pueden ganar jugando aquí", "trophy.fill"), ("gameplay.disable-bedrock-scaffolding", "Sin puentes rápidos", "Quita la ventaja de poner bloques al frente", "square.stack.3d.up.slash.fill"), ("gameplay.nether-roof-workaround", "Construir sobre el techo del Nether", "Permite pasar del bloque 127", "arrow.up.to.line"), ("log-player-ip-addresses", "Guardar direcciones en la consola", "Apágalo si compartes capturas", "eye.slash.fill")]
+    var body: some View {
+        List {
+            if !Paths.exists(file) { Section { Empty(icon: "iphone", title: "Todavía no existe", text: "Se crea la primera vez que enciendes el servidor con Geyser.") } }
+            else { Section { ForEach(Self.all.filter { on[$0.0] != nil }, id: \.0) { o in Toggle(isOn: Binding(get: { on[o.0] ?? false }, set: { v in on[o.0] = v; Yaml.set(file, o.0, "\(v)"); if Server.shared.active { Hud.shared.show("Se aplica al reiniciar", "arrow.clockwise.circle.fill", .blue) } })) { Row(icon: o.3, color: .purple, title: o.1, sub: o.2) } } } }
+            Section { HStack { Text("Puerto"); Spacer(); TextField("19132", value: $prefs.c.bedrockPort, format: .number.grouping(.never)).keyboardType(.numberPad).multilineTextAlignment(.trailing) } } footer: { Text("Normal: 19132. Se aplica al volver a encender.") }
+        }
+        .listStyle(.insetGrouped).navigationTitle("Bedrock").navigationBarTitleDisplayMode(.inline)
+        .onAppear { for o in Self.all { if let v = Yaml.get(file, o.0) { on[o.0] = v == "true" } } }
     }
 }

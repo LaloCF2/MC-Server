@@ -173,7 +173,10 @@ struct TextFileView: View {
 
 struct NewWorld: View {
     @Environment(\.presentationMode) private var mode
-    @State private var name = "", seed = "", type = "minecraft:normal", packs = true
+    @State private var name = ""
+    @State private var seed = ""
+    @State private var type = "minecraft:normal"
+    @State private var packs = true
     private let types = [("minecraft:normal", "Normal", "Como siempre", "mountain.2.fill"), ("minecraft:flat", "Plano", "Ideal para construir", "square.fill"), ("minecraft:large_biomes", "Biomas grandes", "Todo queda más lejos", "map.fill"), ("minecraft:amplified", "Amplificado", "Montañas enormes. Pide más al iPhone", "arrow.up.and.down")]
     var body: some View {
         Nav {
