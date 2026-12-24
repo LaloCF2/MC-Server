@@ -12,7 +12,7 @@ import java.io.File
  * Si esa subida falla (o tarda) el jugador se ve como Steve/Alex. Los plugins de skins permiten volver a pedirla.
  */
 object Skins {
-    private fun has(vararg prefixes: String) = AppPaths.pluginsDir.listFiles()?.any { f ->
+    private fun has(vararg prefixes: String) = if (com.lalocf.cubehost.server.ServerManager.remote) prefixes.any { com.lalocf.cubehost.remote.RemoteClient.has(it) } else AppPaths.pluginsDir.listFiles()?.any { f ->
         f.isFile && f.name.endsWith(".jar") && prefixes.any { f.name.lowercase().startsWith(it) }
     } ?: false
 

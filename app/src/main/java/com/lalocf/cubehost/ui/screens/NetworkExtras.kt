@@ -267,7 +267,7 @@ fun ShareCard(lan: String, bedrockPort: Int, javaPort: Int, online: String?) {
     }
 }
 
-private fun qrBitmap(text: String, size: Int): android.graphics.Bitmap? = try {
+internal fun qrBitmap(text: String, size: Int): android.graphics.Bitmap? = try {
     val m = com.google.zxing.qrcode.QRCodeWriter().encode(
         text, com.google.zxing.BarcodeFormat.QR_CODE, size, size,
         mapOf(com.google.zxing.EncodeHintType.MARGIN to 1, com.google.zxing.EncodeHintType.CHARACTER_SET to "UTF-8"),

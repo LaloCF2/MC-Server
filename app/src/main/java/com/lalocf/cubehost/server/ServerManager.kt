@@ -149,12 +149,76 @@ object ServerManager {
         pending += LogLine(ids.incrementAndGet(), msg, level, lineNum.incrementAndGet())
     }
 
+    // ---- Servidor de otro aparato: las mismas pantallas, pero los datos y las órdenes van por el control a distancia ----
+
+    val remote: Boolean get() = com.lalocf.cubehost.remote.RemoteClient.on
+
+    /** Deja todo en blanco al cambiar entre este teléfono y otro aparato. */
+    fun resetView() {
+        clearLogs()
+        state.value = ServerState.STOPPED; players.value = emptyList(); startedAt.value = 0; tps.value = null; samples.value = emptyList()
+        javaReady.value = false; bedrockReady.value = false; bootStage.value = ""; bootStuck.value = false; cooling.value = false
+        bedrockProblem.value = null; onlineAddress.value = null; skinProblem.value = null; versionLine.value = null; maxPlayers.value = 10
+        remoteFirst = true
+    }
+
+    private var remoteFirst = true
+
+    fun remoteState(st: ServerState, stage: String, t: Float?, ram: Int, cpu: Int, upSec: Long, max: Int, who: List<Pair<String, Long>>, bedrock: Boolean, version: String) {
+        if (!remote) return
+        val now = System.currentTimeMillis(); val before = players.value
+        if (st == ServerState.STARTING && state.value != ServerState.STARTING) samples.value = emptyList()
+        state.value = st; bootStage.value = stage; tps.value = t; maxPlayers.value = max
+        javaReady.value = st == ServerState.RUNNING; bedrockReady.value = bedrock
+        if (version.isNotBlank()) versionLine.value = version
+        val s = if (upSec > 0) now - upSec * 1000 else 0
+        if (kotlin.math.abs(s - startedAt.value) > 4000) startedAt.value = s
+        if (ram > 0) samples.value = (samples.value + ResourceSample(now, ram.toFloat(), cpu.toFloat())).takeLast(60)
+        val next = who.map { (n, sec) -> before.firstOrNull { it.name == n } ?: OnlinePlayer(n, now - sec * 1000, null) }
+        if (next != before) players.value = next
+        if (!remoteFirst) {
+            next.filter { p -> before.none { it.name == p.name } }.forEach { events.tryEmit(ServerEvent.PlayerJoined(it.name)); PlayerAlerts.joined(it.name) }
+            before.filter { p -> next.none { it.name == p.name } }.forEach { events.tryEmit(ServerEvent.PlayerLeft(it.name)); PlayerAlerts.left(it.name) }
+        }
+        remoteFirst = false
+    }
+
+    fun remoteLines(l: List<Triple<Int, LogLevel, String>>) {
+        if (!remote) return
+        l.forEach { (n, lv, t) ->
+            val e = LogLine(ids.incrementAndGet(), t, lv, n)
+            pending += e; LogDoctor.feed(e)
+            synchronized(lineListeners) { lineListeners.toList() }.forEach { it(t) }
+        }
+    }
+
+    /** Manda órdenes de otro aparato y junta lo que contesta el servidor, hasta que se queda callado. */
+    suspend fun sendAndListen(commands: List<String>, ms: Long, quietMs: Long, echo: Boolean): List<String> {
+        val got = java.util.Collections.synchronizedList(ArrayList<String>())
+        var last = 0L
+        val l: (String) -> Unit = { got += clean(it); last = System.currentTimeMillis() }
+        // Lo que el otro aparato pregunta por su cuenta no llena la consola
+        val mute: (String) -> Boolean = { it.contains("entity data") || it.contains("No entity was found") || it.contains("gamerule", true) || it.contains("Gamerule") || it.contains("TPS from last") || it.contains("The time is") || it.contains("The difficulty is") }
+        synchronized(lineListeners) { lineListeners += l }
+        if (!echo) synchronized(muted) { muted += mute }
+        try {
+            commands.forEach { send(it, echo) }
+            val end = System.currentTimeMillis() + ms
+            while (System.currentTimeMillis() < end) { delay(50); if (last > 0 && System.currentTimeMillis() - last > quietMs) break }
+        } finally {
+            synchronized(lineListeners) { lineListeners -= l }
+            if (!echo) synchronized(muted) { muted -= mute }
+        }
+        return got.toList().filter { it.isNotBlank() }.take(200)
+    }
+
     fun clearLogs() {
         pending.clear(); logs.value = emptyList(); LogDoctor.clear()
     }
 
     /** Revisa que todo esté listo para arrancar. Devuelve el problema o null. */
     fun readiness(): String? = when {
+        remote -> null
         JavaRuntime.info.value == null -> "Java no está instalado. Termina la instalación en Ajustes."
         !AppPaths.paperJar.exists() -> "Falta el núcleo de Paper. Instálalo desde Plugins → Actualizaciones."
         !Settings.current.eulaAccepted -> "Debes aceptar el EULA de Minecraft."
@@ -163,6 +227,7 @@ object ServerManager {
 
     /** Encender porque el usuario lo pidió: se olvidan los intentos fallidos anteriores. */
     fun start(ctx: Context = App.ctx) {
+        if (remote) { com.lalocf.cubehost.remote.RemoteClient.order("enc", "Encendiendo…"); return }
         bootFails = 0; repaired = false
         begin(ctx)
     }
@@ -203,6 +268,8 @@ object ServerManager {
             "-Djavax.net.ssl.trustStorePassword=${TrustStore.PASSWORD}",
             "-Djavax.net.ssl.trustStoreType=JKS",
             "-Dpaper.disableChannelLimit=true",
+            // Sin la espera de 30 segundos cuando Paper acomoda las carpetas del mundo
+            "-Dpaper.disableMigrationDelay=true",
             // Evita el aviso "en_ is not a supported Floodgate language"
             "-Duser.language=en",
             "-Duser.country=US",
@@ -493,6 +560,7 @@ object ServerManager {
             if (players.value.none { it.name == name }) players.value = players.value + OnlinePlayer(name, System.currentTimeMillis(), null)
             events.tryEmit(ServerEvent.PlayerJoined(name))
             PlayerAlerts.joined(name)
+            Visits.joined(name)
             com.lalocf.cubehost.tools.Automations.joined(name)
             if (Settings.current.skinFixOnJoin && name.startsWith(".") &&
                 (com.lalocf.cubehost.tools.Skins.bedrockFixInstalled || com.lalocf.cubehost.tools.Skins.skinsRestorerInstalled)
@@ -510,6 +578,7 @@ object ServerManager {
             players.value = players.value.filter { it.name != m.groupValues[1] }
             events.tryEmit(ServerEvent.PlayerLeft(m.groupValues[1]))
             PlayerAlerts.left(m.groupValues[1])
+            Visits.left(m.groupValues[1])
         }
         tpsRx.find(line)?.let { m -> tps.value = m.groupValues[1].toFloatOrNull() }
 
@@ -518,6 +587,7 @@ object ServerManager {
 
     /** Manda comandos y devuelve lo que el servidor respondió en [ms] milisegundos (sin la hora ni el nivel). */
     suspend fun sendAndCapture(commands: List<String>, ms: Long = 1200): List<String> {
+        if (remote) return com.lalocf.cubehost.remote.RemoteClient.command(commands, ms, minOf(ms, 450), true)
         val got = java.util.Collections.synchronizedList(ArrayList<String>())
         val l: (String) -> Unit = { got += clean(it) }
         synchronized(lineListeners) { lineListeners += l }
@@ -535,6 +605,7 @@ object ServerManager {
      * pasó [quietMs] sin más líneas, o al llegar a [timeoutMs]. Sirve para plugins que contestan tarde (CoreProtect).
      */
     suspend fun sendAndAwait(command: String, timeoutMs: Long = 20_000, quietMs: Long = 700, echo: Boolean = true, done: (String) -> Boolean): List<String> {
+        if (remote) return com.lalocf.cubehost.remote.RemoteClient.command(listOf(command), timeoutMs, quietMs, echo)
         val got = java.util.Collections.synchronizedList(ArrayList<String>())
         var last = System.currentTimeMillis()
         var finished = false
@@ -581,6 +652,7 @@ object ServerManager {
         process = null
         writer = null
         val wasUser = userStop
+        Visits.closed()
         players.value = emptyList()
         javaReady.value = false
         bedrockReady.value = false
@@ -644,6 +716,7 @@ object ServerManager {
     fun send(command: String, echo: Boolean = true) {
         val cmd = command.trim().removePrefix("/")
         if (cmd.isEmpty()) return
+        if (remote) { scope.launch { com.lalocf.cubehost.remote.RemoteClient.command(listOf(cmd), 1200, 300, echo) }; return }
         val w = writer
         if (w == null) {
             events.tryEmit(ServerEvent.Message("El servidor no está encendido")); return
@@ -659,6 +732,7 @@ object ServerManager {
     }
 
     fun stop() {
+        if (remote) { com.lalocf.cubehost.remote.RemoteClient.order("apa", "Guardando y apagando…"); return }
         val p = process ?: run {
             if (state.value == ServerState.CRASHED) state.value = ServerState.STOPPED
             return
@@ -686,6 +760,7 @@ object ServerManager {
     }
 
     fun restart() {
+        if (remote) { com.lalocf.cubehost.remote.RemoteClient.order("rei", "Reiniciando…"); return }
         if (!isActive) {
             start(); return
         }
@@ -790,11 +865,11 @@ object ServerManager {
 
     /** Pide el TPS a Paper sin llenar la consola del usuario. */
     fun requestTps() {
-        if (state.value == ServerState.RUNNING) send("tps", echo = false)
+        if (state.value == ServerState.RUNNING && !remote) send("tps", echo = false)
     }
 
     suspend fun saveAllAndWait(): Boolean = withContext(Dispatchers.IO) {
-        if (state.value != ServerState.RUNNING) return@withContext false
+        if (state.value != ServerState.RUNNING || remote) return@withContext false
         send("save-all flush", echo = false)
         awaitLine(20_000) { it.contains("Saved the game") || it.contains("saved", true) && it.contains("world", true) }
     }

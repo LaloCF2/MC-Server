@@ -6,7 +6,7 @@ import com.lalocf.cubehost.updates.InstalledState
 
 /** Ayuda a escribir comandos que cambiaron de nombre entre versiones de Minecraft. */
 object Mc {
-    private val version get() = InstalledState.paper.value?.mcVersion ?: Settings.current.mcVersion
+    private val version get() = (if (com.lalocf.cubehost.server.ServerManager.remote) com.lalocf.cubehost.server.ServerManager.versionLine.value else null) ?: InstalledState.paper.value?.mcVersion ?: Settings.current.mcVersion
     private fun before(v: String): Boolean {
         val mc = version
         return mc.startsWith("1.") && VersionCmp.compare(mc, v) < 0

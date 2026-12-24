@@ -259,6 +259,9 @@ object Fmt {
     /** Fecha con hora de 12 horas, por ejemplo "18 dic 2026, 7:32 p. m.". */
     fun date(time: Long): String = SimpleDateFormat("d MMM yyyy, h:mm a", Locale("es", "MX")).format(Date(time))
 
+    /** Minutos desde la medianoche en hora de 12 horas. */
+    fun clock(min: Int) = String.format(Locale.US, "%d:%02d %s", (min / 60 + 11) % 12 + 1, min % 60, if (min < 720) "a. m." else "p. m.")
+
     fun time12(time: Long): String = SimpleDateFormat("h:mm a", Locale("es", "MX")).format(Date(time))
 
     fun dirSize(f: File): Long = if (f.isFile) f.length() else (f.listFiles()?.sumOf { dirSize(it) } ?: 0L)

@@ -9,7 +9,7 @@ Todo va cifrado de punta a punta (AES-256-GCM). La clave solo viaja en el enlace
 import base64, hashlib, hmac, json, os, queue, socket, ssl, struct, sys, threading, time, urllib.parse
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-RELEVOS = ["mqtts://broker.emqx.io:8883", "mqtts://broker.hivemq.com:8883", "mqtts://test.mosquitto.org:8886"]
+RELEVOS = ["mqtts://broker.emqx.io:8883", "mqtts://broker.hivemq.com:8883"]
 b64 = lambda b: base64.urlsafe_b64encode(b).decode().rstrip("=")
 unb64 = lambda s: base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 

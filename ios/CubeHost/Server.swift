@@ -44,7 +44,8 @@ struct Player: Identifiable, Hashable {
     private var stackLevel: Level?
     private var lastLine = Date()
     private var tries = 0, crashes: [Date] = [], wantOff = false
-    private var heapCut = 0
+    private var heapCut = 0, kills = 0, peakMB = 0.0, bornAt = Date()
+    private(set) var lastDeath = ""
     private var lastCpu: (UInt64, Date)?
     private var listeners: [UUID: (String) -> Void] = [:]
     private var muteTps = Date.distantPast
@@ -67,7 +68,7 @@ struct Player: Identifiable, Hashable {
         guard !active else { return }
         if remote { connect(); return }
         if let p = problem() { error = p; Haptic.warn(); return }
-        tries = 0; heapCut = 0; repaired = false
+        tries = 0; heapCut = 0; kills = 0; repaired = false; lastDeath = ""
         Keep.shared.ask()
         begin()
     }
@@ -85,9 +86,9 @@ struct Player: Identifiable, Hashable {
         if let m = Skins.sync() { system(m) }
         for n in Pending.apply() { system("Actualización aplicada: \(n)") }
         let heap = max(512, Prefs.shared.heap - heapCut)
-        var args = ["-Djava.io.tmpdir=\(Paths.tmp.path)", "-Duser.home=\(Paths.server.path)", "-Dfile.encoding=UTF-8", "-Dterminal.jline=false", "-Dterminal.ansi=false", "-Dpaper.disableChannelLimit=true",
+        var args = ["-Djava.io.tmpdir=\(Paths.tmp.path)", "-Duser.home=\(Paths.server.path)", "-Dfile.encoding=UTF-8", "-Dterminal.jline=false", "-Dterminal.ansi=false", "-Dpaper.disableChannelLimit=true", "-Dpaper.disableMigrationDelay=true",
                     "-Duser.language=en", "-Duser.country=US", "-Djava.awt.headless=true", "-Djava.library.path=\(Paths.natives.path)",
-                    "-Xms\(min(256, heap))M", "-Xmx\(heap)M", "-Xss1M", "-XX:+UseSerialGC", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:MaxDirectMemorySize=160m",
+                    "-Xms\(min(256, heap))M", "-Xmx\(heap)M", "-Xss1M", "-XX:+UseSerialGC", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:MaxDirectMemorySize=\(Phone.small ? 112 : 160)m",
                     "-XX:+UnlockExperimentalVMOptions", "-XX:+DisablePrimordialThreadGuardPages",
                     "-Duser.timezone=\(TimeZone.current.identifier)", "-Dio.netty.allocator.numDirectArenas=1", "-Dio.netty.allocator.numHeapArenas=1", "-Dio.netty.allocator.maxOrder=9"]
         let rtc = Paths.natives.appendingPathComponent("libdatachannel-java.dylib"), sql = Paths.natives.appendingPathComponent("libsqlitejdbc.dylib")
@@ -98,10 +99,10 @@ struct Player: Identifiable, Hashable {
         if let n = power.cpus, n < Phone.cores { args.append("-XX:ActiveProcessorCount=\(n)") }
         args += ["-cp", Paths.java.appendingPathComponent("arranque.jar").path + ":" + Paths.paper.path, "Arranque", "--nogui"]
         system("Encendiendo con Java 25 y \(heap) MB de RAM (modo \(power.real.name))…")
-        do { try spawn([Paths.java.path, "\(heap + 900)"] + args) } catch {
+        do { try spawn([Paths.java.path, "\(Phone.ramMB)"] + args) } catch {
             state = .failed; stage = ""; Keep.shared.off(); self.error = error.localizedDescription; system(error.localizedDescription, .error); return
         }
-        started = Date(); lastLine = Date(); stage = "Abriendo Java"
+        started = Date(); bornAt = Date(); peakMB = 0; lastLine = Date(); stage = "Abriendo Java"
         run()
     }
 
@@ -178,6 +179,8 @@ struct Player: Identifiable, Hashable {
         guard active else { return }
         wantOff = true
         if remote { rconClose(); state = .off; return }
+        // Entre un intento y otro no hay proceso que cerrar
+        if pid <= 0 { loop?.cancel(); Keep.shared.off(); state = .off; stage = ""; system("Servidor apagado"); return }
         if state == .starting && !lines.contains(where: { $0.text.contains("Starting minecraft server") }) { kill(pid, SIGKILL); return }
         // Si apenas está encendiendo no hay partida que guardar: se espera poco
         let grace: UInt64 = state == .starting ? 8 : 60
@@ -285,7 +288,7 @@ struct Player: Identifiable, Hashable {
     private func usage() {
         var m: UInt64 = 0, c: UInt64 = 0
         guard cube_usage(pid, &m, &c) == 0 else { return }
-        ramMB = Double(m) / 1_048_576
+        ramMB = Double(m) / 1_048_576; peakMB = max(peakMB, ramMB)
         var tb = mach_timebase_info_data_t(); mach_timebase_info(&tb)
         let ns = c * UInt64(tb.numer) / UInt64(tb.denom), now = Date()
         if let l = lastCpu, ns >= l.0 { cpu = Double(ns - l.0) / 1e9 / max(0.1, now.timeIntervalSince(l.1)) / Double(Phone.cores) * 100 }
@@ -326,14 +329,22 @@ struct Player: Identifiable, Hashable {
         if wantOff || was == .stopping { Keep.shared.off(); state = .off; stage = ""; system("Servidor apagado"); return }
         state = .failed; stage = ""
         system("El servidor se cerró (código \(code)).", .error)
+        let born = bornAt, peak137 = Int(peakMB), gaveUp = code == 137 && !(was == .starting && kills < 2 && Prefs.shared.heap - heapCut > 512)
+        if gaveUp { Task { note(await Death.why(born), peak137) } }
         if was == .starting {
             if brokenWorld, !repaired {
                 repaired = true
                 let m = WorldGuard.repair(); begin(); system(m); Hud.shared.show("Se reparó el mundo y se enciende otra vez", "wrench.and.screwdriver.fill", .blue); NSLog("REPARADO %@", m); return
             }
             if tries == 1 { begin(); return }
-            // 137: iOS lo cerró, casi siempre por falta de memoria
-            if code == 137, tries == 0, Prefs.shared.heap - heapCut > 640 { tries = 2; heapCut += 256; begin(); system("iOS cerró el servidor por memoria: se intenta otra vez con menos RAM.", .warn); return }
+            // 137: iOS lo cerró de golpe. Se busca la causa en sus informes y se intenta con menos RAM
+            if code == 137, kills < 2, Prefs.shared.heap - heapCut > 512 {
+                kills += 1; heapCut += kills == 1 ? 256 : 128
+                let peak = Int(peakMB)
+                state = .starting; stage = "Buscando por qué iOS lo cerró"
+                Task { let why = await Death.why(born); guard state == .starting, !wantOff else { return }; begin(); note(why, peak); system("iOS cerró el servidor: se intenta otra vez con menos RAM.", .warn) }
+                return
+            }
             Keep.shared.off(); Keep.shared.tell("El servidor no encendió", "Abre CubeHost para ver la causa.")
             error = code == 77 ? Unlock.shared.reason : Doctor.shared.bad > 0 ? "No pudo encender. En Consola → Problemas está la causa." : "No pudo encender. Lo último que dijo está en Consola."
             return
@@ -343,6 +354,13 @@ struct Player: Identifiable, Hashable {
             system("Se enciende solo en 5 segundos…")
             Task { try? await Task.sleep(nanoseconds: 5_000_000_000); if state == .failed { begin() } }
         } else { Keep.shared.off(); Keep.shared.tell("El servidor se detuvo", "Abre CubeHost para ver la causa.") }
+    }
+
+    /// Deja escrito por qué iOS cerró el servidor, en la consola y en Problemas.
+    private func note(_ why: Death.Cause, _ peak: Int) {
+        lastDeath = why.title + (peak > 0 ? " (llegó a usar \(peak) MB)" : "")
+        system("Causa según iOS: \(lastDeath)", .error)
+        Doctor.shared.report(why.title, why.meaning + (peak > 0 ? " El servidor llegó a usar \(peak) MB de \(Phone.ramMB) MB." : ""), why.solution, fix: why.memory ? "RAM" : "NONE", line: nums, id: ids)
     }
 
     // MARK: Comandos

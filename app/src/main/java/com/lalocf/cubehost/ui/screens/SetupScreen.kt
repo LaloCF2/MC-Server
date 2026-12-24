@@ -222,6 +222,7 @@ private fun AnimatedCube(modifier: Modifier = Modifier) {
 
 @Composable
 private fun WelcomePage(onNext: () -> Unit) {
+    var other by remember { mutableStateOf(false) }
     val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 640
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -245,6 +246,9 @@ private fun WelcomePage(onNext: () -> Unit) {
         }
         Spacer(Modifier.height(28.dp))
         GradientButton("Empezar", Icons.Rounded.RocketLaunch, onNext, Modifier.fillMaxWidth().enterAnim(4))
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.material3.TextButton({ other = !other }, Modifier.enterAnim(5)) { Text("Solo quiero controlar otro aparato") }
+        androidx.compose.animation.AnimatedVisibility(other) { AddServerButtons(Modifier.fillMaxWidth()) }
         Spacer(Modifier.height(10.dp))
         Text("CubeHost • Hecho por LaloCF", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

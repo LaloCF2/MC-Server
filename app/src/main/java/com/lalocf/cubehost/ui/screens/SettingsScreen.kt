@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Coffee
@@ -161,7 +162,9 @@ fun SettingsScreen(nav: Nav, section: String?, onBack: () -> Unit) {
         Triple("nombre", "Nombre e icono", "Cómo se ve tu servidor, con colores") to (GameIcons.Palette to Palette.Warn),
         Triple("fino", "Ajuste fino", "Distancias y mobs a mano") to (GameIcons.Scale to Palette.Ok),
         Triple("bedrock", "Opciones de Bedrock", "Coordenadas, logros, gestos y texturas") to (Icons.Rounded.PhoneAndroid to Palette.Bedrock),
-        Triple("control", "Control desde otro aparato", "Maneja este servidor desde un iPhone u otro teléfono") to (GameIcons.Server to Palette.Info),
+        Triple("distancia", "Control a distancia", "Desde cualquier lugar, con otro Android o un iPhone") to (Icons.Rounded.SettingsRemote to Palette.Info),
+        Triple("horario", "Horario", "Encender y apagar solo") to (GameIcons.ClockOutline to Palette.Ok),
+        Triple("control", "Control en la misma red", "Con dirección y contraseña, sin internet") to (GameIcons.Server to Palette.Info),
         Triple("version", "Minecraft y Java", "Cambiar de versión o reinstalar Java") to (GameIcons.CubeFull to Palette.Java),
         Triple("actualizaciones", "Actualizaciones y respaldos", "Qué se descarga y se guarda solo") to (Icons.Rounded.SystemUpdate to Palette.Info),
         Triple("apariencia", "Apariencia", "Tema, color y animaciones") to (GameIcons.Palette to MaterialTheme.colorScheme.secondary),
@@ -176,9 +179,9 @@ fun SettingsScreen(nav: Nav, section: String?, onBack: () -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 40.dp),
         ) {
             when (section) {
-                null -> sections.forEachIndexed { i, (info, look) ->
-                    GlassCard(Modifier.fillMaxWidth().padding(bottom = 10.dp).enterAnim(i), onClick = { nav.push(Route.Settings(info.first)) }, padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
-                        MenuRow(info.second, info.third, look.first, look.second, { nav.push(Route.Settings(info.first)) })
+                null -> sections.filter { !ServerManager.remote || it.first.first in listOf("distancia", "actualizaciones", "apariencia", "permisos", "acerca") }.forEachIndexed { i, (info, look) ->
+                    GlassCard(Modifier.fillMaxWidth().padding(bottom = 10.dp).enterAnim(i), onClick = { nav.push(if (info.first == "distancia") Route.Remote else Route.Settings(info.first)) }, padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                        MenuRow(info.second, info.third, look.first, look.second, { nav.push(if (info.first == "distancia") Route.Remote else Route.Settings(info.first)) })
                     }
                 }
                 "energia" -> {
@@ -364,6 +367,7 @@ fun SettingsScreen(nav: Nav, section: String?, onBack: () -> Unit) {
 
                 }
                 "control" -> RemoteControlSection()
+                "horario" -> PlannerSection()
                 "automatico" -> AutomationSection()
                 "nombre" -> LookSection()
                 "fino" -> FineSection()

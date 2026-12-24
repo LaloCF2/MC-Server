@@ -8,7 +8,7 @@ import java.io.File
 
 /** Qué plugins de protección y administración hay, si de verdad cargaron, y cómo hablar con ellos. */
 object Protection {
-    private fun has(vararg prefixes: String) = AppPaths.pluginsDir.listFiles()?.any { f ->
+    private fun has(vararg prefixes: String) = if (com.lalocf.cubehost.server.ServerManager.remote) prefixes.any { com.lalocf.cubehost.remote.RemoteClient.has(it) } else AppPaths.pluginsDir.listFiles()?.any { f ->
         f.isFile && f.name.endsWith(".jar") && prefixes.any { f.name.lowercase().startsWith(it) }
     } ?: false
 

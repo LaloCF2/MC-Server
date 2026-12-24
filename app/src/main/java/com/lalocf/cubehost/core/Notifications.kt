@@ -44,7 +44,7 @@ object Notifications {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    fun server(ctx: Context, title: String, text: String): Notification {
+    fun server(ctx: Context, title: String, text: String, canStop: Boolean = true): Notification {
         val stop = PendingIntent.getService(
             ctx, 1, Intent(ctx, ServerService::class.java).setAction(ServerService.ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -57,7 +57,7 @@ object Notifications {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openApp(ctx))
-            .addAction(Notification.Action.Builder(null, "Detener", stop).build())
+            .apply { if (canStop) addAction(Notification.Action.Builder(null, "Detener", stop).build()) }
             .build()
     }
 

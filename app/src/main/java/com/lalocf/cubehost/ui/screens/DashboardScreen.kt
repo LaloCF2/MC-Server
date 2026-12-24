@@ -138,6 +138,8 @@ fun DashboardScreen(nav: Nav) {
     val onlineAddress by ServerManager.onlineAddress.collectAsState()
     val bootStage by ServerManager.bootStage.collectAsState()
     val cooling by ServerManager.cooling.collectAsState()
+    val far = com.lalocf.cubehost.remote.RemoteStore.state.collectAsState().value.using.isNotEmpty()
+    val farInfo by com.lalocf.cubehost.remote.RemoteClient.info.collectAsState()
     val natives by com.lalocf.cubehost.runtime.WebRtcNatives.state.collectAsState()
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -167,6 +169,7 @@ fun DashboardScreen(nav: Nav) {
 
     val wide = com.lalocf.cubehost.ui.LocalWide.current
     val partA: @Composable ColumnScope.() -> Unit = {
+            if (far) FarBanner(nav)
             // Tarjeta principal
             val sc = stateColor(state)
             GlassCard(Modifier.fillMaxWidth().enterAnim(1), highlight = if (state == ServerState.RUNNING) sc else null, padding = PaddingValues(20.dp)) {
@@ -189,9 +192,10 @@ fun DashboardScreen(nav: Nav) {
                         if (cooling) Text("Más lento para enfriar el teléfono", style = MaterialTheme.typography.bodySmall, color = Palette.Warn)
                         Spacer(Modifier.height(8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Pill("Java :$javaPort", color = if (javaReady) Palette.Java else Palette.TextDim)
+                            if (far && farInfo.version.isNotBlank()) Pill("Minecraft ${farInfo.version}", color = Palette.Java)
+                            else Pill("Java :$javaPort", color = if (javaReady) Palette.Java else Palette.TextDim)
                             Pill(
-                                "Bedrock :${settings.bedrockPort}",
+                                "Bedrock :${if (far) farInfo.port else settings.bedrockPort}",
                                 color = when {
                                     bedrockProblem != null -> Palette.Bad
                                     bedrockReady -> Palette.Bedrock
@@ -236,8 +240,8 @@ fun DashboardScreen(nav: Nav) {
             val notices = remember(resume, state, bedrockProblem, natives, battery?.second?.toInt(), ips.size) {
                 com.lalocf.cubehost.tools.Notices.compute(ctx)
             }
-            SectionTitle(if (notices.isEmpty()) "Avisos" else "Avisos (${notices.size})", Modifier.enterAnim(2))
-            com.lalocf.cubehost.ui.components.NoticeList(notices, onAction = { nav.handleNotice(ctx, it) })
+            if (!far) SectionTitle(if (notices.isEmpty()) "Avisos" else "Avisos (${notices.size})", Modifier.enterAnim(2))
+            if (!far) com.lalocf.cubehost.ui.components.NoticeList(notices, onAction = { nav.handleNotice(ctx, it) })
 
             // Dirección en línea que dio Geyser
             AnimatedVisibility(onlineAddress != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
@@ -257,7 +261,7 @@ fun DashboardScreen(nav: Nav) {
 
             // Avisos de actualizaciones
             val ups = entries.count { it.hasUpdate }
-            AnimatedVisibility(ups > 0 || pending.isNotEmpty() || newerMc != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            AnimatedVisibility(!far && (ups > 0 || pending.isNotEmpty() || newerMc != null), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 GlassCard(
                     Modifier.fillMaxWidth().padding(top = 12.dp),
                     onClick = { nav.pluginsSection = 1; nav.openTab(Tab.PLUGINS) },
@@ -311,7 +315,7 @@ fun DashboardScreen(nav: Nav) {
                     Palette.Info, Modifier.weight(1f),
                 ) {
                     Spacer(Modifier.height(8.dp))
-                    Sparkline(samples.map { it.rssMb }, Palette.Info, Modifier.fillMaxWidth().height(34.dp), maxValue = settings.heapMb * 1.4f)
+                    Sparkline(samples.map { it.rssMb }, Palette.Info, Modifier.fillMaxWidth().height(34.dp), maxValue = (if (far) farInfo.heapMb.coerceAtLeast(512) else settings.heapMb) * 1.4f)
                 }
                 StatTile(
                     Icons.Rounded.Bolt, "CPU", last?.let { "${it.cpu.toInt()} %" } ?: "—",
@@ -322,7 +326,11 @@ fun DashboardScreen(nav: Nav) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            battery?.let { (lvl, temp) ->
+            if (far) {
+                if (farInfo.battery >= 0) GlassCard(Modifier.fillMaxWidth().enterAnim(5), padding = PaddingValues(14.dp)) {
+                    com.lalocf.cubehost.ui.components.CardHeader(Icons.Rounded.BatteryChargingFull, "Batería ${farInfo.battery}%" + if (farInfo.temp.isNotBlank()) " · ${farInfo.temp}" else "", if (farInfo.battery < 20 && !farInfo.charging) Palette.Bad else Palette.Ok, "${farInfo.name} · " + if (farInfo.charging) "cargando" else "sin cargar")
+                }
+            } else battery?.let { (lvl, temp) ->
                 val tColor = when {
                     temp >= 44f -> Palette.Bad
                     temp >= 39f -> Palette.Warn
@@ -350,9 +358,10 @@ fun DashboardScreen(nav: Nav) {
                     modifier = Modifier.padding(4.dp),
                 )
             }
-            GlassCard(Modifier.fillMaxWidth().enterAnim(7), onClick = { nav.push(Route.Network) }) {
+            GlassCard(Modifier.fillMaxWidth().enterAnim(7), onClick = { if (!far) nav.push(Route.Network) }) {
+                val ips = if (far) listOfNotNull(farInfo.address.takeIf { it.isNotBlank() }?.let { com.lalocf.cubehost.tools.LocalAddress("", it, "Dirección que da ${farInfo.name}") }) else ips
                 if (ips.isEmpty()) {
-                    Text("No hay red. Conéctate a Wi-Fi o activa la zona Wi-Fi.", color = Palette.Warn, style = MaterialTheme.typography.bodySmall)
+                    Text(if (far) "El otro aparato todavía no dice su dirección." else "No hay red. Conéctate a Wi-Fi o activa la zona Wi-Fi.", color = Palette.Warn, style = MaterialTheme.typography.bodySmall)
                 }
                 ips.take(3).forEachIndexed { i, a ->
                     if (i > 0) Spacer(Modifier.height(10.dp))
@@ -366,7 +375,7 @@ fun DashboardScreen(nav: Nav) {
                         IconButton(onClick = { copyText(ctx, a.ip) }) { Icon(Icons.Rounded.ContentCopy, "Copiar", Modifier.size(20.dp)) }
                     }
                 }
-                if (settings.duckDomain.isNotBlank()) {
+                if (!far && settings.duckDomain.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
                     val name = settings.duckDomain.removeSuffix(".duckdns.org") + ".duckdns.org"
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -381,7 +390,7 @@ fun DashboardScreen(nav: Nav) {
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Bedrock: agrega un servidor con esta IP y puerto ${settings.bedrockPort}. Java: IP:$javaPort.",
+                    "Bedrock: agrega un servidor con esta IP y puerto ${if (far) farInfo.port else settings.bedrockPort}. Java: IP:$javaPort.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -398,20 +407,22 @@ fun DashboardScreen(nav: Nav) {
                 fun go(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, act: () -> Unit) = ActionTile(label, icon, act, tint = tint, raised = true, badge = 38.dp)
                 go("Comandos", Icons.Rounded.Terminal, primary) { nav.push(Route.Commands) }
                 go("Mundo", Icons.Rounded.Landscape, Palette.Ok) { nav.push(Route.WorldControl) }
-                go("Convertir", Icons.Rounded.SwapHoriz, Palette.Bedrock) { nav.push(Route.Converter) }
+                go("A distancia", Icons.Rounded.SettingsRemote, Palette.Info) { nav.push(Route.Remote) }
+                go("Chat", GameIcons.Chat, Palette.Ok) { nav.push(Route.Chat) }
+                if (!far) go("Convertir", Icons.Rounded.SwapHoriz, Palette.Bedrock) { nav.push(Route.Converter) }
                 go("Forja", Icons.Rounded.Construction, Palette.Warn) { nav.push(Route.Forge()) }
                 go("PvP", Icons.Rounded.SportsMma, Palette.Bad) { nav.push(Route.Pvp) }
-                go("Protección", GameIcons.ShieldHalf, Palette.Ok) { nav.push(Route.Protection) }
-                go("Webs", Icons.Rounded.Public, Palette.Info) { nav.push(Route.Content()) }
-                go("Terrenos", GameIcons.Pine, Palette.Ok) { nav.push(Route.Content(1)) }
-                go("Conectar", Icons.Rounded.Router, Palette.Info) { nav.push(Route.Network) }
+                if (!far) go("Protección", GameIcons.ShieldHalf, Palette.Ok) { nav.push(Route.Protection) }
+                if (!far) go("Webs", Icons.Rounded.Public, Palette.Info) { nav.push(Route.Content()) }
+                if (!far) go("Terrenos", GameIcons.Pine, Palette.Ok) { nav.push(Route.Content(1)) }
+                if (!far) go("Conectar", Icons.Rounded.Router, Palette.Info) { nav.push(Route.Network) }
                 go("Jugadores", Icons.Rounded.Groups, Palette.Java) { nav.openTab(Tab.PLAYERS) }
                 go("Reglas", Icons.Rounded.SportsEsports, Palette.Warn) { nav.push(Route.GameRules) }
-                go("Respaldos", Icons.Rounded.Inventory2, secondary) { nav.push(Route.Worlds) }
-                go("Propiedades", Icons.Rounded.Tune, primary) { nav.push(Route.Properties) }
-                go("Archivos", Icons.Rounded.Folder, Palette.Java) { nav.push(Route.Files) }
-                go("Energía", GameIcons.Speed, Palette.Bedrock) { nav.push(Route.Settings("energia")) }
-                go("Revisar", Icons.Rounded.MedicalServices, Palette.Bad) { nav.push(Route.Diagnostics) }
+                if (!far) go("Respaldos", Icons.Rounded.Inventory2, secondary) { nav.push(Route.Worlds) }
+                if (!far) go("Propiedades", Icons.Rounded.Tune, primary) { nav.push(Route.Properties) }
+                if (!far) go("Archivos", Icons.Rounded.Folder, Palette.Java) { nav.push(Route.Files) }
+                if (!far) go("Energía", GameIcons.Speed, Palette.Bedrock) { nav.push(Route.Settings("energia")) }
+                if (!far) go("Revisar", Icons.Rounded.MedicalServices, Palette.Bad) { nav.push(Route.Diagnostics) }
             }
             Spacer(Modifier.height(8.dp))
 
@@ -429,13 +440,13 @@ fun DashboardScreen(nav: Nav) {
                 quick("Despejar", Icons.Rounded.Cloud, Palette.Info) { cmd("weather clear 999999") }
                 quick("Lluvia", Icons.Rounded.WaterDrop, Palette.Bedrock) { cmd("weather rain") }
                 quick("Curar a todos", GameIcons.HeartPulse, Palette.Ok) { cmd("effect give @a instant_health 1 10 true", "effect give @a saturation 2 20 true") }
-                quick("Recargar skins", GameIcons.Hanger, Palette.Bedrock) { UiBus.toast(com.lalocf.cubehost.tools.Skins.refreshAll()) }
+                if (!far) quick("Recargar skins", GameIcons.Hanger, Palette.Bedrock) { UiBus.toast(com.lalocf.cubehost.tools.Skins.refreshAll()) }
                 quick("No perder cosas", GameIcons.Backpack, Palette.Ok) { cmd("gamerule ${com.lalocf.cubehost.tools.Mc.rule("keep_inventory", "keepInventory")} true") }
                 quick("Limpiar suelo", Icons.Rounded.DeleteSweep, Palette.Warn) { cmd("kill @e[type=item]") }
                 quick("Ver TPS", GameIcons.Speed, Palette.Info) { cmd("tps") }
                 quick("Quién está", Icons.Rounded.Groups, Palette.Java) { cmd("list") }
                 ActionTile(if (backupBusy != null) "Respaldando" else "Respaldo", Icons.Rounded.Archive, {
-                    scope.launch {
+                    if (far) com.lalocf.cubehost.remote.RemoteClient.order("copia", "Respaldo creado") else scope.launch {
                         try {
                             val worlds = Backups.worlds().map { it.name }
                             if (worlds.isEmpty()) UiBus.toast("Aún no hay mundos para respaldar")
@@ -463,7 +474,7 @@ fun DashboardScreen(nav: Nav) {
             Column(Modifier.weight(1f)) {
                 GradientText("CubeHost", MaterialTheme.typography.headlineMedium)
                 Text(
-                    paper?.let { "Paper ${it.versionLabel}" } ?: "Servidor sin núcleo instalado",
+                    if (far) "A distancia" else paper?.let { "Paper ${it.versionLabel}" } ?: "Servidor sin núcleo instalado",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

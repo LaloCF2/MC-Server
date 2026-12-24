@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) com.lalocf.cubehost.ui.screens.RemoteInbox.offer(intent?.dataString)
         setContent {
             val s by Settings.state.collectAsState()
             val dark = useDark(s.themeMode)
@@ -29,6 +30,11 @@ class MainActivity : ComponentActivity() {
             }
             CubeTheme(s.accent, s.themeMode) { AppRoot() }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        com.lalocf.cubehost.ui.screens.RemoteInbox.offer(intent.dataString)
     }
 
     override fun onResume() {

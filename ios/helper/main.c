@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/sysctl.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -53,11 +54,19 @@ static void enable_jit(const char *self, int own) {
     waitpid(pid, NULL, 0);
 }
 
-// iOS cierra los procesos que pasan su límite de memoria: se le da el que necesita Java.
+// iOS cierra primero los procesos con prioridad baja y los que pasan su límite de memoria.
+// Desde iOS 16 (Darwin 22) la escala de prioridades va de 10 en 10: lo que antes era 10 (app al frente)
+// ahora es 100, y un 10 significa "casi sin uso", el primero que se cierra.
 static void raise_memory(int mb) {
-    struct { int32_t priority; uint64_t user_data; } prio = {10, 0};
-    if (mb > 0 && memorystatus_control(6, getpid(), (uint32_t)mb, NULL, 0) != 0) fprintf(stderr, "[cubejava] límite de memoria: %s\n", strerror(errno));
-    memorystatus_control(2, getpid(), 0, &prio, sizeof(prio));
+    char rel[32] = ""; size_t n = sizeof(rel) - 1;
+    sysctlbyname("kern.osrelease", rel, &n, NULL, 0);
+    int scale = atoi(rel) >= 22 ? 10 : 1;
+    struct { int32_t priority; uint64_t user_data; } prio = {14 * scale, 0};
+    int a = 0, b = 0;
+    if (mb > 0 && memorystatus_control(6, getpid(), (uint32_t)mb, NULL, 0) != 0) a = errno;
+    if (memorystatus_control(2, getpid(), 0, &prio, sizeof(prio)) != 0) b = errno;
+    printf("[cubejava] Darwin %s: límite %d MB (%s), prioridad %d (%s)\n", rel, mb, a ? strerror(a) : "bien", prio.priority, b ? strerror(b) : "bien");
+    fflush(stdout);
 }
 #endif
 

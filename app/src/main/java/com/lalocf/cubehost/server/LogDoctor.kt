@@ -65,6 +65,8 @@ object LogDoctor {
         // Ruido normal de Paper dentro de Android: va primero para que no se confunda con errores de verdad
         r("""oshi\.|\bJNA\b|com\.sun\.jna|Failed retrieving info for group|Failed to get system info|EULA agreement|By using this setting|If you do not agree to the above|MacAddressUtil|\[spark]|async-profiler|udev library""", IssueLevel.NOTE, "Aviso normal en Android",
             "Paper busca datos de la computadora que en un teléfono no existen.", "No hay que hacer nada."),
+        r("""WorldFolderMigration|World storage migration|Migrating world folder""", IssueLevel.NOTE, "Paper acomodó las carpetas del mundo",
+            "Las versiones nuevas guardan el Nether y el End dentro de la carpeta del mundo. Se hace una sola vez y no se pierde nada.", "No hay que hacer nada."),
         r("""This crash report has been saved to""", IssueLevel.NOTE, "Se guardó un reporte del fallo",
             "Paper escribió los detalles en la carpeta crash-reports.", "Va incluido cuando compartes el informe."),
         r("""world gen settings file for dimension""", IssueLevel.FATAL, "El mundo quedó a medias",

@@ -262,10 +262,11 @@ object GeyserConfig {
 
 /** Ayuda para la lista blanca (el error "You are not whitelisted on this server!"). */
 object Whitelist {
-    fun enabled(): Boolean = PropertiesFile()["white-list"] == "true"
+    fun enabled(): Boolean = if (ServerManager.remote) com.lalocf.cubehost.remote.RemoteClient.lists.value.whitelist else PropertiesFile()["white-list"] == "true"
 
     fun disable() {
         if (ServerManager.isActive) ServerManager.send("whitelist off")
+        if (ServerManager.remote) return
         val p = PropertiesFile()
         if (p.exists) {
             p["white-list"] = "false"; p.save()
@@ -275,6 +276,7 @@ object Whitelist {
 
     fun enable() {
         if (ServerManager.isActive) ServerManager.send("whitelist on")
+        if (ServerManager.remote) return
         val p = PropertiesFile()
         p["white-list"] = "true"; p.save()
     }

@@ -126,10 +126,14 @@ fun PlayersScreen(nav: Nav) {
             delay(5000); now = System.currentTimeMillis(); refresh++
         }
     }
-    val before = remember(refresh, players) { com.lalocf.cubehost.tools.KnownPlayers.all().filter { !it.online } }
-    val ops = remember(refresh, tab) { readList("ops.json", "level") }
-    val white = remember(refresh, tab) { readList("whitelist.json") }
-    val banned = remember(refresh, tab) { readList("banned-players.json", "reason") }
+    val before = remember(refresh, players, com.lalocf.cubehost.remote.RemoteClient.lists.collectAsState().value) { com.lalocf.cubehost.tools.KnownPlayers.all().filter { !it.online } }
+    val far by com.lalocf.cubehost.remote.RemoteClient.lists.collectAsState()
+    val farLink by com.lalocf.cubehost.remote.RemoteClient.link.collectAsState()
+    if (ServerManager.remote) LaunchedEffect(refresh, tab, farLink) { com.lalocf.cubehost.remote.RemoteClient.refreshLists() }
+    fun people(l: List<Pair<String, String>>) = l.map { ListedPlayer(it.first, it.second) }
+    val ops = remember(refresh, tab, far) { if (ServerManager.remote) people(far.ops) else readList("ops.json", "level") }
+    val white = remember(refresh, tab, far) { if (ServerManager.remote) people(far.white) else readList("whitelist.json") }
+    val banned = remember(refresh, tab, far) { if (ServerManager.remote) people(far.banned) else readList("banned-players.json", "reason") }
 
     fun cmdThenRefresh(c: String) {
         ServerManager.send(c); refresh++
@@ -168,9 +172,14 @@ fun PlayersScreen(nav: Nav) {
                                 SoftButton("Arena PvP", GameIcons.Swords, { nav.push(Route.Pvp) }, tint = Palette.Bad)
                                 SoftButton("Supervivencia", GameIcons.Heart, { CmdRunner.run("gamemode survival @a") }, tint = Palette.Bad)
                                 SoftButton("Creativo", GameIcons.Hammer, { CmdRunner.run("gamemode creative @a") }, tint = Palette.Warn)
-                                SoftButton("Recargar skins", Icons.Rounded.Refresh, { com.lalocf.cubehost.core.UiBus.toast(com.lalocf.cubehost.tools.Skins.refreshAll()) }, tint = Palette.Bedrock)
-                                SoftButton("Arreglar skins", GameIcons.Hanger, { skinFix = true }, tint = Palette.Bedrock)
+                                if (!ServerManager.remote) SoftButton("Recargar skins", Icons.Rounded.Refresh, { com.lalocf.cubehost.core.UiBus.toast(com.lalocf.cubehost.tools.Skins.refreshAll()) }, tint = Palette.Bedrock)
+                                if (!ServerManager.remote) SoftButton("Arreglar skins", GameIcons.Hanger, { skinFix = true }, tint = Palette.Bedrock)
                             }
+                        }
+                    }
+                    item(key = "_visits") {
+                        GlassCard(Modifier.fillMaxWidth(), onClick = { nav.push(Route.Visits) }, padding = PaddingValues(12.dp)) {
+                            CardHeader(GameIcons.ClockOutline, "Visitas", Palette.Info, "Quién entró, cuándo y cuánto ha jugado")
                         }
                     }
                     if (before.isNotEmpty()) {

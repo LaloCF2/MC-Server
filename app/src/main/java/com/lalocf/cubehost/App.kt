@@ -23,6 +23,9 @@ class App : Application() {
         com.lalocf.cubehost.tools.OnlineAddress.load()
         com.lalocf.cubehost.tools.Texts.load()
         UpdateWorker.schedule(this)
+        com.lalocf.cubehost.remote.RemoteStore.load()
+        com.lalocf.cubehost.server.Planner.start()
+        if (com.lalocf.cubehost.remote.RemoteClient.on) com.lalocf.cubehost.remote.RemoteClient.start() else com.lalocf.cubehost.remote.RemoteHost.sync(this)
     }
 
     companion object {

@@ -13,7 +13,7 @@ object KnownPlayers {
 
     fun all(): List<Known> {
         val online = ServerManager.players.value.map { it.name }
-        val saved = try {
+        val saved = if (ServerManager.remote) com.lalocf.cubehost.remote.RemoteClient.lists.value.known else try {
             val f = File(AppPaths.serverDir, "usercache.json")
             if (!f.exists()) emptyList() else JSONArray(f.readText()).let { a -> (0 until a.length()).map { a.getJSONObject(it).optString("name") } }
         } catch (_: Exception) {

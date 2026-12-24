@@ -9,6 +9,8 @@ import android.net.wifi.WifiManager
 import android.os.IBinder
 import android.os.PowerManager
 import com.lalocf.cubehost.core.Notifications
+import com.lalocf.cubehost.remote.RemoteHost
+import com.lalocf.cubehost.remote.RemoteStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,7 +35,7 @@ class ServerService : Service() {
     @Suppress("DEPRECATION")
     override fun onCreate() {
         super.onCreate()
-        startForeground(Notifications.ID_SERVER, Notifications.server(this, "CubeHost", "Iniciando servidor…"))
+        startForeground(Notifications.ID_SERVER, Notifications.server(this, "CubeHost", if (ServerManager.isActive) "Iniciando servidor…" else "Listo", ServerManager.isActive))
         try {
             wake = (getSystemService(Context.POWER_SERVICE) as PowerManager)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CubeHost:server").apply { acquire() }
@@ -45,18 +47,19 @@ class ServerService : Service() {
         }
 
         scope.launch {
-            combine(ServerManager.state, ServerManager.players, ServerManager.restarting) { s, p, r -> Triple(s, p, r) }
+            combine(ServerManager.state, ServerManager.players, ServerManager.restarting, RemoteStore.state, Planner.plan) { s, p, r, _, _ -> Triple(s, p, r) }
                 .collect { (state, players, restarting) ->
+                    if (RemoteStore.current.using.isNotEmpty()) { stopSelf(); return@collect }
                     val nm = getSystemService(NotificationManager::class.java)
                     val text = when (state) {
                         ServerState.RUNNING -> if (players.isEmpty()) "Sin jugadores conectados"
                         else "${players.size} conectado(s): " + players.joinToString { it.name }
-                        else -> state.label
+                        else -> if (RemoteHost.listening && !ServerManager.isActive) "Listo para encenderlo a distancia" else if (Planner.plan.value.on && !ServerManager.isActive) "Se enciende solo a las ${com.lalocf.cubehost.core.Fmt.clock(Planner.plan.value.from)}" else state.label
                     }
-                    nm.notify(Notifications.ID_SERVER, Notifications.server(this@ServerService, "Servidor · ${state.label}", text))
+                    nm.notify(Notifications.ID_SERVER, Notifications.server(this@ServerService, "Servidor · ${state.label}", text, ServerManager.isActive))
                     if ((state == ServerState.STOPPED || state == ServerState.CRASHED) && !restarting) {
                         delay(600)
-                        if (!ServerManager.isActive && !ServerManager.restarting.value) stopSelf()
+                        if (!ServerManager.isActive && !ServerManager.restarting.value && !Planner.standby) stopSelf()
                     }
                 }
         }
@@ -64,7 +67,8 @@ class ServerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) ServerManager.stop()
-        return START_NOT_STICKY
+        // Mientras escucha órdenes a distancia, Android lo vuelve a abrir si lo cierra
+        return if (Planner.standby) START_STICKY else START_NOT_STICKY
     }
 
     override fun onDestroy() {
@@ -77,5 +81,12 @@ class ServerService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.lalocf.cubehost.STOP"
+
+        /** Deja la app viva con el servidor apagado, para que otro aparato lo pueda encender. */
+        fun ensure(ctx: Context) = try {
+            ctx.startForegroundService(Intent(ctx, ServerService::class.java)); true
+        } catch (_: Exception) {
+            false
+        }
     }
 }

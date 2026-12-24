@@ -116,6 +116,9 @@ sealed interface Route {
     data class Forge(val tab: Int = 0) : Route
     data object Pvp : Route
     data object Protection : Route
+    data object Remote : Route
+    data object Chat : Route
+    data object Visits : Route
     data class Player(val name: String) : Route
     data class Content(val tab: Int = 0) : Route
     data class Browser(val url: String, val title: String, val seed: String? = null) : Route
@@ -149,6 +152,14 @@ fun Nav.handleNotice(ctx: android.content.Context, action: com.lalocf.cubehost.t
         }
         com.lalocf.cubehost.tools.NoticeAction.NONE -> {}
     }
+}
+
+/** Pantallas que necesitan los archivos del servidor: a distancia no se pueden usar. */
+private fun fileScreen(r: Route?): String? = when (r) {
+    Route.Properties -> "Propiedades"; Route.Worlds -> "Mundos"; Route.Files, is Route.Editor -> "Archivos"; Route.Network -> "Formas de jugar"
+    Route.Diagnostics -> "Diagnóstico"; Route.Protection -> "Protección"; Route.Converter -> "Convertidor"; is Route.Content, is Route.Browser -> "Webs y contenido"
+    is Route.Settings -> when (r.section) { "energia", "servidor", "automatico", "nombre", "fino", "bedrock", "control", "version", "horario" -> "Ajustes del servidor"; else -> null }
+    else -> null
 }
 
 /** Un lugar de la app: una pestaña, o una pantalla abierta desde esa pestaña. */
@@ -216,6 +227,8 @@ fun AppRoot() {
         ) { done ->
             if (done) MainScaffold() else SetupScreen()
         }
+        val setup = settings.setupDone
+        if (!setup) com.lalocf.cubehost.ui.screens.RemoteInboxDialog {}
     }
 }
 
@@ -231,6 +244,10 @@ private fun MainScaffold() {
     var wlDialog by remember { mutableStateOf<com.lalocf.cubehost.server.WhitelistKick?>(null)}
 
     BackHandler(enabled = nav.canGoBack) { nav.pop() }
+    com.lalocf.cubehost.ui.screens.RemoteInboxDialog { nav.selectTab(Tab.HOME) }
+    val far = com.lalocf.cubehost.remote.RemoteStore.state.collectAsState().value.using.isNotEmpty()
+    val resumed by UiBus.resumeTick.collectAsState()
+    LaunchedEffect(resumed) { com.lalocf.cubehost.remote.RemoteClient.wake() }
 
     // Mantener pantalla encendida si el usuario lo pidió y el servidor está activo
     val view = LocalView.current
@@ -254,7 +271,7 @@ private fun MainScaffold() {
     LaunchedEffect(state) {
         // Si ya volvió a encender, el aviso de que Android lo cerró sobra
         if (state == ServerState.RUNNING) killedDialog = null
-        if (state == ServerState.STARTING && !Settings.current.batteryAsked) {
+        if (state == ServerState.STARTING && !Settings.current.batteryAsked && !ServerManager.remote) {
             Settings.update { it.copy(batteryAsked = true) }
             if (!com.lalocf.cubehost.tools.Notices.power(view.context).ignoringOptimizations) com.lalocf.cubehost.tools.Notices.askBattery(view.context)
         }
@@ -262,7 +279,7 @@ private fun MainScaffold() {
     // Encender al abrir la app (si el usuario lo activó)
     val appCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
-        if (Settings.current.autoStartOnOpen && !ServerManager.isActive && ServerManager.readiness() == null) {
+        if (Settings.current.autoStartOnOpen && !ServerManager.remote && !ServerManager.isActive && ServerManager.readiness() == null) {
             ServerManager.start(appCtx)
         }
     }
@@ -293,7 +310,7 @@ private fun MainScaffold() {
     // Tableta o teléfono en horizontal: menú lateral y pantallas en columnas
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     val playersCount = ServerManager.players.collectAsState().value.size
-    val badges = mapOf(Tab.PLUGINS to (entries.count { it.hasUpdate } + pending.size), Tab.PLAYERS to playersCount)
+    val badges = mapOf(Tab.PLUGINS to (if (far) 0 else entries.count { it.hasUpdate } + pending.size), Tab.PLAYERS to playersCount)
     androidx.compose.runtime.CompositionLocalProvider(LocalWide provides wide) {
     Row(Modifier.fillMaxSize()) {
     if (wide) SideRail(nav.current.tab, badges, state == ServerState.RUNNING) { nav.selectTab(it) }
@@ -306,12 +323,14 @@ private fun MainScaffold() {
             modifier = Modifier.fillMaxSize(),
         ) { s ->
             memory.SaveableStateProvider(s.place.id) { Box(Modifier.fillMaxSize()) {
-                when (val r = s.route) {
+                val blocked = if (far) fileScreen(s.route) else null
+                if (blocked != null) com.lalocf.cubehost.ui.screens.NotFromHere(blocked) { nav.pop() }
+                else when (val r = s.route) {
                     null -> when (s.tab) {
                         Tab.HOME -> DashboardScreen(nav)
                         Tab.CONSOLE -> ConsoleScreen(nav)
                         Tab.PLAYERS -> PlayersScreen(nav)
-                        Tab.PLUGINS -> PluginsScreen(nav)
+                        Tab.PLUGINS -> if (far) com.lalocf.cubehost.ui.screens.NotFromHere("Plugins", null) else PluginsScreen(nav)
                         Tab.TOOLS -> ToolsScreen(nav)
                     }
                     Route.Properties -> PropertiesScreen(onBack = { nav.pop() })
@@ -331,6 +350,9 @@ private fun MainScaffold() {
                         onBack = { nav.pop() }, onOpenUrl = { u, t, sd -> nav.push(Route.Browser(u, t, sd)) }, initialTab = r.tab,
                     )
                     is Route.Browser -> com.lalocf.cubehost.ui.screens.BrowserScreen(r.url, r.title, r.seed, onBack = { nav.pop() })
+                    Route.Remote -> com.lalocf.cubehost.ui.screens.RemoteScreen(nav, onBack = { nav.pop() })
+                    Route.Chat -> com.lalocf.cubehost.ui.screens.ChatScreen(onBack = { nav.pop() })
+                    Route.Visits -> com.lalocf.cubehost.ui.screens.VisitsScreen(onBack = { nav.pop() })
                     Route.Protection -> com.lalocf.cubehost.ui.screens.ProtectionScreen(onBack = { nav.pop() })
                     Route.Pvp -> com.lalocf.cubehost.ui.screens.PvpScreen(onBack = { nav.pop() }, onForge = { nav.push(Route.Forge(0)) })
                     is Route.Player -> com.lalocf.cubehost.ui.screens.PlayerScreen(r.name, nav, onBack = { nav.pop() })

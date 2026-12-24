@@ -75,6 +75,11 @@ struct Issue: Identifiable, Hashable {
         issues[i].meaning = (issues[i].meaning.components(separatedBy: " Causa:").first ?? "") + " Causa: " + Self.help(m[1])
     }
 
+    /// Un problema que encontró la app, no la consola.
+    func report(_ title: String, _ meaning: String, _ solution: String, fix: String, line: Int, id: Int) {
+        put(Issue(id: "app" + title, grade: .fatal, title: title, meaning: meaning, solution: solution, source: "iOS", line: line, lastLine: line, lineId: id, text: title, fix: fix)); last = nil
+    }
+
     private func source(_ s: String) -> String {
         guard let m = s.match("^\\[[^\\]]+]:?\\s*\\[([A-Za-z][\\w .$\\-]{1,90})]"), !m[1].contains(".") else { return "Servidor" }
         return m[1]

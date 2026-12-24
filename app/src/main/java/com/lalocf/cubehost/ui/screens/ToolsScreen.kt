@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Landscape
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,7 +66,10 @@ fun ToolsScreen(nav: Nav) {
             Tool("Convertidor", "Mundos de Java a Bedrock y al revés", Icons.Rounded.SwapHoriz, secondary, Route.Converter),
         ),
         "Amigos y seguridad" to listOf(
+            Tool("Control a distancia", "Maneja tu servidor estés donde estés", Icons.Rounded.SettingsRemote, primary, Route.Remote),
+            Tool("Chat", "Lee y escribe a los que juegan", com.lalocf.cubehost.ui.components.GameIcons.Chat, Palette.Ok, Route.Chat),
             Tool("Formas de jugar", "Wi-Fi, en línea, VPN y nombre", Icons.Rounded.Router, Palette.Info, Route.Network),
+            Tool("Visitas", "Quién entró y cuánto jugó", com.lalocf.cubehost.ui.components.GameIcons.ClockOutline, Palette.Bedrock, Route.Visits),
             Tool("Protección", "Deshacer destrozos y terrenos", Icons.Rounded.Security, Palette.Ok, Route.Protection),
         ),
         "Servidor" to listOf(
@@ -82,7 +87,10 @@ fun ToolsScreen(nav: Nav) {
         ) {
             val cols = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 210).coerceIn(2, 4)
             var n = 0
-            groups.forEach { (name, tools) ->
+            // A distancia solo salen las que funcionan sin los archivos del servidor
+            val far = com.lalocf.cubehost.remote.RemoteStore.state.collectAsState().value.using.isNotEmpty()
+            val files = setOf("Mundos", "Webs y contenido", "Convertidor", "Formas de jugar", "Protección", "Propiedades", "Archivos", "Diagnóstico")
+            groups.map { (name, tools) -> name to if (far) tools.filter { it.title !in files } else tools }.forEach { (name, tools) ->
                 com.lalocf.cubehost.ui.components.SectionTitle(name)
                 tools.chunked(cols).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -130,7 +130,7 @@ import UserNotifications
     static func text() -> String {
         let s = Server.shared, c = Prefs.shared.c, p = Properties()
         var o = ["CubeHost \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") para iPhone", "\(Phone.name) · iOS \(UIDevice.current.systemVersion) · \(Phone.ramMB) MB de RAM · \(Phone.cores) núcleos · \(Unlock.shared.title)",
-                 "Modo \(c.power.real.name) · RAM \(Prefs.shared.heap) MB · libre en disco \(bytes(Paths.free))", "Estado: \(s.state.name) \(s.stage)", "Mundo: \(Paths.world.lastPathComponent) · visión \(p["view-distance"] ?? "?") · en creación: \(c.creating.joined(separator: ", "))",
+                 "Modo \(c.power.real.name) · RAM \(Prefs.shared.heap) MB · libre en disco \(bytes(Paths.free))", "Estado: \(s.state.name) \(s.stage)\(s.lastDeath.isEmpty ? "" : " · iOS lo cerró: " + s.lastDeath)", "Mundo: \(Paths.world.lastPathComponent) · visión \(p["view-distance"] ?? "?") · en creación: \(c.creating.joined(separator: ", "))",
                  "", "== Instalado"]
         o += Plugins.shared.installed.map { "\($0.value.name): \($0.value.label)" }.sorted() + Plugins.shared.jars.map { "\($0.id)\($0.on ? "" : " (apagado)")" }
         o += ["", "== Problemas"] + Doctor.shared.worth.map { "[\($0.grade.name)] \($0.title) (línea \($0.line))\n\($0.text)" }
@@ -142,5 +142,54 @@ import UserNotifications
         let u = Paths.tmp.appendingPathComponent("informe-cubehost.txt")
         try? text().write(to: u, atomically: true, encoding: .utf8)
         return u
+    }
+}
+
+/// iOS guarda un informe cada vez que cierra un proceso: ahí dice si fue por memoria o por otra cosa.
+enum Death {
+    struct Cause { var title: String; var meaning: String; var solution: String; var memory = true }
+    private static let less = "Cierra otras apps, usa el modo Fresco o baja la RAM en Ajustes → Energía y RAM. Reiniciar el iPhone también libera memoria."
+    static let unknown = Cause(title: "iOS cerró el servidor de golpe", meaning: "No dejó informe, pero casi siempre es por falta de memoria.", solution: less)
+
+    static func why(_ since: Date) async -> Cause {
+        #if targetEnvironment(simulator)
+        return unknown
+        #else
+        // El informe tarda unos segundos en aparecer
+        for _ in 0..<5 {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if let c = await Task.detached(operation: { read(since) }).value { return c }
+        }
+        return unknown
+        #endif
+    }
+
+    static func read(_ since: Date) -> Cause? {
+        let dirs = ["/var/mobile/Library/Logs/CrashReporter", "/var/mobile/Library/Logs/CrashReporter/Retired", "/var/mobile/Library/Logs/DiagnosticReports"].map { URL(fileURLWithPath: $0) }
+        let files = dirs.flatMap { (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] }
+            .filter { f in ["JetsamEvent", "cubejava", "CubeHost", "java"].contains { f.lastPathComponent.hasPrefix($0) } }
+            .compactMap { f -> (URL, Date)? in (try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).map { (f, $0) } }
+            .filter { $0.1 > since }.sorted { $0.1 > $1.1 }
+        for (f, _) in files.prefix(6) { if let t = try? String(contentsOf: f, encoding: .utf8), let c = parse(t) { return c } }
+        return nil
+    }
+
+    /// La primera línea es un resumen y lo demás es el informe, los dos en JSON.
+    static func parse(_ t: String) -> Cause? {
+        guard let i = t.firstIndex(of: "\n"), let j = try? JSONSerialization.jsonObject(with: Data(t[i...].utf8)) as? [String: Any] else { return nil }
+        if let all = j["processes"] as? [[String: Any]] {
+            let page = ((j["memoryStatus"] as? [String: Any])?["pageSize"] as? Int) ?? 16384
+            guard let p = all.first(where: { ["cubejava", "CubeHost"].contains($0["name"] as? String ?? "") && $0["reason"] != nil }), let r = p["reason"] as? String else { return nil }
+            let mb = ((p["rpages"] as? Int) ?? 0) * page / 1_048_576, used = mb > 0 ? " Tenía \(mb) MB en ese momento." : ""
+            if r.contains("per-process") || r.contains("highwater") { return Cause(title: "Pasó el límite de memoria de iOS", meaning: "iOS le permite cierta memoria a cada programa y el servidor la pasó (\(r)).\(used)", solution: less) }
+            if r.contains("vm-") || r.contains("pageshortage") || r.contains("thrashing") || r.contains("compressor") { return Cause(title: "El iPhone se quedó sin RAM", meaning: "Había muy poca memoria libre y iOS cerró el servidor (\(r)).\(used)", solution: less) }
+            return Cause(title: "iOS cerró el servidor", meaning: "La razón que dejó escrita es \"\(r)\".\(used)", solution: less)
+        }
+        if let e = j["termination"] as? [String: Any], let ns = e["namespace"] as? String {
+            let what = (e["indicator"] as? String) ?? (e["reasons"] as? [String])?.joined(separator: " ") ?? ""
+            if ns == "CODESIGNING" { return Cause(title: "iOS no aceptó la firma de una pieza", meaning: "Cerró el servidor por la firma de una librería (\(what)).", solution: "Instala el IPA con TrollStore o AppSync Unified sin volver a firmarlo, y comparte el informe desde Consola → Problemas.", memory: false) }
+            return Cause(title: "Java se cerró por un error", meaning: "iOS anotó: \(ns) \(what).", solution: "Comparte el informe desde Consola → Problemas para revisarlo.", memory: false)
+        }
+        return nil
     }
 }
