@@ -55,7 +55,7 @@ import SwiftUI
 struct AutoView: View {
     @EnvironmentObject private var prefs: Prefs
     private func every(_ t: String, _ i: String, _ c: Color, _ b: Binding<Int>, _ o: [Int], _ u: String, _ s: String) -> some View {
-        Picker(selection: b) { Text("Apagado").tag(0); ForEach(o, id: \.self) { Text("Cada \($0) \(u)").tag($0) } } label: { Row(icon: i, color: c, title: t, sub: s) }.pickerStyle(.menu)
+        HStack { Row(icon: i, color: c, title: t, sub: s); Picker(t, selection: b) { Text("Apagado").tag(0); ForEach(o, id: \.self) { Text("Cada \($0) \(u)").tag($0) } }.pickerStyle(.menu).labelsHidden().fixedSize() }
     }
     var body: some View {
         List {

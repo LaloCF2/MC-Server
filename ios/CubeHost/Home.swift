@@ -58,7 +58,7 @@ struct HomeView: View {
             }
             VStack(spacing: 4) {
                 Text(s.state.name).font(.title2.bold()).accessibilityIdentifier("estado")
-                if !s.stage.isEmpty { Text(s.stage).font(.subheadline).foregroundColor(.secondary).multilineTextAlignment(.center) }
+                if !s.stage.isEmpty { Text(s.stage).accessibilityIdentifier("etapa").font(.subheadline).foregroundColor(.secondary).multilineTextAlignment(.center) }
                 else if s.online, let d = s.started { HStack(spacing: 4) { Text("desde hace"); Text(d, style: .relative).monospacedDigit() }.font(.subheadline).foregroundColor(.secondary) }
                 else { Text(s.remote ? "Toca para conectarte a \(prefs.c.remote.host.isEmpty ? "tu servidor" : prefs.c.remote.host)" : "Toca el botón para encender").font(.subheadline).foregroundColor(.secondary) }
                 if s.stuck { Label("Lleva rato sin avanzar. Si sigue igual, se reintenta solo.", systemImage: "hourglass").font(.footnote).foregroundColor(.orange) }

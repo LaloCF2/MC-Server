@@ -12,19 +12,21 @@ final class Pruebas: XCTestCase {
     }
     private var prefix = ""
     private func log(_ s: String) { NSLog("PRUEBA %@", s) }
-    @discardableResult private func tap(_ s: String, wait: Double = 4) -> Bool {
-        for q in [app.buttons, app.staticTexts, app.cells, app.switches] {
-            let e = q[s].firstMatch
-            if e.waitForExistence(timeout: q === app.buttons ? wait : 0.3) {
-                for _ in 0..<6 where !e.isHittable { app.swipeUp(velocity: .slow) }
-                if e.isHittable { e.tap(); return true }
-            }
+    /// Puede haber otro botón igual en una pestaña que no se ve: se busca el que sí se puede tocar.
+    private func visible(_ s: String) -> XCUIElement? {
+        let p = NSPredicate(format: "label == %@ OR label BEGINSWITH %@", s, s + ",")
+        for q in [app.buttons, app.staticTexts, app.switches, app.cells] {
+            let m = q.matching(p)
+            for k in 0..<min(m.count, 6) { let e = m.element(boundBy: k); if e.exists, e.isHittable { return e } }
         }
-        let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch
-        if c.exists { for _ in 0..<6 where !c.isHittable { app.swipeUp(velocity: .slow) }; if c.isHittable { c.tap(); return true } }
-        // Las listas largas solo crean lo que se ve: hay que bajar para encontrarlo
-        for _ in 0..<5 { app.swipeUp(velocity: .slow); if app.buttons[s].firstMatch.isHittable { app.buttons[s].firstMatch.tap(); return true } }
-        log("FALLA no encontré \(s)"); XCTFail("no encontré \(s)"); return false
+        return nil
+    }
+    @discardableResult private func tap(_ s: String, wait: Double = 4) -> Bool {
+        let end = Date().addingTimeInterval(wait)
+        repeat { if let e = visible(s) { e.tap(); return true }; usleep(400_000) } while Date() < end
+        for _ in 0..<7 { app.swipeUp(velocity: .slow); if let e = visible(s) { e.tap(); return true } }
+        for _ in 0..<9 { app.swipeDown(); if let e = visible(s) { e.tap(); return true } }
+        log("FALLA no encontré \(s)"); XCTFail("no encontré \(s)"); shot("falla_\(s)"); return false
     }
     private func back() { let b = app.navigationBars.buttons.firstMatch; if b.exists { b.tap(); usleep(500_000) } }
     private func tab(_ s: String) { let b = app.tabBars.buttons[s]; if b.waitForExistence(timeout: 3) { b.tap() } else { tap(s) }; usleep(500_000) }
@@ -52,7 +54,8 @@ final class Pruebas: XCTestCase {
         shot("listo"); tap("Empezar"); shot("inicio"); app.swipeUp(); shot("inicio_2"); app.swipeUp(); shot("inicio_3"); app.swipeDown(); app.swipeDown()
         app.buttons["encender"].firstMatch.tap(); sleep(3); shot("encendiendo")
         // Lo que pasó en un iPhone de verdad: el primer encendido se corta mientras se crea el mundo
-        let making = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Abriendo el mundo' OR label BEGINSWITH 'Preparando el mundo'")).firstMatch.waitForExistence(timeout: 300)
+        var making = false
+        for _ in 0..<150 { let t = app.staticTexts["etapa"].firstMatch; if t.exists, t.label.contains("el mundo") { making = true; break }; if app.staticTexts["En línea"].exists { break }; sleep(2) }
         log(making ? "OK llegó a crear el mundo" : "FALLA no llegó a crear el mundo")
         app.buttons["encender"].firstMatch.tap(); tap("Guardar y apagar"); _ = app.staticTexts["Apagado"].waitForExistence(timeout: 90); shot("cortado")
         app.terminate(); app.launchEnvironment = ["CUBE_SIN_MARCA": "1"]; app.launch(); sleep(3)
