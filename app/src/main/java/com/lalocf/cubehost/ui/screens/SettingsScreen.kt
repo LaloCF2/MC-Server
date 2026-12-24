@@ -157,7 +157,7 @@ fun SettingsScreen(nav: Nav, section: String?, onBack: () -> Unit) {
     val sections = listOf(
         Triple("energia", "Energía y RAM", "Calor, batería y memoria") to (GameIcons.Speed to Palette.Bedrock),
         Triple("servidor", "Encendido y Bedrock", "Arranque, avisos, puerto y skins") to (GameIcons.Server to Palette.Ok),
-        Triple("automatico", "Automático", "Saludo, regalo, limpieza, anuncios y reinicio") to (GameIcons.Clock to Palette.Bedrock),
+        Triple("automatico", "Automático", "Saludo, regalo, limpieza, anuncios y reinicio") to (GameIcons.ClockOutline to Palette.Bedrock),
         Triple("nombre", "Nombre e icono", "Cómo se ve tu servidor, con colores") to (GameIcons.Palette to Palette.Warn),
         Triple("fino", "Ajuste fino", "Distancias y mobs a mano") to (GameIcons.Scale to Palette.Ok),
         Triple("bedrock", "Opciones de Bedrock", "Coordenadas, logros, gestos y texturas") to (Icons.Rounded.PhoneAndroid to Palette.Bedrock),
