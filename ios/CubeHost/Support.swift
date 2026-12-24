@@ -172,6 +172,13 @@ struct Config: Codable {
     var sites: [Site] = []
     var auto = AutoPlan()
     var fine = Fine()
+    // Control a distancia: a quién se deja entrar, qué servidores se controlan y cuál está en uso
+    var share = false
+    var broker = ""
+    var pairs: [Pair] = []
+    var fars: [FarServer] = []
+    var far = ""
+    var plan = Schedule()
     /// Mundos que se empezaron a crear y todavía no llegan a "En línea".
     var creating: [String] = []
 

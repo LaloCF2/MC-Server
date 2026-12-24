@@ -231,9 +231,9 @@ struct OfflineNote: View {
             Section {
                 HStack(spacing: 12) {
                     Image(systemName: "bolt.slash.fill").foregroundColor(.orange)
-                    Text(s.active ? "Espera a que esté en línea para usar esto" : s.remote ? "Conéctate al servidor para usar esto" : "Enciende el servidor para usar esto").font(.subheadline)
+                    Text(s.active ? "Espera a que esté en línea para usar esto" : s.remote && !s.far ? "Conéctate al servidor para usar esto" : "Enciende el servidor para usar esto").font(.subheadline)
                     Spacer()
-                    if !s.active { Button(s.remote ? "Conectar" : "Encender") { s.start() }.font(.subheadline.bold()) } else { ProgressView() }
+                    if !s.active { Button(s.remote && !s.far ? "Conectar" : "Encender") { s.start() }.font(.subheadline.bold()) } else { ProgressView() }
                 }
             }
         }

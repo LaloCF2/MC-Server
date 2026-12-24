@@ -3,8 +3,8 @@ options: { bundleIdPrefix: com.lalocf, deploymentTarget: { iOS: "15.0" }, create
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "2"
     CODE_SIGNING_ALLOWED: "NO"
     ENABLE_USER_SCRIPT_SANDBOXING: "NO"
 targets:
@@ -33,6 +33,8 @@ targets:
         NSLocalNetworkUsageDescription: Para conectarse con tu servidor de Minecraft en la misma red.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true, NSAllowsArbitraryLoadsInWebContent: true }
         NSPhotoLibraryUsageDescription: Para elegir el icono de tu servidor.
+        NSCameraUsageDescription: Para leer el QR del control a distancia.
+        CFBundleURLTypes: [{ CFBundleURLName: com.lalocf.cubehost, CFBundleURLSchemes: [cubehost] }]
         UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

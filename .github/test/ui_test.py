@@ -152,6 +152,24 @@ if MODE == "nuevo":
     check('"welcome":true' in sh(f"cat {root}/files/automatico.json"), "se guarda lo de Automático")
     ajustes(); tap("Opciones de Bedrock"); shot("bedrock"); tap("Logros de Xbox"); time.sleep(1)
     check("xbox-achievements-enabled: true" in sh(f"cat {srv}/plugins/Geyser-Spigot/config.yml"), "las opciones de Bedrock cambian Geyser"); back()
+    ajustes(); tap("Horario"); tap("Usar horario"); time.sleep(1); shot("horario"); check('"on":true' in sh(f"cat {root}/files/horario.json"), "el horario se guarda"); tap("Usar horario"); back()
+    home(); tap("Chat"); shot("chat"); back()
+    # Control a distancia: otro aparato (control.py) maneja este servidor; luego esta app maneja otro
+    sys.path.insert(0, ".github/test"); import control, json
+    home(); tap("A distancia"); shot("distancia"); tap("Agregar aparato"); shot("agregar"); d(className="android.widget.EditText").set_text("Mi iPhone"); tap("Crear código", 1); time.sleep(2); shot("qr"); tap("Listo", 1); time.sleep(6); shot("distancia_lista")
+    k = json.loads(sh(f"cat {root}/files/control.json"))["devices"][0]["k"]; link = f"cubehost://control?v=1&k={k}&n=x&r=full"
+    for vez in ("con el servidor encendido", "encendiéndolo de lejos"):
+        print("--- a distancia,", vez, flush=True)
+        r = subprocess.run([sys.executable, ".github/test/control.py", "probar", link], capture_output=True, text=True, timeout=1500).stdout; print(r[:6000], flush=True)
+        for l in r.splitlines():
+            if l.startswith("FALLA"): fails.append("a distancia: " + l[:160])
+        shot("despues_de_controlar")
+    S = control.Servidor(); d.press("back")
+    subprocess.run(["adb", "shell", f"am start -a android.intent.action.VIEW -d '{S.enlace}' {PKG}"]); check(wait("Conectar", 15), "el enlace abre la app"); shot("enlace"); tap("Conectar", 1)
+    check(wait("Conectado a distancia", 40), "se conecta al otro aparato"); shot("remoto_inicio"); tap("Iniciar servidor"); check(wait("En línea", 30), "enciende el otro aparato"); time.sleep(5); top(); shot("remoto_en_linea"); swipe(); shot("remoto_en_linea_2")
+    home(); d(description="Consola").click_exists(3); time.sleep(1.5); e = d(className="android.widget.EditText"); e.click(); e.set_text("list"); d(description="Enviar").click(); check(wait("players online", 12), "la consola del otro aparato contesta"); shot("remoto_consola"); d.press("back")
+    home(); d(description="Jugadores").click_exists(3); time.sleep(2); shot("remoto_jugadores"); home(); d(description="Plugins").click_exists(3); time.sleep(1.5); shot("remoto_plugins"); home(); d(description="Más").click_exists(3); time.sleep(1.5); shot("remoto_mas")
+    home(); tap("Detener"); time.sleep(6); check(("apa", "") in S.ordenes, "apaga el otro aparato"); print(S.ordenes); tap("Salir", 3); time.sleep(2); shot("de_regreso"); check(not has("Conectado a distancia"), "regresa a este teléfono")
     crash = sh("logcat -d -b crash | tail -40"); check(PKG not in crash, "la app no se cerró sola"); print(crash[-3000:])
     print("\n".join(["FALLAS:"] + fails)); sys.exit(1 if fails else 0)
 
@@ -256,7 +274,7 @@ def _():
 @section('Todas las pantallas 6')
 def _():
     go_tab("Más"); tour("mas", 2); top(); swipe(); swipe(); tap("Ajustes"); shot("ajustes")
-    for t in ["Automático", "Nombre e icono", "Ajuste fino", "Opciones de Bedrock", "Control desde otro aparato", "Encendido y Bedrock", "Minecraft y Java", "Actualizaciones y respaldos", "Permisos del teléfono", "Acerca de", "Apariencia"]:
+    for t in ["Automático", "Nombre e icono", "Ajuste fino", "Opciones de Bedrock", "Control en la misma red", "Horario", "Encendido y Bedrock", "Minecraft y Java", "Actualizaciones y respaldos", "Permisos del teléfono", "Acerca de", "Apariencia"]:
         tap(t); tour("ajustes_" + t, 0); back()
     check(has("Elige qué quieres cambiar"), "atrás dentro de Ajustes regresa a Ajustes")
 

@@ -2,6 +2,7 @@
 
   control.py relevos                      ¿qué servidores de relevo contestan y cuánto tardan?
   control.py controlar <enlace> <orden…>  hace de aparato que controla
+  control.py probar <enlace>              enciende, manda comandos y apaga un CubeHost de verdad
   control.py servir <segundos>            hace de servidor: imprime su enlace y contesta
 
 Todo va cifrado de punta a punta (AES-256-GCM). La clave solo viaja en el enlace o el QR; el relevo ve bytes sin sentido.
@@ -164,6 +165,23 @@ if __name__ == "__main__":
                 for i in range(12): z = time.time(); d = os.urandom(20000); b.publica(t, d); assert q.get(timeout=8) == d; ms.append(int((time.time() - z) * 1000))
                 print(f"OK {r} conecta en {int((t1-t0)*1000)} ms, ida y vuelta {sorted(ms)[6]} ms", flush=True)
             except Exception as e: print("FALLA", r, repr(e)[:200], flush=True)
+    elif sys.argv[1] == "probar":
+        ok = lambda b, t: print("OK   " if b else "FALLA", t, flush=True)
+        def espera(st, seg):
+            end = time.time() + seg
+            while time.time() < end and c.est.get("st") not in st: time.sleep(0.5)
+            return c.est.get("st") in st
+        c = Control(sys.argv[2], "Aparato de prueba"); ok(c.hola.is_set(), f"el control a distancia encuentra al servidor {c.quien}")
+        espera(("on", "off", "failed", "starting"), 15); print("estado", c.est, flush=True)
+        if c.est.get("st") != "on": r = c.pide("enc"); ok(r and r.get("ok"), f"acepta la orden de encender {r}")
+        t = time.time(); ok(espera(("on",), 900), f"se encendió a distancia ({int(time.time() - t)} s)"); time.sleep(3)
+        r = c.pide("cmd", cmd="list"); ok(r and any("players online" in x for x in r.get("out", [])), f"contesta comandos {r}")
+        r = c.pide("cmd", cmd="gamerule keep_inventory", e=False); ok(r and any("rule" in x.lower() for x in r.get("out", [])), f"contesta reglas {r}")
+        r = c.pide("listas"); ok(r and "visits" in r.get("data", {}), f"manda las listas {str(r)[:200]}")
+        time.sleep(3); ok(any("Done (" in x for x in c.lineas), f"llegó la consola ({len(c.lineas)} líneas)"); print("estado", c.est)
+        n = c.n; v = len(c.lineas); c.pub({"op": "cmd", "cmd": "say repetido", "c": c.c, "s": c.s, "n": n, "l": c.last}); time.sleep(3); ok(not any("repetido" in x for x in c.lineas[v:]), "una orden copiada no se repite")
+        r = c.pide("copia", t=120); ok(r and r.get("ok"), f"hace un respaldo {r}")
+        r = c.pide("apa"); ok(r and r.get("ok"), f"acepta la orden de apagar {r}"); ok(espera(("off",), 120), "se apagó a distancia")
     elif sys.argv[1] == "servir":
         s = Servidor(); print("ENLACE", s.enlace, flush=True); time.sleep(float(sys.argv[2])); print("ORDENES", s.ordenes)
     else:

@@ -42,6 +42,7 @@ struct PlayersView: View {
                             .onDelete { i in let q = i.map { offline[$0] }; prefs.c.knownPlayers.removeAll { q.contains($0) } }
                     }
                 }
+                Section { NavigationLink { VisitsView() } label: { Row(icon: "clock.fill", color: .indigo, title: "Visitas", sub: "Quién entró, cuándo y cuánto ha jugado") } }
                 Section("Quién puede entrar") {
                     Button { if s.online { allow = true } else { s.run([]) } } label: { Row(icon: "person.fill.checkmark", color: .green, title: "Permitir a alguien", sub: "Lo agrega a la lista blanca") }
                     Button { s.run("whitelist on", "Solo entran los permitidos") } label: { Row(icon: "lock.fill", color: .blue, title: "Activar lista blanca") }

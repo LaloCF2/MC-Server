@@ -34,13 +34,13 @@ jobs:
           find $A -type f | while read -r f; do file -b "$f" | grep -q Mach-O && ldid -S "$f"; true; done
           ldid -Sios/permisos.plist $A/cubejava; ldid -Sios/permisos.plist $A/CubeHost
           ldid -e $A/CubeHost | grep -c "<true/>"
-          mkdir -p salida && (cd /tmp/ipa && zip -qry9 $GITHUB_WORKSPACE/salida/CubeHost-1.0.0.ipa Payload) && cp salida/CubeHost-1.0.0.ipa salida/CubeHost-1.0.0.tipa && ls -la salida
+          mkdir -p salida && (cd /tmp/ipa && zip -qry9 $GITHUB_WORKSPACE/salida/CubeHost-1.1.0.ipa Payload) && cp salida/CubeHost-1.1.0.ipa salida/CubeHost-1.1.0.tipa && ls -la salida
       - uses: actions/upload-artifact@v4
-        with: { name: "CubeHost-ipa-${{ matrix.mac }}", path: salida/CubeHost-1.0.0.ipa }
+        with: { name: "CubeHost-ipa-${{ matrix.mac }}", path: salida/CubeHost-1.1.0.ipa }
       - name: Agregar el IPA a la release (solo tags v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
-        with: { files: salida/CubeHost-1.0.0.ipa }
+        with: { files: salida/CubeHost-1.1.0.ipa }
       - name: ¿Java de iPhone enciende Paper? (simulador)
         if: success()
         run: |
@@ -64,7 +64,14 @@ jobs:
           pkill -9 -f cubejava; sleep 2; xcrun simctl uninstall $SIM com.lalocf.cubehost
           xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test2Completo >> /tmp/test.log 2>&1; echo "resultado 2: $?"
           xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test4Contenido >> /tmp/test.log 2>&1; echo "resultado 4: $?"
-          xcrun simctl ui $SIM appearance dark; xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test3Oscuro >> /tmp/test.log 2>&1; echo "resultado 3: $?"
+          xcrun simctl ui $SIM appearance dark; xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test3Oscuro >> /tmp/test.log 2>&1; echo "resultado 3: $?"; xcrun simctl ui $SIM appearance light
+          # Control a distancia: contra un servidor de mentiras, y luego otro aparato enciende y apaga el de aquí
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q cryptography; C="/tmp/v/bin/python3 $GITHUB_WORKSPACE/.github/test/control.py"
+          (rm -f /tmp/capturas-ios/codigo.txt; while [ ! -s /tmp/capturas-ios/codigo.txt ]; do sleep 1; done; sleep 8; $C probar "$(cat /tmp/capturas-ios/codigo.txt)" > /tmp/probar.txt 2>&1) &
+          xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test6DejarEnCasa >> /tmp/test.log 2>&1; echo "resultado 6: $?"
+          ($C servir 500 > /tmp/servir.txt 2>&1 &); for i in $(seq 60); do grep -q ENLACE /tmp/servir.txt && break; sleep 1; done
+          TEST_RUNNER_ENLACE="$(grep ENLACE /tmp/servir.txt | cut -d' ' -f2)" xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test5Controlar >> /tmp/test.log 2>&1; echo "resultado 5: $?"
+          echo "--- a distancia"; cut -c1-300 /tmp/probar.txt; grep -v ENLACE /tmp/servir.txt | cut -c1-200
           grep -E "PRUEBA|error:|Test Case.*(passed|failed)" /tmp/test.log | sed "s|$GITHUB_WORKSPACE/||" | cut -c1-260 | sort -u | head -60; ls /tmp/capturas-ios
           L=$(find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Data -name consola.log | head -1); [ -n "$L" ] && { echo "--- avisos"; grep -n "a medias\|desde cero\|world gen settings" "$L" | head; grep -nE "WARN|ERROR|WARNING" "$L" | cut -c1-260 | head -60; echo "--- final"; } && grep -vE '^\s+at ' "$L" | cut -c1-230 | tail -60
       - name: Capturas para revisar

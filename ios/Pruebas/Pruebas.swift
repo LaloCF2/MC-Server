@@ -14,7 +14,7 @@ final class Pruebas: XCTestCase {
     private func log(_ s: String) { NSLog("PRUEBA %@", s) }
     /// Puede haber otro botón igual en una pestaña que no se ve: se busca el que sí se puede tocar.
     private func visible(_ s: String) -> XCUIElement? {
-        let p = NSPredicate(format: "label == %@ OR label BEGINSWITH %@", s, s + ",")
+        let p = NSPredicate(format: "label == %@ OR label BEGINSWITH %@ OR label BEGINSWITH %@", s, s + ",", s + " (")
         for q in [app.buttons, app.staticTexts, app.switches, app.cells] {
             let m = q.matching(p)
             for k in 0..<min(m.count, 6) { let e = m.element(boundBy: k); if e.exists, e.isHittable { return e } }
@@ -103,8 +103,31 @@ final class Pruebas: XCTestCase {
         tap("Diagnóstico y ayuda"); shot("diagnostico"); tap("Ayuda"); shot("ayuda"); back(); back()
         tab("Ajustes"); shot("ajustes"); app.swipeUp(); shot("ajustes_2"); app.swipeUp(); shot("ajustes_3"); app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast)
         tap("Automático"); shot("automatico"); app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); shot("automatico_saludo"); app.swipeUp(); shot("automatico_2"); back()
-        tap("Nombre e icono"); shot("nombre"); back(); tap("Bedrock"); shot("bedrock"); back(); tap("Control desde otro aparato"); app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); shot("control"); back()
+        tap("Nombre e icono"); shot("nombre"); back(); tap("Bedrock"); shot("bedrock"); back(); tap("Horario"); app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); shot("horario"); app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); back()
         tap("Ajuste fino"); app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); shot("ajuste_fino"); back()
+    }
+
+    /// Este aparato controla un servidor que está en otro lado (lo hace .github/test/control.py servir).
+    func test5Controlar() {
+        prefix = "e"; app.launchEnvironment = ["CUBE_LOCKED": "1", "CUBE_ENLACE": ProcessInfo.processInfo.environment["ENLACE"] ?? ""]; app.launch()
+        let ask = app.alerts.buttons["Conectar"]; XCTAssertTrue(ask.waitForExistence(timeout: 20)); shot("enlace"); ask.tap()
+        let on = app.staticTexts["Conectado a distancia"].waitForExistence(timeout: 40); log(on ? "OK se conecta a distancia" : "FALLA no se conecta a distancia"); XCTAssertTrue(on); shot("conectado")
+        app.buttons["encender"].firstMatch.tap(); let up = app.staticTexts["En línea"].waitForExistence(timeout: 30); log(up ? "OK enciende el otro aparato" : "FALLA no encendió el otro"); sleep(5); shot("en_linea")
+        tab("Consola"); let f = app.textFields.firstMatch; f.tap(); f.typeText("list\n"); let ans = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'players online'")).firstMatch.waitForExistence(timeout: 10); log(ans ? "OK la consola del otro contesta" : "FALLA la consola del otro no contesta"); shot("consola")
+        tab("Jugadores"); shot("jugadores"); tab("Herramientas"); shot("herramientas"); tap("Chat"); shot("chat"); back()
+        tab("Ajustes"); shot("ajustes"); tap("Control a distancia"); shot("distancia"); back(); tab("Servidor")
+        app.buttons["encender"].firstMatch.tap(); tap("Guardar y apagar"); let off = app.staticTexts["Apagado"].waitForExistence(timeout: 20); log(off ? "OK apaga el otro aparato" : "FALLA no apagó el otro"); shot("apagado")
+    }
+
+    /// Este aparato se queda con el servidor y otro lo enciende y lo apaga (control.py probar).
+    func test6DejarEnCasa() {
+        prefix = "f"; app.launchEnvironment = ["CUBE_CODIGO": dir + "/codigo.txt"]; app.launch(); sleep(3)
+        tab("Ajustes"); tap("Control a distancia"); shot("casa"); tap("Agregar aparato"); let f = app.textFields.firstMatch; f.tap(); f.typeText("Mi Samsung"); shot("nombre"); tap("Crear código"); sleep(2); shot("qr"); tap("Listo"); shot("lista"); back(); tab("Servidor")
+        var on = false, off = false
+        for _ in 0..<300 { if app.staticTexts["En línea"].exists { on = true; break }; sleep(2) }
+        log(on ? "OK otro aparato lo encendió" : "FALLA nadie lo encendió"); shot("encendido_por_otro"); XCTAssertTrue(on)
+        for _ in 0..<150 { if app.staticTexts["Apagado"].exists { off = true; break }; sleep(2) }
+        log(off ? "OK otro aparato lo apagó" : "FALLA nadie lo apagó"); shot("apagado_por_otro")
     }
 
     func test3Oscuro() {

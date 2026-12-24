@@ -4,6 +4,7 @@ struct HomeView: View {
     @ObservedObject private var s = Server.shared
     @ObservedObject private var worlds = Worlds.shared
     @EnvironmentObject private var prefs: Prefs
+    @ObservedObject private var far = FarLink.shared
     @State private var share: ShareItem?
     @State private var asking = false
     @State private var saying = false
@@ -13,6 +14,7 @@ struct HomeView: View {
         Nav {
             ScrollView {
                 VStack(spacing: 18) {
+                    if s.far { FarBanner() }
                     hero
                     if s.active || prefs.c.mode == .local { address }
                     if !s.players.isEmpty { players }
@@ -26,10 +28,10 @@ struct HomeView: View {
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) { heat } }
         }
         .sheet(item: $share) { Share(items: $0.items) }
-        .confirmationDialog(s.remote ? "¿Desconectarte?" : "¿Apagar el servidor?", isPresented: $asking, titleVisibility: .visible) {
-            Button(s.remote ? "Desconectar" : "Guardar y apagar", role: .destructive) { Haptic.big(); s.stop() }
-            if !s.remote { Button("Reiniciar") { Haptic.big(); s.restart() } }
-        } message: { if !s.players.isEmpty && !s.remote { Text("Hay \(s.players.count) jugando.") } }
+        .confirmationDialog(s.remote && !s.far ? "¿Desconectarte?" : "¿Apagar el servidor?", isPresented: $asking, titleVisibility: .visible) {
+            Button(s.remote && !s.far ? "Desconectar" : "Guardar y apagar", role: .destructive) { Haptic.big(); s.stop() }
+            if !s.remote || s.far { Button("Reiniciar") { Haptic.big(); s.restart() } }
+        } message: { if !s.players.isEmpty && (!s.remote || s.far) { Text("Hay \(s.players.count) jugando.") } }
         .alert("Anuncio para todos", isPresented: $saying) { TextField("Mensaje", text: $text); Button("Enviar") { let t = text; text = ""; s.run(["say \(t)", "title @a actionbar \(Mc.text(t))"], "Enviado") }; Button("Cancelar", role: .cancel) {} }
     }
 
@@ -38,8 +40,8 @@ struct HomeView: View {
     }
 
     private var ringValues: [(Double, Color)] {
-        s.remote ? [((s.tps ?? 0) / 20, .green), (Double(s.players.count) / Double(max(s.maxPlayers, 1)), .cyan)]
-            : [(s.ramMB / Double(prefs.heap + 700), .pink), ((s.tps ?? (s.online ? 20 : 0)) / 20, .green), (s.cpu / 100, .cyan)]
+        s.remote && !s.far ? [((s.tps ?? 0) / 20, .green), (Double(s.players.count) / Double(max(s.maxPlayers, 1)), .cyan)]
+            : [(s.ramMB / Double((s.far ? max(far.info.heap, 512) : prefs.heap) + 700), .pink), ((s.tps ?? (s.online ? 20 : 0)) / 20, .green), (s.cpu / 100, .cyan)]
     }
 
     private var hero: some View {
@@ -50,7 +52,7 @@ struct HomeView: View {
                     ZStack {
                         Circle().fill(LinearGradient(colors: s.active ? [s.state.color.opacity(0.85), s.state.color] : [prefs.accent.opacity(0.85), prefs.accent], startPoint: .top, endPoint: .bottom))
                         if s.state == .starting || s.state == .stopping { ProgressView().tint(.white).scaleEffect(1.5) }
-                        else { Image(systemName: s.remote && !s.active ? "antenna.radiowaves.left.and.right" : "power").font(.system(size: 38, weight: .bold)).foregroundColor(.white) }
+                        else { Image(systemName: s.remote && !s.far && !s.active ? "antenna.radiowaves.left.and.right" : "power").font(.system(size: 38, weight: .bold)).foregroundColor(.white) }
                     }
                     .frame(width: 96, height: 96).shadow(color: (s.active ? s.state.color : prefs.accent).opacity(0.45), radius: 16, y: 6)
                 }
@@ -60,11 +62,11 @@ struct HomeView: View {
                 Text(s.state.name).font(.title2.bold()).accessibilityIdentifier("estado")
                 if !s.stage.isEmpty { Text(s.stage).accessibilityIdentifier("etapa").font(.subheadline).foregroundColor(.secondary).multilineTextAlignment(.center) }
                 else if s.online, let d = s.started { HStack(spacing: 4) { Text("desde hace"); Text(d, style: .relative).monospacedDigit() }.font(.subheadline).foregroundColor(.secondary) }
-                else { Text(s.remote ? "Toca para conectarte a \(prefs.c.remote.host.isEmpty ? "tu servidor" : prefs.c.remote.host)" : "Toca el botón para encender").font(.subheadline).foregroundColor(.secondary) }
+                else { Text(s.far ? (far.status == .on ? "Toca el botón para encenderlo" : far.status.name) : s.remote ? "Toca para conectarte a \(prefs.c.remote.host.isEmpty ? "tu servidor" : prefs.c.remote.host)" : "Toca el botón para encender").font(.subheadline).foregroundColor(.secondary) }
                 if s.stuck { Label("Lleva rato sin avanzar. Si sigue igual, se reintenta solo.", systemImage: "hourglass").font(.footnote).foregroundColor(.orange) }
             }
             HStack {
-                if s.remote {
+                if s.remote && !s.far {
                     stat("Velocidad", s.tps.map { String(format: "%.1f", $0) } ?? "–", .green); stat("Jugando", "\(s.players.count)/\(s.maxPlayers)", .cyan)
                 } else {
                     stat("RAM", s.ramMB > 0 ? String(format: "%.1f GB", s.ramMB / 1024) : "–", .pink); stat("Velocidad", s.tps.map { String(format: "%.0f/20", $0) } ?? "–", .green); stat("CPU", s.active ? "\(Int(s.cpu)) %" : "–", .cyan)
@@ -82,13 +84,13 @@ struct HomeView: View {
     }
 
     private var address: some View {
-        let host = s.remote ? prefs.c.remote.host : (Phone.ip ?? "Sin Wi-Fi")
+        let host = s.far ? (far.info.address.isEmpty ? "Sin dirección" : far.info.address) : s.remote ? prefs.c.remote.host : (Phone.ip ?? "Sin Wi-Fi"), bed = s.far ? far.info.port : prefs.c.bedrockPort
         let java = Properties()["server-port"] ?? "25565"
         return Card(title: "Para entrar", icon: "wifi") {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(host).font(.title3.bold().monospacedDigit()).textSelection(.enabled)
-                    Text(s.remote ? "Dirección del servidor" : "Bedrock: puerto \(String(prefs.c.bedrockPort)) · Java: puerto \(java)").font(.footnote).foregroundColor(.secondary)
+                    Text(s.far ? "En la red de tu casa · Bedrock: puerto \(String(bed))" : s.remote ? "Dirección del servidor" : "Bedrock: puerto \(String(prefs.c.bedrockPort)) · Java: puerto \(java)").font(.footnote).foregroundColor(.secondary)
                 }
                 Spacer()
                 Button { UIPasteboard.general.string = host; Haptic.ok(); Hud.shared.show("Copiado", "doc.on.doc.fill", .blue) } label: { Image(systemName: "doc.on.doc").frame(width: 40, height: 40).background(Color.accentColor.opacity(0.15), in: Circle()) }.accessibilityLabel("Copiar")
@@ -118,7 +120,8 @@ struct HomeView: View {
             Round("Curar a todos", "heart.fill", .pink) { s.run(["effect give @a instant_health 1 10 true", "effect give @a saturation 2 20 true"], "Todos curados") }
             Round("Anuncio", "megaphone.fill", .blue) { if s.online { saying = true } else { s.run([]) } }
             Round("Quitar tirados", "trash.fill", .gray) { s.run("kill @e[type=item]", "Suelo limpio") }
-            if s.remote { Round("No perder cosas", "backpack.fill", .brown) { s.run("gamerule \(Mc.rule("keep_inventory", "keepInventory")) true", "Nadie pierde sus cosas al morir") } }
+            if s.far { Round("Respaldar", "externaldrive.fill.badge.plus", .teal) { far.order("copia", "Respaldo creado") } }
+            else if s.remote { Round("No perder cosas", "backpack.fill", .brown) { s.run("gamerule \(Mc.rule("keep_inventory", "keepInventory")) true", "Nadie pierde sus cosas al morir") } }
             else { Round("Respaldar", "externaldrive.fill.badge.plus", .teal) { Task { await worlds.backup() } } }
         }
     }
@@ -127,6 +130,8 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Atajos").font(.title3.bold()).padding(.leading, 4)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                NavigationLink { FarView() } label: { Tile(icon: "antenna.radiowaves.left.and.right", title: "Control a distancia", color: .blue) }
+                NavigationLink { ChatView() } label: { Tile(icon: "bubble.left.and.bubble.right.fill", title: "Chat", color: .green) }
                 NavigationLink { WorldView() } label: { Tile(icon: "globe.americas.fill", title: "Control del mundo", color: .green) }
                 NavigationLink { ForgeView() } label: { Tile(icon: "hammer.fill", title: "Forja", color: .orange) }
                 NavigationLink { ArenaView() } label: { Tile(icon: "flag.checkered", title: "Arena PvP", color: .red) }
@@ -144,6 +149,29 @@ struct HomeView: View {
             }
             .buttonStyle(Press())
         }
+    }
+}
+
+/// Con quién estás conectado a distancia.
+struct FarBanner: View {
+    @ObservedObject private var far = FarLink.shared
+    var body: some View {
+        NavigationLink { FarView() } label: {
+            HStack(spacing: 13) {
+                Badge("antenna.radiowaves.left.and.right", far.status.color, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(far.info.name).font(.headline).foregroundColor(.primary)
+                    Text(far.status == .on ? (far.info.full ? "Conectado a distancia" : "Conectado, solo para ver") : far.status == .lost ? "No contesta. ¿Tiene internet y CubeHost abierto?" : far.status.name).font(.footnote).foregroundColor(far.status.color).multilineTextAlignment(.leading).accessibilityIdentifier("enlace")
+                }
+                Spacer(minLength: 4)
+                if far.status == .on, far.info.battery >= 0 {
+                    VStack(spacing: 2) { Image(systemName: far.info.charging ? "battery.100.bolt" : far.info.battery < 25 ? "battery.25" : "battery.100").foregroundColor(far.info.battery < 25 && !far.info.charging ? .red : .green); Text("\(far.info.battery) %").font(.caption2.monospacedDigit()).foregroundColor(.secondary) }
+                }
+                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundColor(.secondary)
+            }
+            .padding(14).glass(24, tint: far.status.color)
+        }
+        .buttonStyle(Press())
     }
 }
 

@@ -85,8 +85,8 @@ import UserNotifications
     private let sound = Sound()
 
     /// iOS duerme las apps en segundo plano, menos las que suenan: se reproduce silencio mientras el servidor está encendido.
-    func on() {
-        guard Prefs.shared.c.background else { return }
+    func on(always: Bool = false) {
+        guard always && Prefs.shared.c.background || Self.needed else { return }
         sound.on()
         guard !watching else { return }
         watching = true
@@ -94,13 +94,18 @@ import UserNotifications
         for n in [AVAudioSession.interruptionNotification, AVAudioSession.mediaServicesWereResetNotification, UIApplication.didEnterBackgroundNotification] {
             NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in
                 Task { @MainActor in
-                    guard Server.shared.active, !Server.shared.remote, Prefs.shared.c.background else { return }
+                    guard Keep.needed else { return }
                     if n == AVAudioSession.mediaServicesWereResetNotification { Keep.shared.sound.reset() } else { Keep.shared.sound.on() }
                 }
             }
         }
     }
-    func off() { sound.off() }
+    func off() { if !Self.needed { sound.off() } }
+    /// Con el servidor encendido, o esperando que otro aparato (o el horario) lo encienda.
+    static var needed: Bool {
+        let c = Prefs.shared.c, s = Server.shared
+        return c.background && !s.remote && ([.starting, .on, .stopping].contains(s.state) || FarHost.shared.listening || c.plan.on)
+    }
 
     nonisolated private static let silence: Data = {
         let rate: UInt32 = 8000, n = rate * 2

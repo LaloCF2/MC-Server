@@ -109,7 +109,7 @@ enum JavaTool {
         guard !busy else { return false }
         if Server.shared.active, !Server.shared.remote { problem = "Apaga el servidor para convertir: los dos juntos necesitan demasiada RAM."; return false }
         busy = true; problem = nil; log = []; stage = "Copiando el mundo"; progress = nil
-        Keep.shared.on(); UIApplication.shared.isIdleTimerDisabled = true
+        Keep.shared.on(always: true); UIApplication.shared.isIdleTimerDisabled = true
         defer { busy = false; stage = ""; progress = nil; UIApplication.shared.isIdleTimerDisabled = false; if !Server.shared.active { Keep.shared.off() }; reload() }
         let id = UUID().uuidString.prefix(6), work = Paths.tmp.appendingPathComponent("convertir-\(id)"), input = work.appendingPathComponent("entrada")
         defer { let w = work; Task.detached { try? Paths.fm.removeItem(at: w) } }

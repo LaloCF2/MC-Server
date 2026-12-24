@@ -30,6 +30,8 @@ struct Player: Identifiable, Hashable {
     @Published var error: String?
 
     var remote: Bool { Prefs.shared.c.mode == .remote }
+    /// Remoto por internet (control a distancia). El otro modo remoto es RCON, en la misma red.
+    var far: Bool { remote && !Prefs.shared.c.far.isEmpty }
     var active: Bool { state != .off && state != .failed }
     var online: Bool { state == .on }
     let maxLines = 1500
@@ -66,6 +68,7 @@ struct Player: Identifiable, Hashable {
 
     func start() {
         guard !active else { return }
+        if far { FarLink.shared.start(); FarLink.shared.order("enc", "Encendiendo…", "bolt.fill"); return }
         if remote { connect(); return }
         if let p = problem() { error = p; Haptic.warn(); return }
         tries = 0; heapCut = 0; kills = 0; repaired = false; lastDeath = ""
@@ -177,10 +180,11 @@ struct Player: Identifiable, Hashable {
 
     func stop() {
         guard active else { return }
+        if far { FarLink.shared.order("apa", "Guardando y apagando…", "power"); return }
         wantOff = true
         if remote { rconClose(); state = .off; return }
         // Entre un intento y otro no hay proceso que cerrar
-        if pid <= 0 { loop?.cancel(); Keep.shared.off(); state = .off; stage = ""; system("Servidor apagado"); return }
+        if pid <= 0 { loop?.cancel(); state = .off; stage = ""; Keep.shared.off(); system("Servidor apagado"); return }
         if state == .starting && !lines.contains(where: { $0.text.contains("Starting minecraft server") }) { kill(pid, SIGKILL); return }
         // Si apenas está encendiendo no hay partida que guardar: se espera poco
         let grace: UInt64 = state == .starting ? 8 : 60
@@ -191,6 +195,7 @@ struct Player: Identifiable, Hashable {
     }
     func restart() {
         guard active else { start(); return }
+        if far { FarLink.shared.order("rei", "Reiniciando…", "arrow.clockwise"); return }
         stop()
         Task { for _ in 0..<120 { try? await Task.sleep(nanoseconds: 500_000_000); if !active { break } }; start() }
     }
@@ -246,6 +251,8 @@ struct Player: Identifiable, Hashable {
         listeners.values.forEach { $0(line) }
         track(line)
         if Date() < muteTps, line.contains("TPS from last") { return nil }
+        // Lo que el otro aparato pregunta por su cuenta no llena la consola
+        if hush > 0, line.has("entity data|No entity was found|gamerule|TPS from last|The time is|The difficulty is|players online") { return nil }
         let lv = line.match("^\\[\\d{2}:\\d{2}:\\d{2} (INFO|WARN|ERROR|FATAL|DEBUG)]")?[1]
         if let v = lv { stackLevel = v == "WARN" ? .warn : v == "ERROR" || v == "FATAL" ? .error : nil }
         let level: Level = lv == nil && stackLevel != nil && Doctor.isTrace(line) ? stackLevel! : lv == "WARN" ? .warn : lv == "ERROR" || lv == "FATAL" ? .error : line.contains("[Geyser") || line.contains("[floodgate") ? .bedrock : .info
@@ -277,10 +284,11 @@ struct Player: Identifiable, Hashable {
         }
         if l.has("Started Geyser on|signaling started on") { bedrock = true }
         if let m = l.match("]: ([^\\s\\[]+) joined the game") { joined(m[1]) }
-        if let m = l.match("]: ([^\\s\\[]+) left the game") { players.removeAll { $0.name == m[1] }; if Prefs.shared.c.notify { Keep.shared.tell("\(m[1]) salió", "Quedan \(players.count) jugando.") } }
+        if let m = l.match("]: ([^\\s\\[]+) left the game") { Visits.shared.left(m[1]); players.removeAll { $0.name == m[1] }; if Prefs.shared.c.notify { Keep.shared.tell("\(m[1]) salió", "Quedan \(players.count) jugando.") } }
         if let m = l.match("TPS from last 1m, 5m, 15m: [^\\d]*([\\d.]+)") { tps = Double(m[1]) }
     }
     private func joined(_ n: String) {
+        if !remote { Visits.shared.joined(n) }
         if !players.contains(where: { $0.name == n }) { players.append(Player(name: n, since: Date())); if !remote { Hud.shared.show("\(n) entró", "person.fill.badge.plus", .blue) }; if Prefs.shared.c.notify { Keep.shared.tell("\(n) entró", "Hay \(players.count) jugando.") }; Auto.shared.joined(n); if !remote, Prefs.shared.c.skinOnJoin, n.hasPrefix(".") { Task { try? await Task.sleep(nanoseconds: 9_000_000_000); Skins.shared.refresh(n, quiet: true); Skins.shared.reload() } } }
         if !Prefs.shared.c.knownPlayers.contains(n) { Prefs.shared.c.knownPlayers.append(n) }
     }
@@ -325,8 +333,9 @@ struct Player: Identifiable, Hashable {
         let was = state
         if inFd >= 0 { close(inFd); inFd = -1 }
         try? Paths.fm.removeItem(at: Paths.pid)
+        Visits.shared.closed()
         pid = 0; players = []; ramMB = 0; cpu = 0; tps = nil; bedrock = false; started = nil; lastCpu = nil; stuck = false; loadedPlugins = nil
-        if wantOff || was == .stopping { Keep.shared.off(); state = .off; stage = ""; system("Servidor apagado"); return }
+        if wantOff || was == .stopping { state = .off; stage = ""; Keep.shared.off(); system("Servidor apagado"); return }
         state = .failed; stage = ""
         system("El servidor se cerró (código \(code)).", .error)
         let born = bornAt, peak137 = Int(peakMB), gaveUp = code == 137 && !(was == .starting && kills < 2 && Prefs.shared.heap - heapCut > 512)
@@ -383,13 +392,15 @@ struct Player: Identifiable, Hashable {
 
     func send(_ c: String, echo: Bool = true) {
         let cmd = c.hasPrefix("/") ? String(c.dropFirst()) : c
-        if echo { system("> \(cmd)", .cmd) }
-        if remote { Task { for l in await rconRun(cmd) { system(l, .info) } } } else { write(cmd) }
+        if echo, !far { system("> \(cmd)", .cmd) }
+        if far { Task { _ = await FarLink.shared.command([cmd], 1.2, 0.3, echo: echo) } }
+        else if remote { Task { for l in await rconRun(cmd) { system(l, .info) } } } else { write(cmd) }
     }
 
     /// Manda un comando y espera la respuesta.
     func ask(_ cmd: String, timeout: Double = 5, quiet: Double = 0.5, settle: Double = 0.35, until: ((String) -> Bool)? = nil) async -> [String] {
         guard online else { return [] }
+        if far { return await FarLink.shared.command([cmd], timeout, until == nil ? quiet : timeout >= 15 ? 1.5 : 0.2, echo: false) }
         if remote { return await rconRun(cmd) }
         let id = UUID(); var out: [String] = []; var last = Date(), done = false; let t0 = Date()
         listeners[id] = { l in out.append(l); last = Date(); if until?(l) == true { done = true } }
@@ -402,6 +413,64 @@ struct Player: Identifiable, Hashable {
         }
         listeners[id] = nil
         return out.map { $0.replacing(rx: "^\\[[^\\]]*]:?\\s*", with: "") }
+    }
+
+    /// Órdenes de otro aparato: junta lo que contesta el servidor hasta que se queda callado.
+    func listen(_ cmds: [String], _ sec: Double, _ quiet: Double, echo: Bool) async -> [String] {
+        guard online, !remote else { return [] }
+        let id = UUID(); var out: [String] = [], last: Date?
+        listeners[id] = { out.append($0); last = Date() }
+        if !echo { hush += 1 }
+        cmds.forEach { send($0, echo: echo) }
+        let end = Date().addingTimeInterval(sec)
+        while Date() < end { try? await Task.sleep(nanoseconds: 50_000_000); if let l = last, Date().timeIntervalSince(l) > quiet { break } }
+        listeners[id] = nil
+        if !echo { hush -= 1 }
+        return Array(out.map { $0.replacing(rx: "^\\[[^\\]]*]:?\\s*", with: "") }.filter { !$0.trimmed.isEmpty }.prefix(200))
+    }
+    private var hush = 0
+
+    // MARK: Servidor de otro aparato
+
+    /// Todo en blanco al cambiar entre este iPhone y otro aparato.
+    func blank() {
+        guard pid == 0 else { return }
+        rcon = nil; state = .off; stage = ""; lines = []; nums = 0; players = []; tps = nil; ramMB = 0; cpu = 0; started = nil; bedrock = false; loadedPlugins = nil; maxPlayers = 10; Doctor.shared.clear(); firstMirror = true
+    }
+    private var firstMirror = true
+    /// Estado que manda el otro aparato.
+    func mirror(_ o: [String: Any]) {
+        guard far else { return }
+        let st = State(rawValue: o["st"] as? String ?? "off") ?? .off, was = state
+        if st == .starting, was != .starting { Doctor.shared.clear() }
+        state = st; stage = o["stage"] as? String ?? ""; tps = o["tps"] as? Double; ramMB = Double(o["ram"] as? Int ?? 0); cpu = Double(o["cpu"] as? Int ?? 0)
+        bedrock = o["bd"] as? Bool ?? false; maxPlayers = o["max"] as? Int ?? 10
+        if let v = o["ver"] as? String, !v.isEmpty { Mc.version = v }
+        let up = o["up"] as? Int ?? 0, t = up > 0 ? Date().addingTimeInterval(-Double(up)) : nil
+        if t == nil || started == nil || abs(t!.timeIntervalSince(started!)) > 4 { started = t }
+        let now = (o["pl"] as? [[Any]] ?? []).compactMap { p -> Player? in
+            guard let n = p.first as? String else { return nil }
+            return players.first { $0.name == n } ?? Player(name: n, since: Date().addingTimeInterval(-Double(p.count > 1 ? p[1] as? Int ?? 0 : 0)))
+        }
+        let new = now.filter { p in !players.contains { $0.name == p.name } }, gone = players.filter { p in !now.contains { $0.name == p.name } }
+        if !new.isEmpty || !gone.isEmpty { players = now }
+        for p in new where !Prefs.shared.c.knownPlayers.contains(p.name) { Prefs.shared.c.knownPlayers.append(p.name) }
+        if !firstMirror {
+            new.forEach { Hud.shared.show("\($0.name) entró", "person.fill.badge.plus", .blue) }
+            if st == .on, was != .on { Haptic.ok(); Hud.shared.show("Servidor en línea", "bolt.fill") }
+            if st == .failed, was != .failed { Hud.shared.bad("El servidor se detuvo") }
+        }
+        firstMirror = false
+    }
+    /// Pedazo nuevo de su consola.
+    func mirror(_ ls: [[Any]]) {
+        guard far else { return }
+        push(ls.map { x in
+            ids += 1
+            let lv: Level = ["warn": .warn, "error": .error, "cmd": .cmd, "system": .system, "bedrock": .bedrock][x[2] as? String ?? ""] ?? .info
+            let l = LogLine(id: ids, num: x[1] as? Int ?? ids, text: x[3] as? String ?? "", level: lv)
+            Doctor.shared.feed(l); return l
+        })
     }
 
     func refreshPlugins() async {

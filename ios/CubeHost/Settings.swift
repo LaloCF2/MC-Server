@@ -10,15 +10,16 @@ struct SettingsView: View {
             List {
                 Section { UnlockCard() }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 Section {
-                    Picker(selection: $prefs.c.mode) { Text("En este iPhone").tag(Config.Mode.local); Text("Control remoto").tag(Config.Mode.remote) } label: { Row(icon: "arrow.triangle.branch", color: .indigo, title: "Servidor") }.disabled(s.active)
-                    NavigationLink { RemoteView() } label: { Row(icon: "antenna.radiowaves.left.and.right", color: .blue, title: "Conexión remota", value: prefs.c.remote.host.isEmpty ? "Sin configurar" : prefs.c.remote.host) }
-                } footer: { Text(s.active ? "Apaga o desconecta para cambiarlo." : "El control remoto maneja un servidor que está en otro teléfono o PC.") }
+                    NavigationLink { FarView() } label: { Row(icon: "antenna.radiowaves.left.and.right", color: .blue, title: "Control a distancia", sub: "Desde cualquier lugar, con otro iPhone o Android") }
+                    if u.full && !s.far { Picker(selection: $prefs.c.mode) { Text("En este iPhone").tag(Config.Mode.local); Text("Control remoto").tag(Config.Mode.remote) } label: { Row(icon: "arrow.triangle.branch", color: .indigo, title: "Servidor") }.disabled(s.active) }
+                    if prefs.c.mode == .remote && !s.far { NavigationLink { RemoteView() } label: { Row(icon: "wifi", color: .cyan, title: "Conexión en la misma red", value: prefs.c.remote.host.isEmpty ? "Sin configurar" : prefs.c.remote.host) } }
+                } footer: { Text(s.active && !s.far ? "Apaga o desconecta para cambiarlo." : "Deja el servidor en casa y contrólalo desde otro aparato.") }
                 Section("Tu servidor") {
-                    NavigationLink { AutoView() } label: { Row(icon: "clock.arrow.2.circlepath", color: .cyan, title: "Automático", sub: "Saludo, regalo, limpieza, anuncios y reinicio") }
+                    if !s.far { NavigationLink { AutoView() } label: { Row(icon: "clock.arrow.2.circlepath", color: .cyan, title: "Automático", sub: "Saludo, regalo, limpieza, anuncios y reinicio") } }
                     if prefs.c.mode == .local && u.full {
                         NavigationLink { LookView() } label: { Row(icon: "paintbrush.fill", color: .pink, title: "Nombre e icono", sub: "Con colores, para Java y Bedrock") }
                         NavigationLink { BedrockView() } label: { Row(icon: "iphone", color: .purple, title: "Bedrock", sub: "Coordenadas, logros, texturas y puerto") }
-                        NavigationLink { AllowRemoteView() } label: { Row(icon: "iphone.radiowaves.left.and.right", color: .blue, title: "Control desde otro aparato") }
+                        NavigationLink { PlannerView() } label: { Row(icon: "clock.fill", color: .indigo, title: "Horario", sub: "Encender y apagar solo", value: prefs.c.plan.on ? "Activo" : nil) }
                     }
                 }
                 if prefs.c.mode == .local && u.full {
@@ -80,8 +81,8 @@ struct RemoteView: View {
                 TextField("Dirección, por ejemplo 192.168.1.70", text: $prefs.c.remote.host).keyboardType(.numbersAndPunctuation).disableAutocorrection(true).textInputAutocapitalization(.never)
                 HStack { Text("Puerto"); Spacer(); TextField("25575", value: $prefs.c.remote.port, format: .number.grouping(.never)).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
                 TextField("Contraseña", text: $prefs.c.remote.password).disableAutocorrection(true).textInputAutocapitalization(.never)
-            } footer: { Text("En CubeHost de Android: Ajustes → Control desde otro aparato. Ahí salen estos tres datos.\n\nEn otro servidor: activa enable-rcon y pon rcon.password en server.properties.\n\nÚsalo en tu misma red Wi-Fi o por VPN: la contraseña viaja sin cifrar.") }
-            Section { Big("Usar y conectar", "antenna.radiowaves.left.and.right") { hideKeyboard(); prefs.c.mode = .remote; Router.shared.tab = 0; Server.shared.start() }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(prefs.c.remote.host.isEmpty || prefs.c.remote.password.isEmpty || Server.shared.active) }
+            } footer: { Text("En el otro CubeHost: Control a distancia → Control en la misma red. Ahí salen estos tres datos.\n\nEn otro servidor: activa enable-rcon y pon rcon.password en server.properties.\n\nÚsalo en tu misma red Wi-Fi o por VPN: la contraseña viaja sin cifrar.") }
+            Section { Big("Usar y conectar", "antenna.radiowaves.left.and.right") { hideKeyboard(); FarLink.shared.use(""); prefs.c.mode = .remote; Router.shared.tab = 0; Server.shared.start() }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(prefs.c.remote.host.isEmpty || prefs.c.remote.password.isEmpty || Server.shared.active) }
         }
         .navigationTitle("Conexión remota").navigationBarTitleDisplayMode(.inline)
     }
@@ -151,7 +152,7 @@ struct SetupView: View {
             VStack(alignment: .leading, spacing: 16) {
                 feature("server.rack", .green, "Servidor en tu iPhone", "Para amigos de Bedrock y Java", u.full)
                 feature("puzzlepiece.extension.fill", .teal, "Plugins, mundos y respaldos", "Todo sin salir de la app", u.full)
-                feature("antenna.radiowaves.left.and.right", .blue, "Control remoto", "Maneja el CubeHost de otro teléfono", true)
+                feature("antenna.radiowaves.left.and.right", .blue, "Control a distancia", "Maneja el CubeHost de otro aparato", true)
                 feature("wand.and.stars", .purple, "Forja, arena, reglas y comandos", "Con botones, sin escribir nada", true)
             }
             .padding(18).glass()
@@ -179,14 +180,16 @@ struct SetupView: View {
     }
     private var remote: some View {
         VStack(spacing: 20) {
-            title("Control remoto", "Conéctate a un CubeHost que esté en tu misma red").padding(.top, 30)
+            title("Control a distancia", "Maneja el CubeHost de otro aparato, estés donde estés").padding(.top, 30)
+            VStack(alignment: .leading, spacing: 18) { AddFar() }.frame(maxWidth: .infinity, alignment: .leading).padding(18).glass()
+            Text("O si están en la misma red:").font(.subheadline.bold())
             VStack(spacing: 14) {
                 TextField("Dirección, por ejemplo 192.168.1.70", text: $prefs.c.remote.host).keyboardType(.numbersAndPunctuation).disableAutocorrection(true).textInputAutocapitalization(.never)
                 Divider(); TextField("Puerto", value: $prefs.c.remote.port, format: .number.grouping(.never)).keyboardType(.numberPad)
                 Divider(); TextField("Contraseña", text: $prefs.c.remote.password).disableAutocorrection(true).textInputAutocapitalization(.never)
             }
             .padding(18).glass()
-            Text("En CubeHost de Android ve a Ajustes → Control desde otro aparato. Ahí salen estos datos. También puedes ponerlos después.").font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
+            Text("En el otro CubeHost: Control a distancia → Agregar aparato (QR), o Control en la misma red para estos tres datos.").font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
         }
     }
     private var installed: Bool { m.ids.allSatisfy { pl.installed[$0] != nil } }

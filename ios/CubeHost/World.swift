@@ -11,6 +11,10 @@ struct ToolsView: View {
                     NavigationLink { RulesView() } label: { Row(icon: "slider.horizontal.3", color: .purple, title: "Reglas del juego", sub: "Con estilos listos para usar") }
                     NavigationLink { ProtectionView() } label: { Row(icon: "shield.fill", color: .blue, title: "Protección", sub: "Ver quién rompió algo y deshacerlo") }
                 }
+                Section("Tus amigos") {
+                    NavigationLink { ChatView() } label: { Row(icon: "bubble.left.and.bubble.right.fill", color: .green, title: "Chat", sub: "Lee y escribe a los que juegan") }
+                    NavigationLink { VisitsView() } label: { Row(icon: "clock.fill", color: .indigo, title: "Visitas", sub: "Quién entró y cuánto ha jugado") }
+                }
                 Section("Para jugar") {
                     NavigationLink { ForgeView() } label: { Row(icon: "hammer.fill", color: .orange, title: "Forja", sub: "Objetos, encantamientos, kits y efectos") }
                     NavigationLink { ArenaView() } label: { Row(icon: "flag.checkered", color: .red, title: "Arena PvP", sub: "Rondas con cuenta atrás y ganador") }
@@ -242,6 +246,18 @@ struct RulesView: View {
         guard s.online, values.isEmpty else { return }
         loading = true; defer { loading = false }
         let old = Mc.before("1.21.11")
+        if s.far {
+            // A distancia se preguntan todas juntas: una por una tardaría mucho
+            let all = GameData.shared.rules.flatMap(\.rules), named = all.map { (old ? ($0.legacy ?? $0.name) : $0.name, $0) }
+            for i in stride(from: 0, to: named.count, by: 25) {
+                let part = named[i..<min(i + 25, named.count)]
+                for l in await FarLink.shared.command(part.map { "gamerule " + $0.0 }, 4, 0.5, echo: false) {
+                    guard let m = l.match("rule (?:minecraft:)?(\\S+) .*?(true|false|\\d+)\\s*$"), let r = part.first(where: { $0.0 == m[1] })?.1 else { continue }
+                    values[r.name] = old && r.inverted ? (m[2] == "true" ? "false" : "true") : m[2]
+                }
+            }
+            return
+        }
         for r in GameData.shared.rules.flatMap(\.rules) {
             if Task.isCancelled { return }
             let n = old ? (r.legacy ?? r.name) : r.name
