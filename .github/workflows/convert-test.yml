@@ -1,0 +1,44 @@
+name: Prueba del convertidor
+
+on:
+  workflow_dispatch:
+    inputs:
+      bedrock_world:
+        description: "Mundo de prueba de Chunker"
+        default: "BEDROCK_R20_80"
+  push:
+    paths:
+      - ".github/test/**"
+      - ".github/workflows/convert-test.yml"
+
+jobs:
+  bedrock-a-java:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [server, newest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Bedrock → Java → Paper
+        env:
+          BEDROCK_WORLD: ${{ inputs.bedrock_world || 'BEDROCK_R20_80' }}
+          FORMAT_MODE: ${{ matrix.format }}
+        run: bash .github/test/convert_test.sh
+      - name: Guardar regiones para revisar
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regiones-${{ matrix.format }}
+          path: |
+            ${{ runner.temp }}/conv/conv/dimensions/minecraft/overworld/region/r.0.0.mca
+            ${{ runner.temp }}/conv/srv/world/dimensions/minecraft/overworld/region/r.0.0.mca
+            ${{ runner.temp }}/conv/srv/log.txt
+      - name: Registro del servidor
+        if: always()
+        run: cat "$RUNNER_TEMP/conv/srv/log.txt" || true

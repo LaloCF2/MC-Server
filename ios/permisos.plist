@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Solo los respetan un iPhone con jailbreak o TrollStore. Con ellos la app puede abrir Java como proceso aparte. -->
+	<key>platform-application</key><true/>
+	<key>get-task-allow</key><true/>
+	<key>com.apple.private.security.no-sandbox</key><true/>
+	<key>com.apple.private.security.storage.AppDataContainers</key><true/>
+	<key>com.apple.private.memorystatus</key><true/>
+	<key>com.apple.developer.kernel.extended-virtual-addressing</key><true/>
+	<key>com.apple.developer.kernel.increased-memory-limit</key><true/>
+	<key>com.apple.developer.networking.multicast</key><true/>
+	<key>com.apple.security.exception.mach-lookup.global-name</key>
+	<array><string>com.apple.nsurlsessiond</string><string>com.apple.nsurlsessiond.NSURLSessionProxyService</string><string>com.apple.nsurlstorage-cache</string></array>
+</dict>
+</plist>

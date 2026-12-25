@@ -1,0 +1,33 @@
+diff --git a/src/hotspot/cpu/arm/templateInterpreterGenerator_arm.cpp b/src/hotspot/cpu/arm/templateInterpreterGenerator_arm.cpp
+index db4a5c86..d1a1ef7e 100644
+--- a/src/hotspot/cpu/arm/templateInterpreterGenerator_arm.cpp
++++ b/src/hotspot/cpu/arm/templateInterpreterGenerator_arm.cpp
+@@ -123,6 +123,11 @@ address TemplateInterpreterGenerator::generate_abstract_entry(void) {
+ }
+ 
+ address TemplateInterpreterGenerator::generate_math_entry(AbstractInterpreter::MethodKind kind) {
++#ifndef __ABI_HARD__
++  // Android passes doubles in core registers (softfp) but these entries leave the result in D0:
++  // Math.abs, sqrt, sin... returned garbage. Use the normal bytecode instead.
++  return nullptr;
++#endif
+   address entry_point = nullptr;
+   Register continuation = LR;
+   bool use_runtime_call = false;
+diff --git a/src/hotspot/share/oops/methodData.hpp b/src/hotspot/share/oops/methodData.hpp
+index 61137d9f..a4e71a1f 100644
+--- a/src/hotspot/share/oops/methodData.hpp
++++ b/src/hotspot/share/oops/methodData.hpp
+@@ -86,8 +86,11 @@ class DataLayout {
+   // 32 bits of trap history (none/one reason/many reasons),
+   // and a bci, which is used to tie this piece of data to a
+   // specific bci in the bytecodes.
++  // On 32 bits a DataLayout is only word aligned. Without this the compiler assumes 8 bytes and
++  // the byte-sized cmpxchg in set_flag_at() hits the wrong word and never ends.
++  typedef u8 __attribute__((aligned(sizeof(intptr_t)))) header_bits_t;
+   union {
+-    u8 _bits;
++    header_bits_t _bits;
+     struct {
+       u1 _tag;
+       u1 _flags;

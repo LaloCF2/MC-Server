@@ -1,0 +1,84 @@
+name: Prueba en emulador
+
+on:
+  workflow_dispatch:
+  push: { paths: [".github/workflows/ui-test.yml", ".github/test/ui_test.py"], branches: [cubehost-inicial] }
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Librería WebRTC y extensión de skins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dl ext/classes app/src/main/assets
+          gh release download natives --repo "$GITHUB_REPOSITORY" -p 'libdatachannel-java-*.so' -D dl
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            [ -f "dl/libdatachannel-java-$abi.so" ] && mkdir -p "app/src/main/jniLibs/$abi" && cp "dl/libdatachannel-java-$abi.so" "app/src/main/jniLibs/$abi/libdatachannel-java.so"
+          done
+          curl -fsSL --retry 15 --retry-delay 20 --retry-all-errors -o ext/Geyser-Spigot.jar "https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot"
+          # Maven Central a veces limita a GitHub (429): se prueba también su espejo
+          curl -fsSL --retry 2 --retry-all-errors -o ext/gson.jar "https://repo1.maven.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar" \
+            || curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -o ext/gson.jar "https://maven-central.storage-download.googleapis.com/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar"
+          javac --release 21 -nowarn -cp "ext/Geyser-Spigot.jar:ext/gson.jar" -d ext/classes $(find geyser-extension/src -name '*.java')
+          cp geyser-extension/extension.yml ext/classes/
+          (cd ext/classes && jar cf ../../app/src/main/assets/cubehost-skins.jar .)
+      - run: chmod +x gradlew && ./gradlew assembleRelease
+      - uses: actions/upload-artifact@v4
+        with: { name: apk-prueba, path: "app/build/outputs/apk/release/*.apk" }
+
+  emulador:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # Al subir cambios solo lo nuevo y el teléfono de 2 GB; a mano, el recorrido completo
+        modo: ${{ fromJSON(github.event_name == 'push' && '["nuevo","low"]' || '["full","low"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk-prueba, path: apk }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q uiautomator2 cryptography
+      - name: Activar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Probar la app
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MODE: ${{ matrix.modo }}
+        with:
+          api-level: 29
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.modo == 'low' && 'Nexus 5' || 'pixel_3' }}
+          ram-size: ${{ matrix.modo == 'low' && '2048M' || '6144M' }}
+          disk-size: 8192M
+          cores: 4
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+          script: adb install -r -g apk/*.apk && python3 .github/test/ui_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "capturas-${{ matrix.modo }}", path: capturas }
+      - name: Capturas para revisar
+        if: always() && matrix.modo != 'low'
+        run: |
+          pip install -q pillow; mkdir -p /tmp/c && cd /tmp/c && python3 -c "
+          import glob,os,sys
+          from PIL import Image
+          for f in glob.glob(sys.argv[1]+'/capturas/*.png'):
+              i=Image.open(f).convert('RGB'); i.resize((i.width//2,i.height//2)).save(os.path.basename(f)[:-3]+'jpg',quality=75)" "$GITHUB_WORKSPACE"
+          git init -q && git checkout -q -b c && git add . && git -c user.name=ci -c user.email=ci@x commit -qm "Capturas Android" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" c:capturas-prueba-low

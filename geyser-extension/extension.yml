@@ -1,0 +1,6 @@
+id: cubehostskins
+name: CubeHostSkins
+main: com.lalocf.cubehost.skins.CubeHostSkins
+api: 2.9.0
+version: 1.0.0
+authors: [LaloCF]

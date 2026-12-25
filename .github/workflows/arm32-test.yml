@@ -1,0 +1,58 @@
+name: Prueba en 32 bits
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/arm32-test.yml", ".github/test/arm32*"]
+
+jobs:
+  arm32:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    # Solo algunas máquinas de GitHub ejecutan 32 bits: se piden varias y sirve la que pueda
+    strategy: { fail-fast: false, matrix: { intento: [1, 2, 3, 4], casos: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: ¿El procesador entiende 32 bits?
+        run: lscpu | grep -iE "op-mode|model name|vendor"; uname -a; free -m | head -2
+      - name: Emulación si hace falta
+        run: |
+          if ! lscpu | grep -q "32-bit"; then echo "Esta máquina no tiene 32 bits"; echo NO32=1 >> $GITHUB_ENV; fi
+      - name: Bajar Paper y plugins
+        if: env.NO32 != '1'
+        run: |
+          mkdir -p /tmp/s32/server && cd /tmp/s32/server && python3 $GITHUB_WORKSPACE/.github/test/get_server.py geyser floodgate
+          echo eula=true > eula.txt; printf 'view-distance=4\nsimulation-distance=3\n' > server.properties
+          cp $GITHUB_WORKSPACE/.github/test/{arm32*,Mate.java} /tmp/s32/; chmod -R 777 /tmp/s32
+      - name: Termux de 32 bits
+        if: env.NO32 != '1'
+        run: |
+          docker run -d --name cel --privileged --platform linux/arm/v7 -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity || docker run -d --name cel --privileged --platform linux/arm -v /tmp/s32:/tmp32 termux/termux-docker:arm sleep infinity
+          sleep 5; docker ps -a; docker logs cel | tail -5
+          cat > /tmp/s32/inst.sh <<'X'
+          export DEBIAN_FRONTEND=noninteractive; P=/data/data/com.termux/files/usr
+          for m in packages-cf.termux.dev/apt/termux-main packages.termux.dev/apt/termux-main grimler.se/termux/termux-main; do
+            for k in 1 2; do echo "deb https://$m stable main" > $P/etc/apt/sources.list; rm -rf $P/var/lib/apt/lists/*; apt-get update 2>&1 | tail -2
+            yes | apt-get install -y -o Dpkg::Options::=--force-confnew openjdk-25 2>&1 | tail -3; command -v java && { java -version; exit 0; }; sleep 10; done; done; exit 1
+          X
+          docker exec cel /entrypoint.sh bash /tmp32/inst.sh
+          # El Java corregido que usa CubeHost en 32 bits
+          curl -fsSL --retry 4 -o /tmp/s32/fix.deb https://github.com/LaloCF2/MC-Server/releases/download/natives/openjdk-25-arm.deb; chmod 666 /tmp/s32/fix.deb
+          mkdir -p /tmp/s32/nat; curl -fsSL -o /tmp/s32/nat/libdatachannel-java.so https://github.com/LaloCF2/MC-Server/releases/download/natives/libdatachannel-java-armeabi-v7a.so; chmod -R 777 /tmp/s32/nat
+          docker exec cel /entrypoint.sh bash -c 'dpkg -i --force-all /tmp32/fix.deb 2>&1 | tail -3; java -version'
+      - name: Encender con cada opción
+        if: env.NO32 != '1'
+        run: |
+          sudo apt-get install -y gdb >/dev/null 2>&1; sudo sysctl -q kernel.yama.ptrace_scope=0
+          ( while :; do if [ -f /tmp/s32/server/atorado ] && [ ! -f /tmp/s32/server/depurado ]; then
+              HP=$(pgrep -f 'java.*paper.jar' | tail -1)
+              for v in 1 2 3; do sudo gdb -p $HP -batch -iex 'set auto-load no' -ex 'set pagination off' -ex 'info threads' -ex 'thread find ServerMain' -ex 'thread apply all -s info registers pc lr sp r11 r10 r9 r4 r5' 2>&1 | grep -A12 'ServerMain' | head -30; done > /tmp/g.txt 2>&1
+              T=$(ls /proc/$HP/task | while read t; do echo "$t $(cat /proc/$HP/task/$t/comm)"; done | awk '/ServerMain/{print $1}')
+              sudo gdb -p $T -batch -ex 'set pagination off' -ex 'bt 40' -ex 'x/24i $pc-48' -ex 'info registers' -ex 'x/64xw $sp' >> /tmp/g.txt 2>&1
+              grep -E 'libjvm|r-x' /proc/$HP/maps | head -30 >> /tmp/g.txt || sudo cat /proc/$HP/maps | grep -E 'libjvm|r-x' | head -30 >> /tmp/g.txt
+              sudo perf --version >> /tmp/g.txt 2>&1
+              grep -vE 'debugging symbols|warning' /tmp/g.txt | tail -190 | sudo tee /tmp/s32/server/gdb.txt >/dev/null; sudo touch /tmp/s32/server/depurado; sudo chmod 666 /tmp/s32/server/*; fi; sleep 1; done ) &
+          if [ ${{ matrix.casos }} = 2 ]; then docker exec cel /entrypoint.sh bash /tmp32/arm32_mate.sh; cd /tmp/s32
+            J=$(ls -d /usr/lib/jvm/*21* /usr/lib/jvm/*17* | head -1); sudo chmod 777 .; mkdir -p h; $J/bin/javac -d h Mate.java; $J/bin/java -cp h Mate > bien.txt; wc -l bien.txt; echo "=== mate encendio=x"
+            for f in mate-*.txt; do echo "--- $f: $(diff bien.txt $f | grep -c '^>') distintas"; diff bien.txt $f | grep '^>' | awk '{print $2}' | uniq -c | tr '\n' ' '; echo; diff --side-by-side --suppress-common-lines -W 200 bien.txt $f | awk '{k=$1} c[k]++<2' | head -45; done; exit 0; fi
+          docker exec cel /entrypoint.sh bash /tmp32/arm32_casos.sh /tmp32/arm32_casos_${{ matrix.casos }}.txt; kill %1 || true

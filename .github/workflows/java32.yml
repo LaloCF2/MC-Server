@@ -1,0 +1,38 @@
+name: Java 25 corregido para 32 bits
+# El Java 25 de Termux para teléfonos de 32 bits tiene dos fallos que impiden encender Paper:
+#  1) un bucle infinito al anotar excepciones  2) Math.abs, sqrt, sin… dan basura antes de compilarse.
+# Aquí se compila el mismo paquete de Termux con el arreglo y se guarda en el release "natives".
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/java32.yml", ".github/java32/**"]
+permissions:
+  contents: write
+concurrency: { group: java32, cancel-in-progress: true }
+jobs:
+  java:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Espacio
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL; df -h / | tail -1
+      - name: Compilar
+        run: |
+          git clone --depth 1 https://github.com/termux/termux-packages.git tp && cd tp
+          cp ../.github/java32/*.patch packages/openjdk-25/
+          # -I: las dependencias se bajan ya hechas
+          ./scripts/run-docker.sh ./build-package.sh -I -a arm openjdk-25 2>&1 | tail -n 400
+          ls -la output; sha256sum output/openjdk-25_*.deb
+      - uses: actions/upload-artifact@v4
+        with: { name: java32, path: "tp/output/openjdk-25_*_arm.deb" }
+      - name: Guardar en el release "natives"
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          D=$(ls tp/output/openjdk-25_*_arm.deb | head -1); V=$(basename $D | cut -d_ -f2); mkdir -p out; cp $D out/openjdk-25-arm.deb
+          python3 - "$V" <<'X'
+          import hashlib,json,os,sys
+          b=open('out/openjdk-25-arm.deb','rb').read()
+          json.dump({'version':sys.argv[1]+'-cubehost1','sha256':hashlib.sha256(b).hexdigest(),'size':len(b)},open('out/openjdk-25-arm.json','w'))
+          X
+          cat out/openjdk-25-arm.json; gh release upload natives out/openjdk-25-arm.deb out/openjdk-25-arm.json --repo "$GITHUB_REPOSITORY" --clobber

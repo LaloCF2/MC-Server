@@ -1,0 +1,91 @@
+name: Compilar IPA
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+    branches: [cubehost-inicial, main]
+    tags: [ "v*" ]
+permissions:
+  contents: write
+concurrency: { group: ios, cancel-in-progress: true }
+jobs:
+  ipa:
+    # Las Mac de GitHub a veces se saturan: se piden dos tipos y sirve la primera que toque
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, xcode-27] } }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - name: Herramientas
+        run: sw_vers -productVersion; xcodebuild -version; brew install xcodegen ldid 2>&1 | tail -2; which xcodegen ldid
+      - name: Compilar la app
+        run: |
+          cd ios && xcodegen -q && set -o pipefail
+          xcodebuild -project CubeHost.xcodeproj -target CubeHost -configuration Release -sdk iphoneos SYMROOT=/tmp/b CODE_SIGNING_ALLOWED=NO build > /tmp/dev.log 2>&1 || { grep -E "error:" /tmp/dev.log | sort -u | sed "s|$GITHUB_WORKSPACE/||" | head -90; tail -25 /tmp/dev.log; exit 1; }
+          ls /tmp/b/Release-iphoneos/CubeHost.app
+      - name: Java y librerías
+        run: ios/tools/preparar_java.sh /tmp/j
+      - name: Armar el IPA
+        run: |
+          mkdir -p /tmp/ipa/Payload && cp -R /tmp/b/Release-iphoneos/CubeHost.app /tmp/ipa/Payload/ && A=/tmp/ipa/Payload/CubeHost.app
+          cp -R /tmp/j/dev/java /tmp/j/dev/natives /tmp/j/dev/cubejava $A/
+          find $A -type f | while read -r f; do file -b "$f" | grep -q Mach-O && ldid -S "$f"; true; done
+          ldid -Sios/permisos.plist $A/cubejava; ldid -Sios/permisos.plist $A/CubeHost
+          ldid -e $A/CubeHost | grep -c "<true/>"
+          mkdir -p salida && (cd /tmp/ipa && zip -qry9 $GITHUB_WORKSPACE/salida/CubeHost-1.1.0.ipa Payload) && cp salida/CubeHost-1.1.0.ipa salida/CubeHost-1.1.0.tipa && ls -la salida
+      - uses: actions/upload-artifact@v4
+        with: { name: "CubeHost-ipa-${{ matrix.mac }}", path: salida/CubeHost-1.1.0.ipa }
+      - name: Agregar el IPA a la release (solo tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with: { files: salida/CubeHost-1.1.0.ipa }
+      - name: ¿Java de iPhone enciende Paper? (simulador)
+        if: success()
+        run: |
+          set +e; D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[(k,x['name'],x['udid']) for k,v in sorted(d.items()) if '.iOS-' in k for x in v if 'iPhone' in x['name']]; p=[x for x in l if x[1] in('iPhone 17','iPhone 16')] or l; print(p[-1][2])")
+          echo "SIM=$D" >> $GITHUB_ENV; xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
+          cd /tmp/j/srv; echo eula=true > eula.txt; printf 'view-distance=4\nsimulation-distance=3\nenable-rcon=true\nrcon.password=prueba123\nrcon.port=25575\n' > server.properties; rm -f in; mkfifo in; (sleep 1500 > in &)
+          export SIMCTL_CHILD_CUBE_CWD=/tmp/j/srv; J="xcrun simctl spawn $D /tmp/j/sim/cubejava /tmp/j/sim/java 0"
+          $J -XshowSettings:properties -version 2>&1 | grep -E "os\.|java\.vm|Runtime|tmpdir"
+          ($J -Djava.io.tmpdir=/tmp/j -Xms128M -Xmx1200M -Xss1M -XX:+UseSerialGC -XX:+UnlockExperimentalVMOptions -XX:+DisablePrimordialThreadGuardPages -Djava.library.path=/tmp/j/sim/natives -Dlibdatachannel.native.datachannel-java.path=/tmp/j/sim/natives/libdatachannel-java.dylib -Dterminal.jline=false -Dterminal.ansi=false -cp /tmp/j/sim/java/arranque.jar:paper.jar Arranque --nogui < in > log.txt 2>&1 &)
+          for i in $(seq 70); do sleep 5; grep -q 'Done (' log.txt && break; pgrep -f "sim/cubejava /tmp" >/dev/null || break; done; sleep 8
+          grep -vE '^\s+at ' log.txt | cut -c1-260 | head -120; ps -axo rss,command | grep "[c]ubejava /tmp" | head -2 | cut -c1-120; true
+      - name: Probar la app en el simulador
+        if: success()
+        run: |
+          set +e; cd ios
+          xcodebuild build-for-testing -project CubeHost.xcodeproj -scheme CubeHost -destination "id=$SIM" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- > /tmp/sim.log 2>&1 || { grep -E "error:" /tmp/sim.log | sort -u | head -40; tail -20 /tmp/sim.log; exit 1; }
+          A=/tmp/dd/Build/Products/Debug-iphonesimulator/CubeHost.app; cp -R /tmp/j/sim/java /tmp/j/sim/natives /tmp/j/sim/cubejava $A/; codesign -f -s - $A
+          mkdir -p /tmp/capturas-ios; R=$(ls /tmp/dd/Build/Products/*.xctestrun | head -1)
+          # Primero el control remoto, contra el Paper que quedó encendido; luego la app con su propio servidor
+          xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test1SinJailbreak > /tmp/test.log 2>&1; echo "resultado 1: $?"
+          pkill -9 -f cubejava; sleep 2; xcrun simctl uninstall $SIM com.lalocf.cubehost
+          xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test2Completo >> /tmp/test.log 2>&1; echo "resultado 2: $?"
+          xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test4Contenido >> /tmp/test.log 2>&1; echo "resultado 4: $?"
+          xcrun simctl ui $SIM appearance dark; xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test3Oscuro >> /tmp/test.log 2>&1; echo "resultado 3: $?"; xcrun simctl ui $SIM appearance light
+          # Control a distancia: contra un servidor de mentiras, y luego otro aparato enciende y apaga el de aquí
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q cryptography; C="/tmp/v/bin/python3 $GITHUB_WORKSPACE/.github/test/control.py"
+          (rm -f /tmp/capturas-ios/codigo.txt; while [ ! -s /tmp/capturas-ios/codigo.txt ]; do sleep 1; done; sleep 8; $C probar "$(cat /tmp/capturas-ios/codigo.txt)" > /tmp/probar.txt 2>&1) &
+          xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test6DejarEnCasa >> /tmp/test.log 2>&1; echo "resultado 6: $?"
+          ($C modem 127.0.0.1 1200 > /tmp/modem.txt 2>&1 &); xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test7Amigos >> /tmp/test.log 2>&1; echo "resultado 7: $?"; echo "--- módem"; sort /tmp/modem.txt | uniq -c
+          ($C servir 500 > /tmp/servir.txt 2>&1 &); for i in $(seq 60); do grep -q ENLACE /tmp/servir.txt && break; sleep 1; done
+          TEST_RUNNER_ENLACE="$(grep ENLACE /tmp/servir.txt | cut -d' ' -f2)" xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test5Controlar >> /tmp/test.log 2>&1; echo "resultado 5: $?"
+          # ¿Se puede leer el QR que dibuja la app?
+          /tmp/v/bin/pip install -q opencv-python-headless; /tmp/v/bin/python3 -c "
+          import cv2, glob
+          for f in sorted(glob.glob('/tmp/capturas-ios/*_qr*.png')):
+              t = cv2.QRCodeDetector().detectAndDecode(cv2.imread(f))[0]; print('OK   ' if t else 'FALLA', 'QR de', f.split('/')[-1], '->', t.replace(chr(10), ' | ')[:120])"
+          echo "--- a distancia"; cut -c1-300 /tmp/probar.txt; grep -v ENLACE /tmp/servir.txt | cut -c1-200
+          grep -E "PRUEBA|error:|Test Case.*(passed|failed)" /tmp/test.log | sed "s|$GITHUB_WORKSPACE/||" | cut -c1-260 | sort -u | head -60; ls /tmp/capturas-ios
+          L=$(find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Data -name consola.log | head -1)
+          G=$(find ~/Library/Developer/CoreSimulator/Devices/$SIM/data/Containers/Data -path "*Geyser-Spigot/config.yml" | head -1); echo "--- en línea"; grep -nE "advertise-addresses|assisted-joins|deregister|  mode:" "$G"; grep -hE "external signaling|STUN discovery|NXS" "$L" | cut -c1-300
+          U=$(grep -ohE "Players can join at [^ ]+" "$L" | tail -1 | sed 's/.* at //; s/[.,]$//'); [ -n "$U" ] && { H=$(echo "$U" | sed -E 's#https?://##; s#[:/].*##'); for p in 443 19132 80; do nc -z -w 6 "$H" $p && echo "$H contesta en $p" || echo "$H no contesta en $p"; done; curl -s -m 10 -o /dev/null -w "$U %{http_code}\n" "$U"; }
+          [ -n "$L" ] && { echo "--- avisos"; grep -n "a medias\|desde cero\|world gen settings" "$L" | head; grep -nE "WARN|ERROR|WARNING" "$L" | cut -c1-260 | head -60; echo "--- final"; } && grep -vE '^\s+at ' "$L" | cut -c1-230 | tail -60
+      - name: Capturas para revisar
+        if: always()
+        run: |
+          mkdir -p /tmp/c && cd /tmp/c && for f in /tmp/capturas-ios/*.png; do [ -f "$f" ] && sips -Z 1100 -s format jpeg -s formatOptions 70 "$f" --out "$(basename "${f%.png}").jpg" >/dev/null; done
+          ls | head -1 | grep -q . || exit 0
+          git init -q . && git checkout -qb x && git add -A && git -c user.name=CI -c user.email=ci@users.noreply.github.com commit -qm "Capturas de iPhone" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" x:capturas-prueba-full
