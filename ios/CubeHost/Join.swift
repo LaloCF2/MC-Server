@@ -74,6 +74,13 @@ import SwiftUI
             if let m = l.match("Players can join at (\\S+?)(?: \\(|\\s*$)") { online = Self.split(m[1], c.bedrockPort); Hud.shared.show("Ya pueden entrar desde fuera", "globe") }
         }
         if let m = l.match("STUN discovery through (\\S+) maps this host to ([0-9a-fA-F.:]+:\\d+)") { stun[m[1]] = m[2] }
+        // Si Geyser no acepta la dirección de internet, Bedrock no enciende: se quita
+        if l.contains("Advertised address"), !c.doorLine.isEmpty {
+            Yaml.set(Paths.geyser.appendingPathComponent("config.yml"), "bedrock.signaling.advertise-addresses", "[]")
+            Prefs.shared.c.doorLine = ""; Prefs.shared.c.openDoor = false; closeDoor(); doorLook = .bad; pending = true
+            doorText = "Geyser no aceptó la dirección que dio tu módem. Se quitó: reinicia el servidor y usa otra forma."
+            Server.shared.system(doorText, .error)
+        }
         if l.contains("NXS"), l.has("could not connect|failed to connect") { refused = true }
         guard l.has("(?i)MCXboxBroadcast|microsoft\\.com/link") else { return }
         if let m = l.match("(https://\\S*microsoft\\.com/\\S*link\\S*)") { codeURL = m[1].trimmingCharacters(in: CharacterSet(charactersIn: ".,)")) }
@@ -108,7 +115,7 @@ import SwiftUI
     // MARK: Puerto del módem
 
     func openDoor(quiet: Bool = false) async {
-        guard let lan = ProcessInfo.processInfo.environment["CUBE_IGD"] ?? Phone.all["en0"] ?? Phone.ip else { doorLook = .bad; doorText = "Conecta el iPhone al Wi-Fi de tu casa."; return }
+        guard let lan = Phone.all["en0"] ?? Phone.ip else { doorLook = .bad; doorText = "Conecta el iPhone al Wi-Fi de tu casa."; return }
         if !quiet { doorLook = .busy; doorText = "Hablando con tu módem…" }
         let b = c.bedrockPort, j = javaPort, before = door
         let r = await Task.detached { () -> Result<Upnp.Door, Error> in Result { try Upnp.open(lan, bedrock: b, java: j) } }.value

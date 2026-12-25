@@ -21,7 +21,18 @@ enum Upnp {
     static func hidden(_ ip: String) -> Bool {
         let p = ip.split(separator: ".").compactMap { Int($0) }
         guard p.count == 4 else { return true }
-        return p[0] == 10 || p[0] == 0 || p[0] == 127 || (p[0] == 172 && (16...31).contains(p[1])) || (p[0] == 192 && p[1] == 168) || (p[0] == 100 && (64...127).contains(p[1])) || (p[0] == 169 && p[1] == 254)
+        let (a, b, c) = (p[0], p[1], p[2])
+        // Las mismas que Geyser rechaza: con una de estas Bedrock no podría entrar ni en casa
+        switch a {
+        case 0, 10, 127, 224...: return true
+        case 172: return (16...31).contains(b)
+        case 192: return b == 168 || (b == 0 && (c == 0 || c == 2)) || (b == 88 && c == 99)
+        case 100: return (64...127).contains(b)
+        case 169: return b == 254
+        case 198: return b == 18 || b == 19 || (b == 51 && c == 100)
+        case 203: return b == 0 && c == 113
+        default: return false
+        }
     }
 
     private static func target(_ p: Int, _ proto: String) -> [(String, String)] { [("NewRemoteHost", ""), ("NewExternalPort", "\(p)"), ("NewProtocol", proto)] }

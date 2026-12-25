@@ -57,7 +57,7 @@ Desde Bedrock 26.60 los jugadores entran solo por **NetherNet (WebRTC)**. Geyser
 **Fuera:** 7. Modo en línea de Geyser, con botón para **cambiar la dirección** y **Aceptar** para fijarla
 (la app guarda la identidad de `plugins/Geyser-Spigot/nethernet` y la restaura en cada arranque) ·
 8. Pestaña Amigos con MCXboxBroadcast (experimental) · 9. VPN (Tailscale, ZeroTier, NetBird) · 10. Proton VPN con puerto ·
-11. Abrir puertos · 12. Túnel playit.gg (Java). Además: compartir dirección por mensaje o **código QR**.
+11. Abrir puertos: con un interruptor CubeHost se lo pide solo al módem (UPnP, `tools/Upnp.kt`) y pone la dirección de internet en `bedrock.signaling.advertise-addresses` de Geyser; avisa si la compañía usa CG-NAT · 12. Túnel playit.gg (Java). Además: compartir dirección por mensaje o **código QR**.
 
 ### Convertidor Java ⇄ Bedrock
 Más → **Convertidor** usa [Chunker](https://github.com/HiveGamesOSS/Chunker) (MIT) con el Java de la app. Convierte el mundo
@@ -147,6 +147,8 @@ Carpeta `ios/`. App nativa (iOS 15 o superior) con pestañas Servidor, Consola, 
 - **Cómo instalar:** con TrollStore, o con AppSync Unified desde Filza o Sileo. Si se vuelve a firmar con Sideloadly, AltStore o SideStore se pierden esos permisos y queda solo el control remoto.
 - **Java:** viene dentro del IPA (OpenJDK 25 para iOS de [Angel Aura](https://github.com/AngelAuraMC/angelauramc-openjdk-build), GPLv2 con Classpath Exception).
 - **Si iOS cierra el servidor (código 137):** la app lee el informe que deja iOS (`JetsamEvent` o `cubejava-*.ips`), dice la causa en Problemas y reintenta con menos RAM.
+- **Jugar con amigos de otros lugares:** desde Servidor, Herramientas o Ajustes (`Join.swift`). Modo en línea de Geyser, puerto del módem por UPnP (`Upnp.swift`), pestaña Amigos con MCXboxBroadcast y VPN, con QR y botón para enviar la dirección.
+- **QR propio (`QR.swift`):** se dibuja sin CoreImage, que puede cerrar una app fuera del sandbox. Si la app se cierra sola, `AppCrash` guarda la causa y la pone en el informe.
 - **Control en la misma red:** *Control a distancia* → *Control en la misma red* activa RCON y muestra dirección, puerto y contraseña. La conexión no va cifrada: solo en tu red o por VPN.
 - **Segundo plano:** mientras el servidor está encendido la app reproduce silencio para que iOS no la duerma (Ajustes → *Seguir en segundo plano*).
 - **Contenido compartido:** `ios/tools/datos.py` saca objetos, kits, comandos, reglas y fallos explicados del código de Android y los guarda en `ios/CubeHost/Resources/datos.json`.

@@ -79,7 +79,10 @@ object Upnp {
     fun isHidden(ip: String): Boolean {
         val p = ip.split('.').mapNotNull { it.toIntOrNull() }
         if (p.size != 4) return true
-        return p[0] == 10 || p[0] == 0 || p[0] == 127 || (p[0] == 172 && p[1] in 16..31) || (p[0] == 192 && p[1] == 168) || (p[0] == 100 && p[1] in 64..127) || (p[0] == 169 && p[1] == 254)
+        val (a, b, c) = p
+        // Las mismas que Geyser rechaza: con una de estas Bedrock no podría entrar ni en casa
+        return a == 0 || a == 10 || a == 127 || a >= 224 || (a == 172 && b in 16..31) || (a == 192 && (b == 168 || (b == 0 && (c == 0 || c == 2)) || (b == 88 && c == 99))) ||
+            (a == 100 && b in 64..127) || (a == 169 && b == 254) || (a == 198 && (b == 18 || b == 19 || (b == 51 && c == 100))) || (a == 203 && b == 0 && c == 113)
     }
 
     private fun tag(x: String, t: String) = Regex("<$t[^>]*>\\s*([^<\\s]+)").find(x)?.groupValues?.get(1)

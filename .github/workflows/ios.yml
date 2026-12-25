@@ -69,9 +69,9 @@ jobs:
           python3 -m venv /tmp/v && /tmp/v/bin/pip install -q cryptography; C="/tmp/v/bin/python3 $GITHUB_WORKSPACE/.github/test/control.py"
           (rm -f /tmp/capturas-ios/codigo.txt; while [ ! -s /tmp/capturas-ios/codigo.txt ]; do sleep 1; done; sleep 8; $C probar "$(cat /tmp/capturas-ios/codigo.txt)" > /tmp/probar.txt 2>&1) &
           xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test6DejarEnCasa >> /tmp/test.log 2>&1; echo "resultado 6: $?"
+          ($C modem 127.0.0.1 1200 > /tmp/modem.txt 2>&1 &); xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test7Amigos >> /tmp/test.log 2>&1; echo "resultado 7: $?"; echo "--- módem"; sort /tmp/modem.txt | uniq -c
           ($C servir 500 > /tmp/servir.txt 2>&1 &); for i in $(seq 60); do grep -q ENLACE /tmp/servir.txt && break; sleep 1; done
           TEST_RUNNER_ENLACE="$(grep ENLACE /tmp/servir.txt | cut -d' ' -f2)" xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test5Controlar >> /tmp/test.log 2>&1; echo "resultado 5: $?"
-          ($C modem 127.0.0.1 1200 > /tmp/modem.txt 2>&1 &); xcodebuild test-without-building -xctestrun "$R" -destination "id=$SIM" -only-testing:Pruebas/Pruebas/test7Amigos >> /tmp/test.log 2>&1; echo "resultado 7: $?"; echo "--- módem"; sort /tmp/modem.txt | uniq -c
           # ¿Se puede leer el QR que dibuja la app?
           /tmp/v/bin/pip install -q opencv-python-headless; /tmp/v/bin/python3 -c "
           import cv2, glob

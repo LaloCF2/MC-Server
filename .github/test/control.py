@@ -159,7 +159,9 @@ class Servidor:
 
 def modem(ip, seg):
     """Un módem de mentiras: contesta la búsqueda y anota los puertos que le piden abrir y cerrar."""
-    import http.server, re
+    import http.server, re, urllib.request
+    # Una dirección de verdad: Geyser no enciende con una inventada
+    fuera = urllib.request.urlopen("https://api.ipify.org", timeout=15).read().decode().strip(); print("MODEM fuera", fuera, flush=True)
     T = "urn:schemas-upnp-org:service:WANIPConnection:1"; abiertos = {}
     class H(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -175,7 +177,7 @@ def modem(ip, seg):
             if a == "AddPortMapping" and v("NewLeaseDuration") != "0": print("MODEM rechaza la renta por una hora", flush=True); return self.di(500, "<s:Envelope><errorCode>725</errorCode><errorDescription>OnlyPermanentLeasesSupported</errorDescription></s:Envelope>")
             if a == "AddPortMapping": abiertos[v("NewExternalPort"), v("NewProtocol")] = v("NewInternalClient"); print("MODEM abre", v("NewProtocol"), v("NewExternalPort"), "hacia", v("NewInternalClient"), flush=True)
             if a == "DeletePortMapping": abiertos.pop((v("NewExternalPort"), v("NewProtocol")), None); print("MODEM cierra", v("NewProtocol"), v("NewExternalPort"), flush=True)
-            if a == "GetExternalIPAddress": r = "<NewExternalIPAddress>203.0.113.9</NewExternalIPAddress>"
+            if a == "GetExternalIPAddress": r = f"<NewExternalIPAddress>{fuera}</NewExternalIPAddress>"
             self.di(200, f"<s:Envelope><s:Body><u:{a}Response>{r}</u:{a}Response></s:Body></s:Envelope>")
     w = http.server.ThreadingHTTPServer(("0.0.0.0", 0), H); threading.Thread(target=w.serve_forever, daemon=True).start()
     u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); u.bind(("0.0.0.0", 1900)); u.settimeout(1); print("MODEM listo", flush=True); end = time.time() + seg

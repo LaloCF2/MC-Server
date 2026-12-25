@@ -98,7 +98,7 @@ final class Pruebas: XCTestCase {
     func test4Contenido() {
         prefix = "d"; app.launch(); tab("Herramientas"); tap("Terrenos y texturas"); shot("terrenos")
         app.buttons["Obtener"].firstMatch.tap(); let got = app.images["checkmark.circle.fill"].firstMatch.waitForExistence(timeout: 60) || app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'En \"'")).firstMatch.exists; log(got ? "OK terreno instalado" : "FALLA terreno"); shot("terreno_puesto"); tap("Texturas"); shot("texturas"); back()
-        tap("Skins"); shot("skins"); back(); tap("Webs"); shot("webs"); tap("Mapa de la semilla"); sleep(12); shot("web"); back(); back()
+        tap("Skins"); shot("skins"); back(); tap("Webs"); shot("webs"); tap("Mapa de la semilla"); sleep(12); shot("web"); back(); sleep(2); back(); sleep(1)
         tap("Mundos y respaldos"); shot("mundos"); tap("Mundo nuevo"); shot("mundo_nuevo"); tap("Cancelar"); back()
         tap("Diagnóstico y ayuda"); shot("diagnostico"); tap("Ayuda"); shot("ayuda"); back(); back()
         tab("Ajustes"); shot("ajustes"); app.swipeUp(); shot("ajustes_2"); app.swipeUp(); shot("ajustes_3"); app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast)
@@ -136,7 +136,7 @@ final class Pruebas: XCTestCase {
         tap("Jugar con amigos de otros lugares"); shot("amigos")
         func flip(_ id: String) { let s = app.switches[id].firstMatch; for _ in 0..<4 where !s.isHittable { app.swipeUp(velocity: .slow) }; s.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); sleep(1) }
         flip("en_linea"); flip("puerto")
-        let open = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '203.0.113.9'")).firstMatch.waitForExistence(timeout: 20); log(open ? "OK el módem abrió el puerto" : "FALLA el módem no abrió el puerto"); XCTAssertTrue(open); shot("puerto")
+        let open = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Listo. Tus amigos entran'")).firstMatch.waitForExistence(timeout: 20); log(open ? "OK el módem abrió el puerto" : "FALLA el módem no abrió el puerto"); XCTAssertTrue(open); shot("puerto")
         app.swipeDown(); app.swipeDown(); if app.segmentedControls.buttons["Puerto abierto"].exists { app.segmentedControls.buttons["Puerto abierto"].tap() }; tap("QR"); shot("qr_amigos"); tap("Ocultar")
         tap("Pestaña Amigos"); shot("xbox"); back(); tap("VPN gratis"); shot("vpn"); back(); app.swipeDown(); app.swipeDown(); back()
         app.buttons["encender"].firstMatch.tap(); var on = false

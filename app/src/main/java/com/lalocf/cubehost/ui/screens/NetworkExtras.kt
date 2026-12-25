@@ -250,7 +250,7 @@ fun ShareCard(lan: String, bedrockPort: Int, javaPort: Int, online: String?) {
             options.forEachIndexed { i, (l) -> SoftChip(sel == i, { sel = i }, label = { Text(l) }) }
         }
         Text(addr + "\nBedrock: puerto $bed" + if (label == "En línea") "" else " · Java: $javaPort", style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton("Compartir", Icons.Rounded.Share, {
                 val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                 openSafe(ctx, Intent.createChooser(i, "Compartir servidor ($label)"))

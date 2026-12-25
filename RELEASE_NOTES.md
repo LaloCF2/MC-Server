@@ -2,9 +2,13 @@ CubeHost 1.1.0
 
 **Nuevo en 1.1.0**
 - **Control a distancia:** deja el servidor en casa y contrólalo desde cualquier lugar con otro Android o un iPhone. Se empareja con un QR, va cifrado y no hay que abrir puertos. Enciende, apaga, reinicia, consola, jugadores, comandos y respaldos.
+- **Jugar con amigos de otros lugares, ahora también en iPhone:** modo en línea (te da una dirección para compartir), abrir el puerto del módem, pestaña Amigos y VPN gratis, con QR y botón para enviar la dirección.
+- **Abrir el puerto del módem con un interruptor** (UPnP), en Android y iPhone, sin entrar a su configuración. Avisa si tu compañía de internet no lo permite.
+- La dirección en línea sale separada en **dirección** y **puerto**, como la pide Minecraft.
 - **Horario:** el servidor se enciende y se apaga solo, los días que elijas. En Android también puede volver solo al prender el teléfono.
 - **Chat** para leer y escribir a los que juegan, y **Visitas** con quién entró y cuánto ha jugado.
 - **iPhone:** se corrigió por qué iOS cerraba el servidor al encender (código 137). Si vuelve a pasar, la app dice la causa que dejó iOS y reintenta con menos RAM.
+- **iPhone:** el QR para emparejar ya no usa las piezas de iOS que podían cerrar la app con el servidor encendido. Si la app se cierra sola, el informe dice por qué.
 - **Minecraft 26.3:** las apps vuelven a notar quién entra y sale (cambió la forma en que Minecraft lo escribe), y la lista blanca ya no queda encendida de fábrica, que no dejaba entrar a nadie en servidores nuevos.
 - Ya no se esperan 30 segundos cuando Paper acomoda las carpetas del mundo.
 

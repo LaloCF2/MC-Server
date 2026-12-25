@@ -531,6 +531,13 @@ object ServerManager {
         if (line.contains("NetherNet will not start") || line.contains("Built-in signaling could not start")) {
             bedrockProblem.value = line.substringAfter("]: ").substringAfter("] ").take(400)
         }
+        // Si Geyser no acepta la dirección de internet, Bedrock no enciende: se quita
+        if (line.contains("Advertised address") && Settings.current.doorLine.isNotEmpty()) {
+            YamlPatch.set(GeyserConfig.file, "bedrock.signaling.advertise-addresses", "[]")
+            Settings.update { it.copy(doorLine = "", openPorts = false) }
+            com.lalocf.cubehost.tools.Upnp.close()
+            system("Geyser no aceptó la dirección que dio tu módem. Se quitó: reinicia el servidor y usa otra forma de jugar.", LogLevel.ERROR)
+        }
         stunRx.find(line)?.let { m ->
             val sm = StunMapping(m.groupValues[1], m.groupValues[2], m.groupValues[3].toIntOrNull() ?: 0)
             stun.value = stun.value.filter { it.server != sm.server } + sm
