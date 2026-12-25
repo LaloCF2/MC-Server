@@ -9,6 +9,7 @@ CubeHost 1.1.0
 - **Chat** para leer y escribir a los que juegan, y **Visitas** con quién entró y cuánto ha jugado.
 - **iPhone:** se corrigió por qué iOS cerraba el servidor al encender (código 137). Si vuelve a pasar, la app dice la causa que dejó iOS y reintenta con menos RAM.
 - **iPhone:** el QR para emparejar ya no usa las piezas de iOS que podían cerrar la app con el servidor encendido. Si la app se cierra sola, el informe dice por qué.
+- Si una página de descargas falla un rato (como la de Geyser), las apps insisten y avisan que no es tu internet.
 - **Minecraft 26.3:** las apps vuelven a notar quién entra y sale (cambió la forma en que Minecraft lo escribe), y la lista blanca ya no queda encendida de fábrica, que no dejaba entrar a nadie en servidores nuevos.
 - Ya no se esperan 30 segundos cuando Paper acomoda las carpetas del mundo.
 

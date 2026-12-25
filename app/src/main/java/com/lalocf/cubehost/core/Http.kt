@@ -25,13 +25,23 @@ object Http {
         .followSslRedirects(true)
         .retryOnConnectionFailure(true)
         .addInterceptor { chain ->
-            chain.proceed(chain.request().newBuilder().header("User-Agent", UA).build())
+            val req = chain.request().newBuilder().header("User-Agent", UA).build()
+            var r = chain.proceed(req)
+            // Páginas como la de Geyser fallan a ratos: se insiste antes de rendirse
+            for (wait in listOf(2000L, 5000L, 10_000L, 15_000L)) {
+                if (r.code < 500 || req.method != "GET") break
+                r.close(); Thread.sleep(wait); r = chain.proceed(req)
+            }
+            r
         }
         .build()
 
+    private fun problem(code: Int, url: String) =
+        if (code >= 500) "La página ${url.substringAfter("://").substringBefore('/')} está fallando (error $code). No es tu internet: intenta otra vez en unos minutos." else null
+
     suspend fun bytes(url: String): ByteArray = withContext(Dispatchers.IO) {
         client.newCall(Request.Builder().url(url).build()).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("HTTP ${r.code} al abrir $url")
+            if (!r.isSuccessful) throw IOException(problem(r.code, url) ?: "HTTP ${r.code} al abrir $url")
             r.body?.bytes() ?: throw IOException("Respuesta vacía de $url")
         }
     }
@@ -72,7 +82,7 @@ object Http {
         val part = File(dest.path + ".part")
         val req = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
         client.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("HTTP ${r.code} al descargar ${dest.name}")
+            if (!r.isSuccessful) throw IOException(problem(r.code, url) ?: "HTTP ${r.code} al descargar ${dest.name}")
             val body = r.body ?: throw IOException("Respuesta vacía")
             val total = body.contentLength()
             val md = if (hashAlgo != null && expectedHash != null) MessageDigest.getInstance(hashAlgo) else null

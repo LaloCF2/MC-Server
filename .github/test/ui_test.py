@@ -92,7 +92,11 @@ check(wait("Empezar", 150), "abre la app"); shot("bienvenida")
 tap("Empezar"); tap("Leí y acepto"); tap("Continuar")
 wait("Versión de Minecraft", 20); time.sleep(8); shot("configurar")
 tap("Instalar todo", 14); time.sleep(20); shot("instalando")
-ok = wait("Iniciar servidor", 900)
+ok = False
+for _ in range(12):  # si una página de descargas falla, se vuelve a intentar como lo haría una persona
+    ok = wait("Iniciar servidor", 90)
+    if ok: break
+    if has("Algo falló"): shot("reintento"); d(textContains="eintentar").click_exists(2); time.sleep(20)
 check(ok, "instala Java, Paper y Geyser")
 if not ok: print(sh("logcat -d -t 200")); sys.exit(1)
 print("dispositivo:", sh("cat /proc/meminfo | head -2"), flush=True)

@@ -24,7 +24,7 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64; do
             [ -f "dl/libdatachannel-java-$abi.so" ] && mkdir -p "app/src/main/jniLibs/$abi" && cp "dl/libdatachannel-java-$abi.so" "app/src/main/jniLibs/$abi/libdatachannel-java.so"
           done
-          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -o ext/Geyser-Spigot.jar "https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot"
+          curl -fsSL --retry 15 --retry-delay 20 --retry-all-errors -o ext/Geyser-Spigot.jar "https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot"
           # Maven Central a veces limita a GitHub (429): se prueba también su espejo
           curl -fsSL --retry 2 --retry-all-errors -o ext/gson.jar "https://repo1.maven.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar" \
             || curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -o ext/gson.jar "https://maven-central.storage-download.googleapis.com/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar"

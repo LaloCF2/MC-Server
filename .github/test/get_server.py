@@ -1,9 +1,14 @@
 """Baja Paper estable y los plugins pedidos, eligiendo la versión igual que la app (Sources.kt)."""
-import json, re, sys, os, urllib.request, urllib.parse
+import time, urllib.error, json, re, sys, os, urllib.request, urllib.parse
 UA = "CubeHost-CI/1.0 (https://github.com/LaloCF2/MC-Server)"
 
 def req(u):
-    return urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=60)
+    # La página de Geyser a veces falla un rato
+    for i in range(16):
+        try: return urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=60)
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or i == 15: raise
+            time.sleep(20)
 
 def get(u):
     return json.load(req(u))

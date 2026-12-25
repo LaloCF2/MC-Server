@@ -9,9 +9,17 @@ enum Net {
         guard let u = URL(string: s) else { throw Fail("Dirección inválida") }
         var r = URLRequest(url: u, timeoutInterval: 30)
         r.setValue("CubeHost-iOS/1.0 (https://github.com/LaloCF2/MC-Server)", forHTTPHeaderField: "User-Agent")
-        let (d, resp) = try await URLSession.shared.data(for: r)
-        if let h = resp as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { throw Fail("\(u.host ?? "La página") respondió \(h.statusCode)") }
+        var (d, resp) = try await URLSession.shared.data(for: r)
+        // Páginas como la de Geyser fallan a ratos: se insiste antes de rendirse
+        for wait in [2, 5, 10, 15] as [UInt64] {
+            guard let h = resp as? HTTPURLResponse, h.statusCode >= 500 else { break }
+            try await Task.sleep(nanoseconds: wait * 1_000_000_000); (d, resp) = try await URLSession.shared.data(for: r)
+        }
+        if let h = resp as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { throw problem(h.statusCode, u) }
         return d
+    }
+    static func problem(_ code: Int, _ u: URL?) -> Fail {
+        code >= 500 ? Fail("La página \(u?.host ?? "") está fallando (error \(code)). No es tu internet: intenta otra vez en unos minutos.") : Fail("\(u?.host ?? "La página") respondió \(code)")
     }
     static func json(_ s: String) async throws -> Any { try JSONSerialization.jsonObject(with: await data(s)) }
     static func enc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? s }
@@ -22,7 +30,13 @@ enum Net {
         let w = Watcher(progress)
         let s = URLSession(configuration: .default, delegate: w, delegateQueue: nil)
         defer { s.finishTasksAndInvalidate() }
-        let tmp: URL = try await withCheckedThrowingContinuation { k in w.k = k; s.downloadTask(with: r).resume() }
+        var got: URL?
+        for wait in [2, 5, 10, 15] as [UInt64] where got == nil {
+            w.code = 0
+            do { got = try await withCheckedThrowingContinuation { k in w.k = k; s.downloadTask(with: r).resume() } }
+            catch { guard w.code >= 500 else { throw error }; try await Task.sleep(nanoseconds: wait * 1_000_000_000) }
+        }
+        guard let tmp = got else { throw problem(w.code, a.url) }
         defer { try? Paths.fm.removeItem(at: tmp) }
         let d = try Data(contentsOf: tmp, options: .mappedIfSafe)
         func hex<D: Sequence>(_ x: D) -> String where D.Element == UInt8 { x.map { String(format: "%02x", $0) }.joined() }
@@ -32,11 +46,11 @@ enum Net {
         try Paths.fm.moveItem(at: tmp, to: dst)
     }
     private final class Watcher: NSObject, URLSessionDownloadDelegate {
-        let p: (Double) -> Void; var k: CheckedContinuation<URL, Error>?
+        let p: (Double) -> Void; var k: CheckedContinuation<URL, Error>?; var code = 0
         init(_ p: @escaping (Double) -> Void) { self.p = p }
         func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData b: Int64, totalBytesWritten w: Int64, totalBytesExpectedToWrite e: Int64) { if e > 0 { p(Double(w) / Double(e)) } }
         func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo l: URL) {
-            if let h = t.response as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { k?.resume(throwing: Fail("La descarga respondió \(h.statusCode)")); k = nil; return }
+            if let h = t.response as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { code = h.statusCode; k?.resume(throwing: Net.problem(h.statusCode, t.response?.url)); k = nil; return }
             let u = Paths.tmp.appendingPathComponent(UUID().uuidString)
             do { try Paths.fm.moveItem(at: l, to: u); k?.resume(returning: u) } catch { k?.resume(throwing: error) }
             k = nil
