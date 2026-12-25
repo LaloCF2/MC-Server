@@ -203,8 +203,8 @@ struct JoinView: View {
         return HStack(spacing: 16) {
             Badge(outside ? "globe" : "house.fill", c, size: 58)
             VStack(alignment: .leading, spacing: 3) {
-                Text(outside ? "Pueden entrar desde fuera" : "Por ahora, solo en tu Wi-Fi").font(.headline)
-                Text(outside ? "Comparte la dirección con quien quieras" : "Activa una de las formas de abajo para jugar con amigos de otros lugares").font(.footnote).foregroundColor(.secondary)
+                Text(outside ? s.online ? "Pueden entrar desde fuera" : "Listo para jugar desde fuera" : "Por ahora, solo en tu Wi-Fi").font(.headline)
+                Text(outside ? s.online ? "Comparte la dirección con quien quieras" : "Enciende el servidor para que entren" : "Activa una de las formas de abajo para jugar con amigos de otros lugares").font(.footnote).foregroundColor(.secondary)
             }
             Spacer(minLength: 0)
         }

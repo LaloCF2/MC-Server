@@ -158,14 +158,18 @@ if MODE == "nuevo":
     M = subprocess.Popen([sys.executable, "-u", ".github/test/control.py", "modem", "10.0.2.2", "2400"], stdout=open("/tmp/modem.txt", "w"), stderr=subprocess.STDOUT)
     home(); tap("Conectar"); time.sleep(1.5); shot("formas"); tap("Modo en línea de Geyser"); tap("Activar modo en línea"); top(); tap("Abrir puertos del módem"); tap("Abrir el puerto automáticamente")
     check(wait("Para tus amigos", 25), "el módem abre el puerto"); shot("puerto"); top(); shot("compartir"); home()
-    tap("Detener"); wait("Iniciar servidor", 90); time.sleep(2); start_server(600); time.sleep(20); home(); shot("en_linea_fuera")
+    tap("Detener"); wait("Iniciar servidor", 90); time.sleep(2); start_server(600); home()
+    for _ in range(24):
+        if "Registered with the external" in sh(f"cat {srv}/logs/latest.log"): break
+        time.sleep(5)
+    print("\n".join([l[:300] for l in sh(f"cat {srv}/logs/latest.log").splitlines() if "Geyser" in l or "nethernet" in l.lower()][-25:]), flush=True); time.sleep(3); shot("en_linea_fuera")
     print(sh(f"grep -nE 'advertise-addresses|assisted-joins|deregister|  mode:' {srv}/plugins/Geyser-Spigot/config.yml; grep -hE 'external signaling|STUN discovery|NXS' {srv}/logs/latest.log"), open("/tmp/modem.txt").read(), flush=True)
     check('["' in sh(f"grep advertise-addresses {srv}/plugins/Geyser-Spigot/config.yml") , "Geyser anuncia la dirección de internet")
     tap("Conectar"); time.sleep(1.5); shot("formas_en_linea"); home()
     # Leer un QR con la cámara
     tap("A distancia"); tap("Controlar otro"); tap("Leer QR"); time.sleep(3)
     for _ in range(2): d(textMatches="(?i)allow|while using the app|permitir").click_exists(3); time.sleep(1)
-    time.sleep(4); print("cámara:", d.app_current()); shot("leer_qr"); check(alive() and "Capture" in d.app_current().get("activity", ""), "abre la cámara para leer el QR"); d.press("back"); time.sleep(1.5); home()
+    time.sleep(4); print("cámara:", d.app_current()); shot("leer_qr"); check(alive() and "QrActivity" in d.app_current().get("activity", ""), "abre la cámara para leer el QR"); d.press("back"); time.sleep(1.5); home()
     # Control a distancia: otro aparato (control.py) maneja este servidor; luego esta app maneja otro
     sys.path.insert(0, ".github/test"); import control, json
     home(); tap("A distancia"); shot("distancia"); tap("Agregar aparato"); shot("agregar"); d(className="android.widget.EditText").set_text("Mi iPhone"); time.sleep(2.5)

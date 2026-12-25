@@ -195,6 +195,9 @@ private fun copyQuiet(ctx: Context, t: String) {
 }
 
 /** Leer el QR con la cámara o pegar el código. */
+/** El lector de QR, sin que voltee la pantalla. */
+class QrActivity : com.journeyapps.barcodescanner.CaptureActivity()
+
 @Composable
 fun AddServerButtons(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
@@ -202,7 +205,7 @@ fun AddServerButtons(modifier: Modifier = Modifier) {
     val scan = rememberLauncherForActivityResult(ScanContract()) { r -> if (r.contents != null && !RemoteInbox.offer(r.contents)) UiBus.toast("Ese QR no es de CubeHost") }
     Column(modifier) {
         GradientButton("Leer QR", Icons.Rounded.QrCodeScanner, {
-            scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Apunta al QR que muestra el otro aparato").setBeepEnabled(false).setOrientationLocked(false))
+            scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Apunta al QR que muestra el otro aparato").setBeepEnabled(false).setCaptureActivity(QrActivity::class.java))
         }, Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         SoftButton("Pegar código", Icons.Rounded.ContentPaste, {
