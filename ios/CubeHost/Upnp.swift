@@ -66,7 +66,7 @@ enum Upnp {
             guard let r = x.range(of: "<serviceType>\(type)</serviceType>") else { continue }
             let part = String(x[r.upperBound...]).components(separatedBy: "</service>")[0]
             guard let c = part.match("<controlURL>\\s*([^<\\s]+)")?[1] else { continue }
-            let root = x.match("<URLBase>\\s*([^<\\s]+)")?[1].flatMap(URL.init(string:)) ?? u
+            let root: URL = x.match("<URLBase>\\s*([^<\\s]+)").flatMap { URL(string: $0[1]) } ?? u
             if let url = URL(string: c, relativeTo: root)?.absoluteURL { return Service(url: url, type: type) }
         }
         return nil
